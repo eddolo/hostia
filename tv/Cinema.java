@@ -101,7 +101,9 @@ public final class Cinema extends Activity {
         e.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(128)});
         panel.addView(e,new LinearLayout.LayoutParams(-1,dp(46)));return e;
     }
+    private Hub.Stream preview;
     private void layout(int state,String title){
+        if(preview!=null){preview.close();preview=null;}
         revision++;page=state;
         panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(dp(36),dp(21),dp(36),dp(18));panel.setBackgroundColor(BG);
@@ -278,7 +280,14 @@ public final class Cinema extends Activity {
                             }
                         }catch(Exception ignoredFailure){}
                         Bitmap result=image;
-                        runOnUiThread(()->{if(source==hub&&result!=null){covers.put(film.key,result);loading.remove(film.key);if(id==revision)notifyDataSetChanged();}});
+                        runOnUiThread(()->{if(source==hub){
+                            loading.remove(film.key);
+                            if(result!=null){
+                                covers.put(film.key,result);
+                                if(id==revision)notifyDataSetChanged();
+                                else if(page==DETAIL&&selected==film&&poster!=null)poster.setImageBitmap(result);
+                            }
+                        }});
                     });
                 }
                 TextView title=text((film.saved?"★  ":"")+film.name,16,TEXT);
@@ -303,27 +312,106 @@ public final class Cinema extends Activity {
         EditText input=field("Title or folder",query,false);
         fields(button(row(),"Search",()->{query=input.getText().toString().trim();index=filter=0;grid();}),input);input.requestFocus();
     }
+    private ImageView poster;
+    private String openKey(Hub h,Film film)throws Exception{
+        String key=(String)new JSONTokener(h.api("cinema",film.json())).nextValue();
+        if(!key.matches("[0-9a-f]{64}"))throw new java.io.IOException();
+        return key;
+    }
+    private void still(Film f,int id,TextView meta){
+        Hub h=hub;
+        // Open keys in the same order as Play. An old thumbnail must never replace a new player.
+        tasks.execute(()->{
+            try{
+                String key=openKey(h,f);
+                runOnUiThread(()->{
+                    if(id!=revision||h!=hub||paused){
+                        if(!tasks.isShutdown())tasks.execute(()->stopPreview(h,key));
+                        return;
+                    }
+                    Hub.Stream src=h.new Stream(key,f.size,true);preview=src;
+                    images.execute(()->{
+                        android.media.MediaMetadataRetriever m=new android.media.MediaMetadataRetriever();
+                        try{
+                            m.setDataSource(src);
+                            int duration=Integer.parseInt(m.extractMetadata(9));
+                            int w=Integer.parseInt(m.extractMetadata(18)),height=Integer.parseInt(m.extractMetadata(19));
+                            if(w<=0||height<=0||(long)w*height>16777216L)return;
+                            long us=Math.min(3000000L,duration*200L);
+                            Bitmap b;
+                            if(Build.VERSION.SDK_INT>=27)b=m.getScaledFrameAtTime(us,2,720,540);
+                            else if((long)w*height<=2200000L)b=m.getFrameAtTime(us,2);
+                            else return;
+                            if(b==null)return;
+                            float scale=Math.min(1f,Math.min(720f/b.getWidth(),540f/b.getHeight()));
+                            Bitmap frame=Bitmap.createScaledBitmap(b,Math.max(1,Math.round(scale*b.getWidth())),Math.max(1,Math.round(scale*b.getHeight())),true);
+                            runOnUiThread(()->{
+                                if(id==revision&&h==hub){
+                                    f.duration=duration;meta.setText(metadata(f));
+                                    covers.put(f.key,frame);poster.setImageBitmap(frame);
+                                }
+                            });
+                        }catch(Exception ignored){}finally{
+                            src.close();try{m.release();}catch(Exception ignored){}
+                            stopPreview(h,key);
+                        }
+                    });
+                });
+            }catch(Exception ignored){}
+        });
+    }
+    private void stopPreview(Hub h,String key){
+        try{h.api("cinema/stop/"+key,new JSONObject());}catch(Exception ignored){}
+    }
+    private String metadata(Film f){
+        return (f.duration>0?Screen.time(f.duration)+"    ·    ":"")+f.format+"    ·    "+
+            android.text.format.Formatter.formatShortFileSize(this,f.size);
+    }
     private void details(){
-        Film f=selected;layout(DETAIL,f.name);
-        line(f.folder.isEmpty()?"Linked folder":f.folder,15,MINT);
-        if(!f.note.isEmpty())line(f.note,16,MUTED);
+        Film f=selected;layout(DETAIL,"");
+        panel.setBackground(new GradientDrawable(GradientDrawable.Orientation.TR_BL,new int[]{0xff163e49,BG,0xff040d14}));
+        LinearLayout hero=row();
+        LinearLayout copy=new LinearLayout(this);copy.setOrientation(LinearLayout.VERTICAL);
+        copy.setPadding(0,dp(10),dp(22),dp(12));
+        hero.addView(copy,new LinearLayout.LayoutParams(0,-2,1.05f));
+        TextView group=text("CINEMA    /    "+(f.folder.isEmpty()?"Linked folder":f.folder),14,MINT);
+        group.setSingleLine();group.setEllipsize(android.text.TextUtils.TruncateAt.END);copy.addView(group);
+        TextView name=text(f.name,30,TEXT);name.setTypeface(Typeface.DEFAULT_BOLD);
+        name.setMaxLines(3);name.setEllipsize(android.text.TextUtils.TruncateAt.END);copy.addView(name);
+        TextView meta=text(metadata(f),15,MUTED);copy.addView(meta);
+        if(f.position>0&&f.duration>0){
+            ProgressBar progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+            progress.setProgressTintList(android.content.res.ColorStateList.valueOf(MINT));
+            progress.setMax(f.duration);progress.setProgress(f.position);copy.addView(progress);
+            copy.addView(text(Screen.time(f.duration-f.position)+" left",13,MINT));
+        }
+        FrameLayout art=new FrameLayout(this);
+        GradientDrawable shade=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff296268,0xff253552,0xff111828});
+        shade.setCornerRadius(dp(14));art.setBackground(shade);art.setClipToOutline(true);
+        hero.addView(art,new LinearLayout.LayoutParams(0,dp(Math.min(265,getResources().getConfiguration().screenHeightDp/2)),1f));
+        TextView fallback=text(f.name,22,TEXT);fallback.setGravity(Gravity.CENTER);fallback.setMaxLines(3);
+        fallback.setPadding(dp(16),0,dp(16),0);fallback.setTypeface(Typeface.DEFAULT_BOLD);
+        art.addView(fallback,new FrameLayout.LayoutParams(-1,-1));
+        poster=new ImageView(this);poster.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        art.addView(poster,new FrameLayout.LayoutParams(-1,-1));
+        Bitmap image=covers.get(f.key);
+        if(image!=null)poster.setImageBitmap(image);
+        else if(!f.cover)still(f,revision,meta);
         LinearLayout r=row();
-        button(r,f.position>0?"Resume "+Screen.time(f.position):"Play",()->play(f.position)).requestFocus();
+        r.setPadding(0,dp(10),0,dp(8));
+        button(r,f.position>0?"▶  Resume "+Screen.time(f.position):"▶  Play",()->play(f.position)).requestFocus();
         if(f.position>0)button(r,"Restart",()->play(0));
         button(r,f.saved?"Remove from watchlist":"Save for later",()->{
             Hub h=hub;
             run("Updating watchlist…",()->h.api("cinema/watchlist",f.json().put("saved",!f.saved)),v->{f.saved=!f.saved;details();},this::details);
         });
         button(r,"Back",this::grid);
-        line("OK pauses or plays. Left and right skip 10 seconds. Back returns to Cinema.",15,MUTED);
+        if(!f.note.isEmpty())line(f.note,16,TEXT);
+        line("OK  Pause or play      ◀ ▶  Skip 10s      ↑  Show time",13,MUTED);
     }
     private void play(int pos){
         Hub h=hub;Film film=selected;
-        run("Opening video…",()->{
-            String key=(String)new JSONTokener(h.api("cinema",film.json())).nextValue();
-            if(!key.matches("[0-9a-f]{64}"))throw new java.io.IOException();
-            return key;
-        },key->{
+        run("Opening video…",()->openKey(h,film),key->{
             if(paused){
                 tasks.execute(()->{try{h.api("cinema/stop/"+key,new JSONObject());}catch(Exception ignored){}});
                 details();return;
@@ -348,5 +436,5 @@ public final class Cinema extends Activity {
     }
     protected void onPause(){paused=true;if(player!=null)player.finish(false);super.onPause();}
     protected void onResume(){super.onResume();paused=false;if(updates!=null)updates.resume();}
-    protected void onDestroy(){revision++;tasks.shutdown();images.shutdownNow();super.onDestroy();}
+    protected void onDestroy(){if(preview!=null)preview.close();revision++;tasks.shutdown();images.shutdownNow();super.onDestroy();}
 }

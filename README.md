@@ -23,7 +23,9 @@
 3. In **Security**, configure an authenticator and save your recovery codes. Make a snapshot in **Backups** and copy it off the host.
 4. To share, create a member or viewer under **People**. Use **Connect** and verify the HTTPS certificate fingerprint with the owner before signing in.
 
-## Hostia TV 0.1.2
+## Hostia TV 0.1.3
+
+TV reads ahead in memory, shows a live timeline with Up and opens a cover and details page for each title. On supported files the TV can generate a temporary still when no artwork was assigned.
 
 Fire OS 7 and Android 7–9 use bundled Conscrypt for hub TLS 1.3. The build downloads a SHA-256 pinned Conscrypt Android 2.10.0 AAR from Maven Central. Its license is included in the APK.
 

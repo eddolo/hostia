@@ -133,36 +133,36 @@ final class Hub {
     String api(String path,JSONObject data)throws IOException{return new String(fetch(path,data),"UTF-8");}
     JSONObject get(String path)throws Exception{return new JSONObject(api(path,null));}
     final class Stream extends MediaDataSource {
-        final String key;
-        final long size;
-        final byte[] block=new byte[512*1024];
-        long start=-1;
-        int length;
-        volatile boolean closed;
-        volatile HttpsURLConnection active;
-        Stream(String k,long bytes){key=k;size=bytes;}
-        public long getSize(){return size;}
-        public void close(){closed=true;HttpsURLConnection c=active;if(c!=null)c.disconnect();}
-        public synchronized int readAt(long pos,byte[] dst,int offset,int count)throws IOException{
-            if(closed||pos<0||pos>=size)return -1;
-            if(count==0)return 0;
-            if(start<0||pos<start||pos>=start+length){
-                int need=(int)Math.min(size-pos,block.length);
-                long end=pos+need-1;
+        private final ReadAhead data;
+        private volatile HttpsURLConnection active;
+        Stream(String key,long size){this(key,size,false);}
+        Stream(String key,long size,boolean preview){
+            data=new ReadAhead(size,(start,end,sink)->{
                 HttpsURLConnection c=connection("cinema/"+key);
                 active=c;
                 try{
-                    if(closed)return -1;
-                    c.setRequestProperty("Range","bytes="+pos+"-"+end);
-                    if(c.getResponseCode()!=206||!("bytes "+pos+"-"+end+"/"+size).equals(c.getHeaderField("Content-Range")))throw new IOException("Range unavailable");
-                    start=-1;
-                    try(DataInputStream in=new DataInputStream(c.getInputStream())){in.readFully(block,0,need);}
-                    start=pos;length=need;
+                    if(dataClosed())return;
+                    c.setRequestProperty("Range","bytes="+start+"-"+(end-1));
+                    int status=c.getResponseCode();
+                    if(status!=206||!("bytes "+start+"-"+(end-1)+"/"+size).equals(c.getHeaderField("Content-Range")))
+                        throw new ReadAhead.InvalidRange();
+                    try(DataInputStream in=new DataInputStream(c.getInputStream())){
+                        sink.consume(in);
+                    }
                 }finally{active=null;c.disconnect();}
-            }
-            int delta=(int)(pos-start),n=Math.min(count,length-delta);
-            System.arraycopy(block,delta,dst,offset,n);
-            return n;
+            },preview);
         }
+        private boolean dataClosed(){return data.closed;}
+        public long getSize(){return data.size;}
+        public int readAt(long pos,byte[] dst,int offset,int count)throws IOException{
+            return data.read(pos,dst,offset,count);
+        }
+        public void close(){
+            if(!data.stop())return;
+            HttpsURLConnection c=active;
+            if(c!=null)new Thread(c::disconnect,"Stop TV stream").start();
+        }
+        void warm()throws IOException{data.warm();}
+        boolean waiting(){return data.waiting();}
     }
 }

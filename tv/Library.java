@@ -4,13 +4,14 @@ import org.json.*;
 
 final class Library {
     static final class Film {
-        final String name,source,folder,key,note;
+        final String name,source,folder,key,note,format;
         final long id,size;
         final boolean cover;
         boolean saved;
-        int position;
+        int position,duration;
         Film(JSONObject data,String src,String group)throws Exception{
             String file=data.getString("name");
+            format=file.substring(file.lastIndexOf('.')+1).toUpperCase(Locale.ROOT);
             name=file.substring(0,file.lastIndexOf('.')).replace('_',' ').replace('.',' ');
             id=data.getLong("id");size=data.getLong("size");
             cover=data.optBoolean("cover");source=src;folder=group;key=source+id;
@@ -45,7 +46,7 @@ final class Library {
         for(int i=0;i<progress.length();i++){
             JSONObject row=progress.getJSONObject(i);
             Film f=byKey.get(row.getString("key"));
-            if(f!=null)f.position=(int)(row.getDouble("seconds")*1000);
+            if(f!=null){f.position=(int)(row.getDouble("seconds")*1000);f.duration=(int)(row.optDouble("length",0)*1000);}
         }
         Collections.sort(all,(a,b)->a.name.compareToIgnoreCase(b.name));
     }

@@ -1,5 +1,9 @@
 # Release history
 
+## Hostia TV 0.1.3
+
+- Buffer video ahead of the decoder, retain nearby ranges, update the playhead while visible and show title artwork, metadata and resume controls.
+
 ## Hostia TV 0.1.2
 
 - Add TLS 1.3 for older Android and Fire OS 7 clients and distinguish connection errors.
