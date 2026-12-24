@@ -34,8 +34,9 @@ export function Theater({children,back,playing}:{children:React.ReactNode,back:(
    const origin=el.getBoundingClientRect();
    const x=origin.x+origin.width/2,y=origin.y+origin.height/2;
    let best=Infinity,target:HTMLElement|undefined;
-   for(const choice of dialog.current!.querySelectorAll<HTMLElement>("button:enabled,video,summary")){
-     if(choice===el||(!horizontal&&choice.matches('.bookmark')))continue;
+   const scope=el.closest("dialog")||dialog.current!;
+   for(const choice of scope.querySelectorAll<HTMLElement>("button:enabled,video,summary")){
+     if(choice.closest("dialog")!==scope||choice.closest(".quickCard")||choice===el||(!horizontal&&choice.matches('.bookmark')))continue;
      const box=choice.getBoundingClientRect();
      if(!box.width||!box.height)continue;
      const dx=box.x+box.width/2-x,dy=box.y+box.height/2-y;

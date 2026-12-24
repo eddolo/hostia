@@ -1,6 +1,6 @@
 # Hostia
 
-Compatible playback can automatically prepare a cached MP4 for unsupported linked files on Windows or Linux with FFmpeg. Enable it in Cinema → Manage video folder. See the guide for storage limits and supported inputs.
+Compatible playback can automatically prepare a cached MP4 for unsupported linked files on Windows or Linux with FFmpeg. Enable it in Cinema → More → Manage video folder. See the guide for storage limits and supported inputs.
 
 Control Centre → Settings lets the local owner set independent timers for sign-in and sharing. Both default to Never. Temporary internet windows and guest sign-in rules still apply.
 
@@ -29,7 +29,7 @@ Hostia Cast preview in Cinema shares one browser tab silently from the owner’s
 | --- | --- |
 | Windows x64 | Extract the ZIP. For encryption, run `Protect Hostia.cmd` first. Use `Start Hardened.cmd` or `Start Hostia.cmd`. Keep the console open. The dashboard uses WebView2. |
 | Linux x86-64 or ARM64 | Extract the matching archive on a compatible Ubuntu 24.04 system. Run `./hostia-hub --protect` for encryption, then `./hostia-hub`. |
-| Docker on Linux amd64 | Run `docker load -i Hostia-0.41.0-Docker-amd64.tar.gz`. Save the supplied Compose file as `compose.yaml`. Run `docker compose run --rm hub --protect` for encryption and then `docker compose run --rm hub`. Preserve the named volume. |
+| Docker on Linux amd64 | Run `docker load -i Hostia-0.42.0-Docker-amd64.tar.gz`. Save the supplied Compose file as `compose.yaml`. Run `docker compose run --rm hub --protect` for encryption and then `docker compose run --rm hub`. Preserve the named volume. |
 | Android 7+ | Verify the APK, install it and create a storage phrase. Tap **Start hub** and **Open dashboard** on the phone. This is a separately signed preview. |
 
 1. Open http://127.0.0.1:47831 on the host. Use **Open dashboard** for first setup on Android. Choose a hub name and create the owner.
@@ -73,7 +73,7 @@ Sign in to open Home. Switch with Apps, use Security for your account and open C
 
 ## Link an existing video library
 
-Sign in as local owner and open Cinema → Link a video folder. Choose a folder on Windows or enter a server path on Linux. Docker needs a read-only bind mount. Use Manage video folder to share with one account, change folders or disconnect. Changes persist immediately. Keep separate backups of your videos. See Help for permissions and recovery.
+Sign in as local owner and open Cinema → More → Link a video folder. Choose a folder on Windows or enter a server path on Linux. Docker needs a read-only bind mount. Use Manage video folder to share with one account, change folders or disconnect. Changes persist immediately. Keep separate backups of your videos. See Help for permissions and recovery.
 
 ## Before upgrading
 

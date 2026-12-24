@@ -2,7 +2,7 @@ import {Music, song} from "./Music";
 import {Together} from "./Together";
 import {Cast} from "./Cast";
 import React,{useEffect,useState,useRef} from "react";
-import {Clapperboard,Play,RefreshCw,ArrowLeft,Search,SkipForward} from "lucide-react";
+import {Ellipsis,Folder,Info,X,Play,RefreshCw,ArrowLeft,Search,SkipForward} from "lucide-react";
 import {fmt,type Props,type Listing} from "./Drive";
 import "./cinema.css";
 import {Bookmark,BookmarkCheck} from "lucide-react";
@@ -93,7 +93,7 @@ function Screening({auto,describe,queue,report,item,save,request,url,history,clo
      history.set(item.key,{seconds:v.currentTime,length:v.duration})
  }
  return <div className="screening">
-   <div className="cineBar"><button onClick={close}><ArrowLeft size={16}/>Library</button>
+   <div className="cineBar"><button onClick={close}><ArrowLeft size={16}/>Details</button>
    {next&&<button onClick={next}>{item.ep?"Next episode":"Next video"}<SkipForward size={16}/></button>}</div>
    {count!==undefined&&<div className="upNext"><span role="status">Next episode in {count} seconds</span><button ref={cancel} onClick={()=>down(undefined)}>Cancel autoplay</button></div>}
    <video onPlay={()=>down(undefined)} crossOrigin="anonymous" ref={ref} aria-label={item.title} controls playsInline preload="metadata"
@@ -147,14 +147,66 @@ async function frame(file:Movie,request:Props["request"],signal:AbortSignal){
 
 function Tile({item,position,play,poster}:{poster?:Blob,item:Movie,position?:Position,play:()=>void}){
  const hue=Array.from(item.name).reduce((n,c)=>(n*31+c.charCodeAt(0))%360,173);
- return <button data-return={item.key} className="cineTile" onClick={play} aria-label={(position?"Resume ":"Play ")+item.name}>
+ return <button data-return={item.key} className="cineTile" onClick={play} aria-label={"Details for "+item.name}>
    <span className="cineArt" style={{"--tone":hue} as React.CSSProperties}>
      <span className="cineSun"/><span className="cineRidge"/><span className="cineRidge near"/>
-     {poster&&<Preview src={poster}/>}{(!item.cover||!poster)&&<strong>{item.title}</strong>}<Play size={17} fill="currentColor"/><small>{position?clock(position.seconds):item.name.split(".").pop()?.toUpperCase()}</small>
+     {poster&&<Preview src={poster}/>}{!poster&&<strong>{item.title}</strong>}<Play size={17} fill="currentColor"/><small>{position?clock(position.seconds):item.name.split(".").pop()?.toUpperCase()}</small>
      {position&&<progress aria-label="Watched" max={position.length} value={position.seconds}/>}
    </span>
    <b>{item.ep?"S"+item.ep.season+" · E"+item.ep.number+" · "+(item.ep.name||item.ep.series):item.title}</b><span>{item.folder} · {fmt(item.size)}</span>
  </button>
+}
+
+function TitleSheet({title,close,children}:{title:string,close:()=>void,children:React.ReactNode}){
+ const ref=useRef<HTMLDialogElement>(null);
+ React.useLayoutEffect(()=>{
+   const d=ref.current!;
+   d.showModal();
+   return ()=>d.close()
+ },[]);
+ React.useLayoutEffect(()=>{ref.current!.scrollTop=0},[title]);
+ return <dialog className="titleSheet" ref={ref} aria-label={title} onCancel={e=>{e.stopPropagation();e.preventDefault();close()}}
+   onClick={e=>{if(e.target===ref.current)close()}}>
+   <div><button className="closeSheet" aria-label="Close details" onClick={close}><X size={21}/></button>{children}</div>
+ </dialog>
+}
+
+function QuickCard({item,poster,progress,play,details,saved,save}:{item:Movie,poster?:Blob,progress?:Position,play:()=>void,details:()=>void,saved:boolean,save:()=>void}){
+ const ref=useRef<HTMLDivElement>(null);
+ const [pos,place]=useState<{left:number,top:number,width:number}>();
+ useEffect(()=>{
+   if(!pos)return;
+   const hide=()=>place(undefined);
+   window.addEventListener("scroll",hide,true);window.addEventListener("resize",hide);
+   return ()=>{window.removeEventListener("scroll",hide,true);window.removeEventListener("resize",hide)}
+ },[pos]);
+ const timer=useRef<number>(0);
+ useEffect(()=>()=>clearTimeout(timer.current),[]);
+ useEffect(()=>{
+   const parent=ref.current!.parentElement!;
+   function enter(e:PointerEvent){
+   if(e.pointerType!=="mouse"||window.innerWidth<760||window.innerHeight<460)return;
+   timer.current=window.setTimeout(()=>{
+     if(!parent.matches(":hover"))return;
+     const rect=parent.getBoundingClientRect(),width=Math.min(410,Math.max(310,rect.width*1.24));
+     place({width,left:Math.min(innerWidth-width-23,Math.max(12,rect.left+(rect.width-width)/2)),top:Math.min(innerHeight-width*.5625-137,Math.max(12,rect.top-24))})
+   },420)
+   }
+   function leave(){clearTimeout(timer.current);place(undefined)}
+   parent.addEventListener("pointerenter",enter);parent.addEventListener("pointerleave",leave);
+   return ()=>{parent.removeEventListener("pointerenter",enter);parent.removeEventListener("pointerleave",leave)}
+ },[]);
+ return <div className="quickAnchor" ref={ref}>
+  {pos&&<div className="quickCard" style={pos}>
+    <button tabIndex={-1} className="quickImage" onClick={details}>{poster?<Preview src={poster}/>:<Horizon/>}</button>
+    <div className="cineBar">
+     <button tabIndex={-1} className="quickPlay" onClick={play}><Play size={15} fill="currentColor"/>{progress?"Resume":"Play"}</button>
+     <button tabIndex={-1} onClick={save} aria-label={saved?"Remove from watchlist":"Add to watchlist"}>{saved?<BookmarkCheck size={17}/>:<Bookmark size={17}/>}</button>
+     <button tabIndex={-1} onClick={details}>Details</button>
+    </div>
+    <strong>{item.title}</strong><small>{item.folder} · {progress?clock(progress.length-progress.seconds)+" left":fmt(item.size)}</small>
+  </div>}
+ </div>
 }
 
 export function Cinema({exit,queue,request,url,history,drive,owner,viewer}:Options){
@@ -233,11 +285,12 @@ export function Cinema({exit,queue,request,url,history,drive,owner,viewer}:Optio
    }catch{report("Could not update the watchlist. Refresh Cinema and check access.")}
    finally{pending("")}
  }
- const [previews,toggle]=useState(false),[frames,paint]=useState<Map<string,Blob>>(new Map());
+ const [panel,panelTo]=useState(""),[detail,inspect]=useState(""),[hover,highlight]=useState("");
+ const [previews,toggle]=useState(()=>{try{return localStorage.getItem("cinema.stills")!=="off"}catch{return true}}),[frames,paint]=useState<Map<string,Blob>>(new Map());
  const [items,set]=useState<Movie[]>([]),[active,open]=useState<Movie>(),[filter,choose]=useState("");
  const [query,search]=useState(""),[busy,wait]=useState(true),[error,fail]=useState(false),[limit,show]=useState(24);
  async function refresh(){
-   wait(true);fail(false);paint(new Map());toggle(false);
+   wait(true);fail(false);paint(new Map());
    try{
      await queue.current;
      const progress:(Position&{key:string})[]=await (await request("cinema/progress")).json();
@@ -283,8 +336,18 @@ export function Cinema({exit,queue,request,url,history,drive,owner,viewer}:Optio
  const watching=Array.from(history.keys()).reverse().map(k=>list.find(i=>i.key===k)).filter((f):f is Movie=>!!f);
  const saved=watchlist.flatMap(k=>byKey.get(k)??[]);
  const films=items.filter(f=>!f.ep);
- const feature=watching[0]||saved[0]||films[0]||ordered[0];
- const home=view==="Home"&&!query&&!filter;
+ const selected=byKey.get(detail);
+ const feature=byKey.get(hover)||watching[0]||saved[0]||films[0]||ordered[0];
+ const home=view==="Home"&&!query&&!filter&&!panel;
+ const episodes=selected?.ep?ordered.filter(f=>f.ep!.series===selected.ep!.series):[];
+ const related=selected?items.filter(f=>f.key!==selected.key&&f.location===selected.location&&(!selected.ep||f.ep?.series!==selected.ep.series)):[];
+ function top(){document.querySelector("dialog.theater")?.scrollTo(0,0)}
+ function go(t:string,p=""){
+   inspect("");highlight("");panelTo(p);browse(t);choose("");search("");show(24);tab(false);top()
+ }
+ function details(f:Movie){inspect(f.key)}
+ function play(f:Movie){inspect(f.key);open(f)}
+
  function describe(description:string){
    if(!active)return;
    const updated={...active,description};
@@ -303,7 +366,7 @@ export function Cinema({exit,queue,request,url,history,drive,owner,viewer}:Optio
    const controller=new AbortController();
    const {signal}=controller;
    const timer=setTimeout(async()=>{
-     const visible=home?Array.from(new Set([feature,...watching.slice(0,12),...saved.slice(0,12),...films.slice(0,12),...ordered.slice(0,12)])):list.slice(0,limit);
+     const visible=selected?[selected,...episodes.slice(0,10),...related.slice(0,12)]:home?Array.from(new Set([feature,...watching.slice(0,12),...saved.slice(0,12),...films.slice(0,12),...ordered.slice(0,12)])):list.slice(0,limit);
      for(const [i,f] of visible.entries()){
        if(!f)continue;
        if(signal.aborted)return;
@@ -314,34 +377,53 @@ export function Cinema({exit,queue,request,url,history,drive,owner,viewer}:Optio
      }
    },250);
    return ()=>{clearTimeout(timer);controller.abort()}
- },[previews,active,busy,query,filter,items,limit,view,series,season,watchlist]);
- const cards=(movies:Movie[])=>movies.map(item=><div className="cineCard" key={item.key}><Tile poster={item.cover||previews?frames.get(item.key):undefined} key={item.key} item={item} position={history.get(item.key)} play={()=>open(item)}/>
+ },[previews,active,busy,detail,panel,query,filter,items,limit,view,series,season,watchlist]);
+ const cards=(movies:Movie[])=>movies.map(item=><div className="cineCard" key={item.key} onPointerEnter={e=>{if(home&&!selected&&e.pointerType==="mouse")highlight(item.key)}} onFocus={()=>{if(home&&!selected)highlight(item.key)}}><Tile poster={item.cover||previews?frames.get(item.key):undefined} key={item.key} item={item} position={history.get(item.key)} play={()=>details(item)}/>
    <button className="bookmark" disabled={!!changing} aria-pressed={watchlist.includes(item.key)} aria-label={(watchlist.includes(item.key)?"Remove from watchlist ":"Add to watchlist ")+item.name} onClick={()=>bookmark(item)}>
     {watchlist.includes(item.key)?<BookmarkCheck size={17}/>:<Bookmark size={17}/>}
-   </button></div>);
+   </button>
+   {!selected&&<QuickCard item={item} progress={history.get(item.key)} poster={item.cover||previews?frames.get(item.key):undefined}
+     play={()=>play(item)} details={()=>details(item)} saved={watchlist.includes(item.key)} save={()=>bookmark(item)}/>}
+   </div>);
  function back(){
    if(music){tab(false);return}
-   if(active){open(undefined);return}
-   if(view!=="Home"||query||filter){browse("Home");search("");choose("");return}
+   if(active){inspect(active.key);open(undefined);return}
+   if(selected){inspect("");return}
+   if(panel||view!=="Home"||query||filter){go("Home");return}
    exit()
  }
  return <Theater playing={!!active} back={back}>
  <div className="theaterNav">
-  <button className="cineBrand" aria-pressed={!music} onClick={()=>{if(music){tab(false);return}open(undefined);browse("Home");search("");choose("")}}><Clapperboard size={23}/>Cinema</button>
-  {!active&&<button aria-pressed={music} onClick={()=>tab(true)}>♫ Music</button>}
+  <button className="cineBrand" aria-label="Cinema" onClick={()=>{open(undefined);go("Home")}}>
+   <svg width="26" height="28" viewBox="0 0 26 28" fill="currentColor" aria-hidden="true"><path d="M1 1L16 9L10 13L1 8ZM1 10L8 14L1 18ZM1 20L10 15L16 19L1 27ZM12 14L18 10L25 14L18 18Z"/></svg>
+   <span><b>Hostia</b> Cinema</span>
+  </button>
+  {!active&&<div role="navigation" aria-label="Browse Cinema">
+   {["Home","Movies","Series","Folders"].map(t=><button key={t} aria-pressed={!music&&!selected&&view===t&&!panel} onClick={()=>go(t)}>{t}</button>)}
+   <button aria-pressed={music} onClick={()=>{panelTo("");tab(true);top()}}>Music</button>
+  </div>}
   <div className="cineBar">
-    {!music&&items.length>0&&<button aria-pressed={auto} disabled={setting} onClick={changeAuto}>Autoplay {auto?"on":"off"}</button>}
-    <Fullscreen/><button onClick={exit}>Exit Cinema</button>
+   {!active&&!music&&<>
+    <button aria-label="Search" aria-pressed={panel==="search"&&!selected} onClick={()=>go("Movies",panel==="search"&&!selected?"":"search")}><Search size={17}/><span>Search</span></button>
+    <button aria-label="More" aria-expanded={panel==="more"&&!selected} onClick={()=>go("Home",panel==="more"&&!selected?"":"more")}><Ellipsis size={20}/><span>More</span></button>
+   </>}
+   <Fullscreen/><button title="Exit Cinema" aria-label="Exit Cinema" onClick={exit}><X size={19}/></button>
   </div>
  </div>
  <Music tracks={songs} visible={music} video={!!active} request={request} url={url} saved={watchlist} like={bookmark} refresh={refresh} busy={busy} error={error} drive={viewer?undefined:drive}/>
- {owner&&!active&&!music&&<Cast request={request}/>}
+
  {syncError&&<p role="alert">{syncError}</p>}
- {music?null:active?<Screening auto={auto} describe={describe} queue={queue} report={report} save={save} key={active.key} item={active} request={request} url={url} history={history} close={()=>open(undefined)} next={index>=0&&index+1<queueItems.length?()=>open(queueItems[index+1]):undefined}/>:<>
-   <div className="cineBar">
-   <div className="cineTabs">{["Home","All videos","Series","Watchlist",...(disk?.configured?["On disk"]:[])].map(t=><button key={t} aria-pressed={view===t} onClick={()=>{browse(t);choose("");search("");show(24)}}>{t}{t==="Watchlist"&&" · "+saved.length}</button>)}</div>
-   <div className="cineBar">{!!items.length&&<button aria-pressed={previews} onClick={()=>toggle(!previews)}>{previews?"Hide previews":"Show previews"}</button>}
-   <button onClick={refresh} disabled={busy} aria-label="Refresh Cinema"><RefreshCw size={16}/></button></div></div>
+ {music?null:active?<Screening auto={auto} describe={describe} queue={queue} report={report} save={save} key={active.key} item={active} request={request} url={url} history={history} close={back} next={index>=0&&index+1<queueItems.length?()=>open(queueItems[index+1]):undefined}/>:<>
+   {!selected&&panel==="more"&&<section className="cineTools">
+    <div className="cineBar"><h3>More</h3><button onClick={()=>go("Home")}>Done</button></div>
+    <div className="cineTabs">
+     <button onClick={()=>go("Watchlist")}>Watchlist · {saved.length}</button>
+     {disk?.configured&&<button onClick={()=>go("On disk")}>On disk</button>}
+     <button aria-pressed={auto} disabled={setting} onClick={changeAuto}>Autoplay {auto?"on":"off"}</button>
+     <button aria-pressed={previews} onClick={()=>{try{localStorage.setItem("cinema.stills",previews?"off":"on")}catch{}toggle(!previews)}}>{previews?"Hide previews":"Show previews"}</button>
+     <button onClick={refresh} disabled={busy}><RefreshCw size={16}/>Refresh Cinema</button>
+    </div>
+    {owner&&<Cast request={request}/>}
    {disk?.configured?<div className="diskStatus">
     <span>{disk.scanning?"Scanning… Refresh Cinema in a moment.":!disk.online?"Linked folder offline · check the drive and folder permissions":linkedCount+" linked video"+(linkedCount===1?"":"s")+" · read only"}{owner&&(disk.guest?" · Shared with "+disk.guest:" · Only you")}</span>
     {disk.partial&&disk.online&&<span>Some files were skipped. Check file access and scan limits in Help.</span>}
@@ -372,27 +454,34 @@ export function Cinema({exit,queue,request,url,history,drive,owner,viewer}:Optio
      </fieldset>
      {(saving||message)&&<p role="status">{saving?(saving==="link"&&settings.native?"Choose a folder on the host computer…":"Saving…"):message}</p>}
    </details>}
+    <p>Video stills use up to 512 KiB per title for the first 24 matches. Your progress syncs to this account.</p>
+   </section>}
    {busy?<p role="status">Finding videos…</p>:error?<p role="alert">Could not load the library. Check your connection and refresh Cinema.</p>:!items.length?
    <div className="cineWelcome"><h3>Your first screening</h3><p>{viewer?"Ask someone to share a Drive folder with videos.":"Upload a video to a Drive folder, then return here. Files is shared with everyone signed in."}</p>
-   <button onClick={drive}>Open Drive</button></div>:<>
+   <button onClick={drive}>Open Drive</button>{owner&&!panel&&<button onClick={()=>go("Home","more")}>Link a video folder</button>}</div>:<>
 
+   {!home&&panel!=="more"&&<>
+   <h3>{panel==="search"?"Search":view}</h3>
+   {view==="Folders"&&<div className="folderChoices">{Array.from(folders,([k,name])=><button key={k} aria-pressed={filter===k} onClick={()=>{choose(k);show(24)}}><Folder size={18}/>{name}</button>)}</div>}
    {view==="Series"&&!!shows.length&&<div className="cineFilters">
     <select aria-label="Series title" value={series} onChange={e=>{selectSeries(e.target.value);selectSeason("");show(24)}}><option value="">All series</option>{shows.map(s=><option key={s}>{s}</option>)}</select>
     <select aria-label="Season" disabled={!series} value={season} onChange={e=>{selectSeason(e.target.value);show(24)}}><option value="">All seasons</option>{seasons.map(n=><option key={n} value={n}>Season {n}</option>)}</select>
    </div>}
-   <div className="cineFilters"><label><Search size={16}/><input aria-label="Search videos" placeholder="Search videos" type="search" value={query} onChange={e=>{search(e.target.value);show(24)}}/></label>
+   <div className="cineFilters"><label><Search size={16}/><input autoFocus={panel==="search"} aria-label="Search videos" placeholder="Search videos" type="search" value={query} onChange={e=>{search(e.target.value);show(24)}}/></label>
    <select aria-label="Video folder" value={filter} onChange={e=>{choose(e.target.value);show(24)}}><option value="">All folders</option>{Array.from(folders,([key,label])=><option key={key} value={key}>{label}</option>)}</select></div>
-   {previews&&<p>Frames load for the first 24 matches. A cover stays in place if the opening frame is unavailable.</p>}
-   {home&&feature?<div className="cineHome">
+   </>}
+   {panel==="more"?null:home&&feature?<div className="cineHome">
      <div className="feature">
       {(feature.cover||previews)&&frames.get(feature.key)?<Preview src={frames.get(feature.key)!}/>:<Horizon/>}
       <div className="featureCopy">
-       <small>{history.has(feature.key)?"CONTINUE WATCHING":feature.ep?"FEATURED SERIES":"FEATURED VIDEO"}</small>
+       <small>{feature.folder}</small>
        <h2>{feature.ep?.series||feature.title}</h2>
-       <span>{feature.ep?"Season "+feature.ep.season+" · Episode "+feature.ep.number+(feature.ep.name?" · "+feature.ep.name:""):feature.folder+" · "+fmt(feature.size)}</span>
+       <span>{feature.ep?"Season "+feature.ep.season+" · Episode "+feature.ep.number+(feature.ep.name?" · "+feature.ep.name:""):feature.name.split(".").pop()?.toUpperCase()+" · "+fmt(feature.size)}</span>
+       {history.has(feature.key)&&<span> · {clock(history.get(feature.key)!.length-history.get(feature.key)!.seconds)} left</span>}
        {feature.description&&<p>{feature.description}</p>}
-       <div className="cineBar"><button className="playFeature" data-return="featured" onClick={()=>open(feature)}><Play size={16} fill="currentColor"/>{history.has(feature.key)?"Resume":"Play now"}</button>
-        <button disabled={!!changing} onClick={()=>bookmark(feature)}>{watchlist.includes(feature.key)?"Remove bookmark":"Save for later"}</button></div>
+       <div className="cineBar"><button className="playFeature" data-return="featured" onClick={()=>play(feature)}><Play size={16} fill="currentColor"/>{history.has(feature.key)?"Resume":"Play"}</button>
+        {!selected&&<button data-return="details" onClick={()=>details(feature)}><Info size={17}/>Details</button>}
+        <button disabled={!!changing} onClick={()=>bookmark(feature)}>{watchlist.includes(feature.key)?"✓ Watchlist":"＋ Watchlist"}</button></div>
       </div>
      </div>
      {!!watching.length&&<Shelf title="Continue watching">{cards(watching.slice(0,12))}</Shelf>}
@@ -406,8 +495,32 @@ export function Cinema({exit,queue,request,url,history,drive,owner,viewer}:Optio
    <h4>{query||filter?"Results":view} · {list.length}</h4>
    {list.length?<div className="cineGrid">{cards(list.slice(0,limit))}</div>:<p>{view==="Watchlist"&&!saved.length?"Use the bookmark on a video to save it here.":view==="Series"&&!shows.length?"Use a name like Coast.S01E02.Tides.mp4 for automatic episode detection.":"No matching videos. Try a different folder or title."}</p>}
    {list.length>limit&&<button onClick={()=>show(limit+24)}>Show more</button>}</>}
+   {selected&&<TitleSheet title={selected.title} close={back}>
+     <div className="feature">
+       {(selected.cover||previews)&&frames.has(selected.key)?<Preview src={frames.get(selected.key)!}/>:<Horizon/>}
+       <div className="featureCopy">
+        <small>{selected.folder}</small><h2>{selected.title}</h2>
+        <span>{selected.name.split(".").pop()?.toUpperCase()} · {fmt(selected.size)}</span>
+        {history.has(selected.key)&&<span> · {clock(history.get(selected.key)!.length-history.get(selected.key)!.seconds)} left</span>}
+        <div className="cineBar">
+         <button className="playFeature" onClick={()=>play(selected)}><Play size={17} fill="currentColor"/>{history.has(selected.key)?"Resume":"Play"}</button>
+         <button disabled={!!changing} onClick={()=>bookmark(selected)}>{watchlist.includes(selected.key)?"✓ Watchlist":"＋ Watchlist"}</button>
+        </div>
+       </div>
+     </div>
+     <div className="titleBody">
+      {selected.description&&<p>{selected.description}</p>}
+      {syncError&&<p role="alert">{syncError}</p>}
+      {!!episodes.length&&<><h4>Episodes</h4>{episodes.map((f,i)=><React.Fragment key={f.key}>
+        {episodes[i-1]?.ep?.season!==f.ep!.season&&<h5>Season {f.ep!.season}</h5>}
+        <button className="episodeLine" aria-current={f.key===selected.key} onClick={()=>play(f)}>
+         <Play size={16}/><b>{f.ep!.number}</b><span>{f.ep!.name||f.title}</span><small>{history.has(f.key)?clock(history.get(f.key)!.seconds):fmt(f.size)}</small>
+        </button></React.Fragment>)}</>}
+      {!!related.length&&<Shelf title="In this folder">{cards(related.slice(0,12))}</Shelf>}
+     </div>
+   </TitleSheet>}
    <details className="convertHelp"><summary>Video won’t play?</summary><p>On Windows or Linux with FFmpeg, make a compatible WebM copy from your original file. Open Help and search for “convert video” for the command.</p></details>
-   <p>Progress syncs to your account. Refresh Cinema to pick up changes from another device. Playback depends on your browser’s video and audio support.</p>
+
    </>}
  </>}
  </Theater>

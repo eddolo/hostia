@@ -67,3 +67,90 @@
 .theater details.firstSteps{margin:14px 0;padding:12px 16px;border:1px solid #31505c;background:#112733;color:#d4e5ec}
 .theater details.firstSteps summary{color:#87f1cc}
 .theater details.firstSteps input{width:min(100%,225px);margin:0 10px 8px 0;padding:9px;border:1px solid #638590;background:#09131d;color:white;border-radius:8px}
+
+.cinema.theater{--pad:clamp(18px,4.2vw,110px);--bar:76px;background:#080f11;color:white}
+.theater .theaterNav{position:relative;z-index:2;height:var(--bar);border:0;flex-wrap:nowrap;padding:0;gap:8px;margin-bottom:20px}
+.theater .theaterNav [role=navigation],.theater .theaterNav .cineBar{display:flex;gap:clamp(4px,.8vw,18px);align-items:center;flex-wrap:nowrap}
+.theater .theaterNav button{background:transparent;color:#fff;border:0;border-radius:0;padding:8px 6px;font-size:clamp(13px,1.1vw,18px);white-space:nowrap;text-shadow:0 1px 6px #0009}
+.theater .theaterNav button:hover,.theater .theaterNav button[aria-expanded=true]{color:#91ffda}
+.theater .theaterNav button[aria-pressed=true]{color:#a3ffdc;box-shadow:inset 0 -2px #8ef1cc}
+.theater .theaterNav button.cineBrand{font-weight:400;letter-spacing:-.6px;font-size:clamp(18px,1.6vw,30px);width:auto;padding:0}
+.theater .cineBrand b{font-weight:800}
+.theater .cineBrand svg{color:#7af0c9}
+.theater:has(.cineHome) .theaterNav{margin-bottom:0}
+.theater:has(.cineHome)>p[role=alert]{position:relative;z-index:3;background:#48251d;padding:10px}
+.theater .feature{margin:calc(-1 * var(--bar)) calc(-1 * var(--pad)) 0;border-radius:0;min-height:clamp(405px,65vh,920px);padding:calc(var(--bar) + 34px) var(--pad) 56px;background:#101f28}
+.theater .feature:after{background:linear-gradient(180deg,#050c10e8,transparent 32%,transparent 58%,#080f11 100%),linear-gradient(90deg,#050c10ed,#050c10a6 36%,#050c1012 85%)}
+.theater .featureCopy{padding:0;width:min(62%,960px)}
+.theater .featureCopy h2{font-size:clamp(36px,5.2vw,102px);line-height:1.04;margin:14px 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.theater .featureCopy small{text-transform:uppercase;letter-spacing:3px;font-weight:750;font-size:clamp(11px,.95vw,17px);display:block}
+.theater .featureCopy span,.theater .featureCopy p{font-size:clamp(14px,1.14vw,21px);line-height:1.48}
+.theater .featureCopy p{max-width:57ch;color:#e1e9ed}
+.theater .featureCopy button{font-size:clamp(14px,1.15vw,19px);background:#203139e6;color:white;border:1px solid #ffffff18;padding:12px 20px}
+.theater .featureCopy .detailBack{padding:5px 0;background:none;margin-bottom:12px;border:0}
+.theater .featureCopy .playFeature,.theater .featureCopy button:hover{background:#96f4d1;color:#08241d}
+.theater .featureCopy .playFeature{min-width:8em}
+.theater .feature+.shelf{margin-top:-25px;position:relative}
+.theater .shelf h4{font-size:clamp(19px,1.55vw,29px);margin:9px 0}
+.theater .filmstrip{gap:1.6%;grid-auto-columns:23.8%}
+.theater .cineCard{min-width:0}
+.theater .cineTile{width:100%}
+.theater .cineArt img{transition:transform .32s ease}
+.theater .cineTile:is(:hover,:focus-visible) img{transform:scale(1.045)}
+.theater .cineArt progress{width:100%}
+.theater .folderChoices,.theater .cineTools .cineTabs{display:flex;gap:10px;flex-wrap:wrap;margin:20px 0}
+.theater .cineTools{max-width:1100px;margin:3vh auto}
+.theater .cineTools .cineTabs button{background:#1b3037;color:white}
+.theater .cineTools .cineTabs button:hover{background:#264950}
+.theater .cineTools .cineTabs button[aria-pressed=true]{color:#95efd0}
+.theater .cineFilters{margin-top:16px}
+@media(max-width:1000px){
+.theaterNav .cineBar button span{display:none}
+.theater .filmstrip{grid-auto-columns:32.26%}
+.theater .featureCopy{width:78%}
+}
+@media(max-width:800px){
+.cinema.theater{--bar:108px}
+.theater .theaterNav{flex-wrap:wrap;padding:10px 0;gap:0}
+.theater .theaterNav [role=navigation]{order:3;width:100%;justify-content:space-between}
+.theater .theaterNav button{font-size:13px;padding:7px 4px}
+.theater .featureCopy{width:100%}
+.theater .feature:after{background:linear-gradient(#050c10eb,transparent 35%,#080f11d6 63%,#080f11),linear-gradient(90deg,#080f1199,transparent)}
+.theater .feature{align-items:end;padding-top:calc(var(--bar) + 84px)}
+.theater .featureCopy button{padding:10px;font-size:13px;min-width:0}
+.theater .featureCopy .playFeature{min-width:0}
+.theater .filmstrip{grid-auto-columns:46%;gap:12px}
+}
+@media(max-width:490px){
+.theater .filmstrip{grid-auto-columns:73%}
+.theater .theaterNav button.cineBrand{font-size:16px;gap:4px}
+.theater .theaterNav [role=navigation] button{font-size:12px;padding:6px 2px}
+.theater .featureCopy .cineBar{flex-wrap:wrap}
+}
+@media(prefers-reduced-motion:reduce){.theater .cineArt img{transition:none}}
+
+.theater .featureCopy span{display:inline}
+
+.theater .theaterNav{position:sticky;top:0}
+.theater .theaterNav:before{content:"";position:absolute;inset:0 calc(-1 * var(--pad));background:linear-gradient(#080f11f5,#080f11a8);backdrop-filter:blur(12px);z-index:-1}
+.cinema.theater{scroll-padding-top:calc(var(--bar) + 8px)}
+.theater .titleSheet{color:white;background:#080f11;border:1px solid #ffffff1c;border-radius:18px;padding:0;width:min(960px,94vw);max-width:96vw;max-height:92vh;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#33524b #080f11}
+.titleSheet::backdrop{background:#010608ce}
+.theater .titleSheet .feature{margin:0;min-height:clamp(310px,48vh,530px);padding:78px 5% 30px;align-items:end}
+.theater .titleSheet .featureCopy{width:95%}
+.theater .titleSheet h2{font-size:clamp(30px,4vw,60px);display:block}
+.theater .titleSheet .closeSheet{position:absolute;right:16px;top:16px;border-radius:50%;width:38px;height:38px;padding:0;background:#080f11dc;z-index:1}
+.titleBody{padding:0 5% 24px}
+.titleBody p{font-size:16px;white-space:pre-wrap}
+.titleBody h5{font-size:16px;color:#92f0d1;margin:18px 0 8px}
+.theater .episodeLine{display:grid;width:100%;grid-template-columns:20px 26px 1fr auto;text-align:left;padding:15px 10px;border:0;border-top:1px solid #ffffff21;border-radius:0}
+.episodeLine[aria-current=true]{color:#9cf4d7;background:#183334}
+.theater .quickCard{position:fixed;z-index:5;border:1px solid #ffffff24;border-radius:14px;overflow:hidden;box-shadow:0 16px 46px #000b;background:#142124;color:white;padding-bottom:14px}
+.theater .quickImage{width:100%;display:block;border:0;aspect-ratio:16/9;padding:0;overflow:hidden;position:relative}
+.quickImage :is(img,svg){position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.theater .quickCard .cineBar{padding:12px 14px 8px;justify-content:flex-start}
+.theater .quickCard .quickPlay{background:#94f1d1;color:#0b2119}
+.quickCard .cineBar button:last-child{margin-left:auto}
+.quickCard :is(strong,small){display:block;padding:0 15px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;line-height:1.45}
+.quickCard small{color:#b2c9c7}
+@media(min-width:900px){.titleSheet .filmstrip{grid-auto-columns:32.26%}}

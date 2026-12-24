@@ -1,5 +1,9 @@
 # Release history
 
+## Hub 0.42.0
+
+- Desktop and web Cinema share the TV navigation, featured artwork, title details and folder rows. Find Cast and folder management under More.
+
 ## Hostia TV 0.1.9
 
 - New Cinema Home and title pages, horizontal browsing rows, silent motion previews and remote-friendly navigation.
