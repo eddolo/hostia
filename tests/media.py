@@ -90,6 +90,19 @@ with tempfile.TemporaryDirectory() as tmp:
         suburl = 'cinema/subtitle/'+str(items['Trip.en.srt'])
         api(suburl,jo,status=404)
         assert api(suburl,alex)==b'caption'
+        api('cinema/compatibility',alex,dict(enabled=True),403)
+        api('cinema/compatible',alex,movie,409)
+        api('cinema/compatibility',owner,dict(enabled=True),204)
+        api('cinema/compatible',jo,movie,404)
+        assert catalog(owner)['settings']['compatible']
+        cache=Path(tmp,'Hostia' if os.name=='nt' else 'hostia','cinema-cache')
+        prepared=cache/(str(movie['id'])+'.mp4')
+        prepared.write_bytes(b'cached')
+        ready=api('cinema/compatible',alex,movie)
+        assert ready['size']==6 and api('cinema/'+ready['key'],status=206)==b'ca'
+        api('cinema/compatibility',owner,dict(enabled=False),204)
+        assert not prepared.exists()
+        api('cinema/'+ready['key'],status=409)
         key = api('cinema',alex,movie)
         assert api('cinema/'+key,status=206)==b'ab'
         assert api('drive',owner)['used']==0

@@ -6,7 +6,7 @@ final class Library {
     static final class Film {
         final String name,source,folder,key,note,format;
         final long id,size;
-        final boolean cover;
+        final boolean cover,compatible;
         boolean saved;
         final List<Captions.Track> tracks=new ArrayList<>();
         int position,duration;
@@ -15,7 +15,7 @@ final class Library {
             format=file.substring(file.lastIndexOf('.')+1).toUpperCase(Locale.ROOT);
             name=file.substring(0,file.lastIndexOf('.')).replace('_',' ').replace('.',' ');
             id=data.getLong("id");size=data.getLong("size");
-            cover=data.optBoolean("cover");source=src;folder=group;key=source+id;
+            compatible=data.optBoolean("compatible");cover=data.optBoolean("cover");source=src;folder=group;key=source+id;
             note=data.isNull("description")?"":data.optString("description","");
         }
         JSONObject json()throws Exception{return new JSONObject().put("source",source).put("id",id);}
@@ -46,7 +46,7 @@ final class Library {
             if(!src.equals("disk")&&f.getString("name").matches("(?i).+\\.(mp3|m4a|aac|flac|ogg|opus|wav)")){
                 songs.add(new Film(f,src,group));continue;
             }
-            if(!f.getString("name").matches("(?i).+\\.(mp4|m4v|mov|webm|ogv|mkv|avi)"))continue;
+            if(!f.getString("name").matches("(?i).+\\.(mp4|m4v|mov|webm|ogv|mkv|avi|mpg|mpeg|ts|m2ts|flv|wmv|3gp)"))continue;
             Film film=new Film(f,src,group==null?f.optString("folder",""):group);
             String name=f.getString("name");
             String stem=name.substring(0,name.lastIndexOf('.')).toLowerCase(Locale.ROOT);

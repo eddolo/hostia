@@ -1,5 +1,6 @@
 //! The host supplies the directory locally. HTTP clients can only name indexed IDs.
 use super::*;
+pub mod compat;
 use std::{fs::{self, File},io::{Read,Seek,SeekFrom},path::{Path,PathBuf},sync::{OnceLock,RwLock,mpsc}};
 use axum::{extract::Path as Param,response::IntoResponse};
 use sha2::{Digest,Sha256};
@@ -20,10 +21,10 @@ struct Entry {path:PathBuf,id:i64,folder:String,name:String,size:i64,caption:boo
 #[derive(Serialize)]
 pub struct Listing {settings:Option<Settings>,configured:bool,online:bool,partial:bool,scanning:bool,guest:Option<String>,items:Vec<Item>}
 #[derive(Serialize)]
-struct Item {id:i64,name:String,folder:String,size:i64,cover:bool,description:Option<String>}
+struct Item {compatible:bool,id:i64,name:String,folder:String,size:i64,cover:bool,description:Option<String>}
 
 #[derive(Serialize)]
-struct Settings {native:bool, path:Option<String>, people:Vec<String>,revision:u64}
+struct Settings {compatible:bool,native:bool, path:Option<String>, people:Vec<String>,revision:u64}
 fn allowed(p:&Principal,l:&StateData)->bool{
     (p.role=="owner"&&!p.remote)||l.guest.as_ref()==Some(&p.user)
 }
@@ -37,7 +38,7 @@ fn regular(meta:&fs::Metadata)->bool{
 }
 fn kind(name:&str)->Option<bool>{
     match name.rsplit_once('.')?.1.to_ascii_lowercase().as_str(){
-        "mp4"|"m4v"|"webm"|"mov"|"ogv"|"avi"|"mkv"=>Some(false),
+        "mp4"|"m4v"|"webm"|"mov"|"ogv"|"avi"|"mkv"|"mpg"|"mpeg"|"wmv"|"ts"|"m2ts"|"3gp"|"flv"=>Some(false),
         "srt"|"vtt"=>Some(true),
         _=>None
     }
@@ -275,7 +276,7 @@ pub async fn list(State(h):State<Shared>,headers:HeaderMap,axum::extract::Query(
     if p.role=="owner"&&!p.remote{
         let mut q=db.prepare("SELECT user FROM people WHERE enabled=1 ORDER BY user").map_err(|_|INTERNAL)?;
         let people=q.query_map([],|r|r.get(0)).map_err(|_|INTERNAL)?.collect::<rusqlite::Result<Vec<String>>>().map_err(|_|INTERNAL)?;
-        result.settings=Some(Settings{native:cfg!(windows),people,revision:state.revision,
+        result.settings=Some(Settings{compatible:compat::enabled(),native:cfg!(windows),people,revision:state.revision,
             path:state.root.as_ref().map(|s|s.to_string_lossy().into_owned())});
         result.guest=state.guest.clone();
     }
@@ -284,9 +285,10 @@ pub async fn list(State(h):State<Shared>,headers:HeaderMap,axum::extract::Query(
     result.configured=true;
     result.online=index.online;result.partial=index.partial;result.scanning=state.busy;
     let mut q=db.prepare("SELECT EXISTS(SELECT 1 FROM cinema_covers WHERE drive=2 AND video=?1),(SELECT description FROM cinema_notes WHERE drive=2 AND video=?1)").map_err(|_|INTERNAL)?;
+    let compatible=compat::enabled();
     for e in index.entries.values(){
         let (cover,description)=q.query_row([e.id],|r|Ok((r.get(0)?,r.get(1)?))).map_err(|_|INTERNAL)?;
-        result.items.push(Item{id:e.id,folder:e.folder.clone(),name:e.name.clone(),size:e.size,cover,description});
+        result.items.push(Item{compatible,id:e.id,folder:e.folder.clone(),name:e.name.clone(),size:e.size,cover,description});
     }
     result.items.sort_by(|a,b|(&a.folder,&a.name).cmp(&(&b.folder,&b.name)));
     Ok(Json(result))

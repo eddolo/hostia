@@ -1040,6 +1040,20 @@ public final class Cinema extends Activity {
         }
         selectFirst(back);
     }
+    private void audioMenu(){
+        try{
+            LinearLayout list=options("Audio tracks");
+            TextView back=button(list,"Return to video",this::closeMenu);
+            int n=0;
+            for(int id:player.audioTracks()){
+                button(list,"Track "+(++n)+(player.activeAudio(id)?"   ·   Selected":""),()->{
+                    try{player.audio(id);}catch(RuntimeException e){Toast.makeText(this,"Track unavailable",Toast.LENGTH_SHORT).show();}
+                    closeMenu();
+                });
+            }
+            selectFirst(back);
+        }catch(RuntimeException e){closeMenu();}
+    }
     private void queueMenu(){
         resumeVideo=player.party.state==null&&player.pauseForMenu();
         menu=new ScrollView(this);menu.setBackgroundColor(0xf0071820);
@@ -1056,32 +1070,66 @@ public final class Cinema extends Activity {
         LinearLayout controls=new LinearLayout(this);list.addView(controls);
         TextView picture=button(controls,"Picture · "+Screen.RATIOS[aspect()],this::pictureMenu);
         button(controls,"Subtitles",this::subtitleMenu);
+        button(controls,"Audio",this::audioMenu);
         button(controls,player.party.state==null?"Watch party":"Together · "+player.party.formatted(),this::partyMenu);
         button(list,"Return to video",this::closeMenu);
         selectFirst(focus==null?picture:focus);
+    }
+    private static final int PREPARE=12;
+    private void prepare(Film f,int pos,boolean together){
+        layout(PREPARE,"Preparing compatible playback");
+        line(f.name,20,MINT);
+        line("Your hub is preparing this video. The first play may take several minutes. You can return to Cinema while it finishes.",16,TEXT);
+        button(row(),"Back to details",this::details).requestFocus();
+        checkPrepared(hub,f,pos,together,revision);
+    }
+    private void checkPrepared(Hub h,Film f,int pos,boolean together,int id){
+        if(id!=revision||paused||page!=PREPARE||h!=hub)return;
+        tasks.execute(()->{
+            try{
+                JSONObject result=new JSONObject(h.api("cinema/compatible",f.json()));
+                String key=result.getString("key");long size=result.getLong("size");
+                if(!key.isEmpty()&&(!key.matches("[0-9a-f]{64}")||size<=0))throw new java.io.IOException();
+                runOnUiThread(()->{
+                    if(id!=revision||paused||h!=hub)return;
+                    if(key.isEmpty())browser.postDelayed(()->checkPrepared(h,f,pos,together,id),2500);
+                    else openScreen(h,f,key,size,pos,together,true);
+                });
+            }catch(Exception e){runOnUiThread(()->{
+                if(id==revision){details();warn(e instanceof Hub.Rejected?e.getMessage():"Could not reach the hub. Try again.");}
+            });}
+        });
     }
     private boolean openParty;
     private void play(int pos){
         pauseAudio();
         boolean together=openParty;openParty=false;
         Hub h=hub;Film film=selected;
+        if(film.compatible&&film.source.equals("disk")&&film.format.matches("AVI|FLV|WMV|MPG|MPEG")){prepare(film,pos,together);return;}
         run("Opening video…",()->openKey(h,film),key->{
             if(paused){
                 tasks.execute(()->{try{h.api("cinema/stop/"+key,new JSONObject());}catch(Exception ignored){}});
                 details();return;
             }
+            openScreen(h,film,key,film.size,pos,together,false);
+        },this::details);
+    }
+    private void openScreen(Hub h,Film film,String key,long size,int pos,boolean together,boolean compatible){
             page=PLAYER;revision++;
-            player=new Screen(this,h,film,key,pos,tasks,(error,completed)->{
+            player=new Screen(this,h,film,key,size,pos,tasks,(error,completed)->{
                 player=null;
                 menu=null;
+                if(error!=null&&!compatible&&!paused&&film.compatible&&film.source.equals("disk")){
+                    prepare(film,pos,together);return;
+                }
                 if(completed&&error==null&&!paused&&auto())upNext();
                 else{details();if(error!=null)warn(error);}
             });
             player.aspect(aspect());setContentView(player);loadCaptions();
             if(together){player.waitingForParty=true;queueMenu();resumeVideo=true;partyMenu();}
-        },this::details);
     }
     public void onBackPressed(){
+        if(page==PREPARE){details();return;}
         if(menu!=null){closeMenu();return;}
         if(page==NEXT||(page==DETAIL&&selected!=null&&showingSettings)){details();return;}
         if(page==MUSIC){if(status==null)music();else grid();return;}
@@ -1125,7 +1173,7 @@ public final class Cinema extends Activity {
         }
     };
     public void onUserInteraction(){super.onUserInteraction();lastInput=SystemClock.elapsedRealtime();}
-    protected void onPause(){browser.removeCallbacks(activityPulse);paused=true;pauseAudio();if(page==NEXT)details();if(page==CAST)endCast();if(pending!=null)cancelPhone();browser.removeCallbacks(poll);if(player!=null)player.finish(false);super.onPause();}
+    protected void onPause(){if(page==PREPARE)details();browser.removeCallbacks(activityPulse);paused=true;pauseAudio();if(page==NEXT)details();if(page==CAST)endCast();if(pending!=null)cancelPhone();browser.removeCallbacks(poll);if(player!=null)player.finish(false);super.onPause();}
     protected void onResume(){super.onResume();paused=false;browser.postDelayed(activityPulse,10000);if(updates!=null)updates.resume();schedulePoll();browser.postDelayed(fillPosters,300);}
     protected void onDestroy(){stopAudio();if(preview!=null)preview.close();revision++;tasks.shutdown();images.shutdownNow();super.onDestroy();}
 }

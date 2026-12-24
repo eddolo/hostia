@@ -14,7 +14,7 @@ impl Source {
 #[derive(Clone,Deserialize)]
 pub struct Movie {source:Source,id:i64}
 #[derive(Clone)]
-pub struct Playback {pub(super) key:String,movie:Movie}
+pub struct Playback {compatible:bool,pub(super) key:String,movie:Movie}
 pub(super) fn party_movie(db:&Connection,p:&Principal,v:&Playback)->Result<(i64,i64),Failure>{
     if !metadata(db,p,&v.movie)?.0.starts_with("video/"){return Err(MISSING)}
     Ok((v.movie.source.code(),v.movie.id))
@@ -31,6 +31,8 @@ fn metadata(db:&Connection,p:&Principal,m:&Movie)->Result<(&'static str,i64),Fai
     if size<=0{return Err(MISSING)}
     let mime=match name.rsplit_once('.').ok_or(MISSING)?.1.to_ascii_lowercase().as_str(){
         "mp4"|"m4v"=>"video/mp4","mov"=>"video/quicktime","webm"=>"video/webm",
+        "mpg"|"mpeg"=>"video/mpeg","ts"|"m2ts"=>"video/mp2t",
+        "wmv"=>"video/x-ms-wmv","3gp"=>"video/3gpp","flv"=>"video/x-flv",
         "ogv"=>"video/ogg","mkv"=>"video/x-matroska","avi"=>"video/x-msvideo",
         "mp3"=>"audio/mpeg","m4a"=>"audio/mp4","aac"=>"audio/aac",
         "flac"=>"audio/flac","ogg"|"opus"=>"audio/ogg","wav"=>"audio/wav",
@@ -176,8 +178,23 @@ pub async fn open(State(h):State<Shared>,headers:HeaderMap,Json(movie):Json<Movi
     // Browsing TV posters may open a video key while the music queue is playing.
     let p=sessions.get_mut(token(&headers)).ok_or(FORBIDDEN)?;
     let slot=if audio{&mut p.audio}else{&mut p.playback};
-    *slot=Some(Playback{key:key.clone(),movie});
+    *slot=Some(Playback{compatible:false,key:key.clone(),movie});
     Ok(Json(key))
+}
+#[derive(Serialize)]
+pub struct Prepared {size:i64,key:String}
+pub async fn compatible(State(h):State<Shared>,headers:HeaderMap,Json(movie):Json<Movie>)->Result<Json<Prepared>,Failure>{
+    if !matches!(movie.source,Source::Disk){return Err(MISSING)}
+    let p=principal(&h,&headers)?;
+    let id=movie.id;
+    let size=tokio::task::spawn_blocking(move||media::compat::prepare(p,id)).await.map_err(|_|INTERNAL)??;
+    let Some(size)=size else{return Ok(Json(Prepared{size:0,key:String::new()}))};
+    let p=principal(&h,&headers)?;
+    media::video(&p,id)?;
+    let key=pairing::random(32);
+    let mut sessions=h.sessions.lock().map_err(|_|INTERNAL)?;
+    sessions.get_mut(token(&headers)).ok_or(FORBIDDEN)?.playback=Some(Playback{compatible:true,key:key.clone(),movie});
+    Ok(Json(Prepared{size,key}))
 }
 pub async fn stop(State(h):State<Shared>,headers:HeaderMap,Path(key):Path<String>)->Result<StatusCode,Failure>{
     principal(&h,&headers)?;
@@ -249,18 +266,19 @@ pub async fn preview(State(h):State<Shared>,headers:HeaderMap,Json(m):Json<Movie
 
 struct Reader {hub:Shared,key:String,remote:bool,ip:Option<std::net::IpAddr>}
 impl Reader {
-    fn current(&self)->Result<(Principal,Movie),Failure>{
+    fn current(&self)->Result<(Principal,Movie,bool),Failure>{
         let sessions=self.hub.sessions.lock().map_err(|_|INTERNAL)?;
         sessions.values().find_map(|p|{
             let v=p.playback.iter().chain(&p.audio).find(|v|v.key==self.key)?;
             (p.ip==self.ip&&p.remote==self.remote&&p.live())
-                .then(||(p.clone(),v.movie.clone()))
+                .then(||(p.clone(),v.movie.clone(),v.compatible))
         }).ok_or(MISSING)
     }
     fn read(&self,pos:i64,end:i64)->Result<Vec<u8>,Failure>{
         // Re-check the session and folder grants for every chunk, including an open stream.
         let db=self.hub.db.lock().map_err(|_|INTERNAL)?;
-        let (p,m)=self.current()?;
+        let (p,m,compatible)=self.current()?;
+        if compatible{drop(db);return media::compat::read(&p,m.id,pos,(end-pos).min(drive::CHUNK as i64) as usize)}
         metadata(&db,&p,&m)?;
         let chunk=drive::CHUNK as i64;
         let offset=pos%chunk;
@@ -289,8 +307,8 @@ pub async fn stream(State(hub):State<Shared>,headers:HeaderMap,Path(key):Path<St
     let reader=Reader{hub,key,remote:headers.contains_key("x-hostia-lan"),ip:internet::source_ip(&headers)};
     let (mime,size)={
         let db=reader.hub.db.lock().map_err(|_|INTERNAL)?;
-        let (p,m)=reader.current()?;
-        metadata(&db,&p,&m)?
+        let (p,m,compatible)=reader.current()?;
+        if compatible{("video/mp4",media::compat::size(&p,m.id)?)}else{metadata(&db,&p,&m)?}
     };
     let dest=if mime.starts_with("audio/"){"audio"}else{"video"};
     if headers.get("sec-fetch-dest").is_some_and(|v|v!=dest){return Err(FORBIDDEN)}

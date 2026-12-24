@@ -122,6 +122,11 @@ final class Hub {
             int status=c.getResponseCode();
             if(status==204)return new byte[0];
             if(status!=200){
+                if(path.equals("cinema/compatible")){
+                    if(status==409)throw new Rejected("Enable Compatible playback on the hub in Cinema → Manage video folder.");
+                    if(status==422)throw new Rejected("Preparation failed. Check FFmpeg and disk space on the hub.");
+                    if(status==404)throw new Rejected("Update the hub to 0.41 or later and check folder access.");
+                }
                 if(path.equals("tv/start")&&(status==404||status==403))throw new Rejected("Use a local network hub on Hostia 0.38 or later. Manual sign-in still works.");
                 if(path.equals("tv/poll")&&status==410)throw new Rejected("That TV request ended. Open a new QR code.");
                 if(status==429)throw new Rejected("Too many attempts. Wait a minute.");

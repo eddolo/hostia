@@ -10,13 +10,13 @@ import {Subtitles,episode,companions,type Episode,type Sidecar} from "./Episodes
 import {Theater,Fullscreen,Shelf,Horizon} from "./Theater";
 import {Cover} from "./Cover";
 
-type Item={description?:string,cover?:boolean,id:number,name:string,size:number,author:string};
-type Disk={settings?:{native:boolean,path:string|null,people:string[],revision:number}|null,configured:boolean,online:boolean,scanning:boolean,partial:boolean,guest:string|null,items:(Item&{folder:string})[]};
+type Item={compatible?:boolean,description?:string,cover?:boolean,id:number,name:string,size:number,author:string};
+type Disk={settings?:{compatible:boolean,native:boolean,path:string|null,people:string[],revision:number}|null,configured:boolean,online:boolean,scanning:boolean,partial:boolean,guest:string|null,items:(Item&{folder:string})[]};
 export type Movie=Item & {ep?:Episode,subs:Sidecar[],manage:boolean,key:string,title:string,folder:string,source:"drive"|"files"|"disk",location:string};
 type Position={seconds:number,length:number};
 export type History=Map<string,Position>;
 type Options={exit:()=>void,queue:React.MutableRefObject<Promise<void>>,request:Props["request"],url:string,history:History,drive:()=>void,viewer:boolean,owner:boolean};
-const supported=(f:Item)=>f.size>0&&/\.(mp4|m4v|mov|webm|ogv|mkv|avi)$/i.test(f.name);
+const supported=(f:Item)=>f.size>0&&/\.(mp4|m4v|mov|webm|ogv|mkv|avi|mpg|mpeg|ts|m2ts|flv|wmv|3gp)$/i.test(f.name);
 const clock=(v:number)=>Math.floor(v/60)+":"+String(Math.floor(v%60)).padStart(2,"0");
 function movie(f:Item,folder:string,location:string,manage:boolean,files:Item[]):Movie{
  const source=location.startsWith("disk:")?"disk":location==="files"?"files":"drive";
@@ -58,26 +58,34 @@ function Screening({auto,describe,queue,report,item,save,request,url,history,clo
    }).catch(()=>{last.current=-1;report("Could not sync playback. Check your connection and pause again.")})
  }
  const [error,fail]=useState(""),[ready,set]=useState(false);
+ const [compat,fallback]=useState(!!item.compatible&&item.source==="disk"&&/\.(avi|flv|wmv|mpg|mpeg)$/i.test(item.name));
  const [start]=useState(history.get(item.key)?.seconds||0);
  useEffect(()=>{
    const video=ref.current!;
    let disposed=false,key="";
-   const release=()=>{if(key)queue.current=queue.current.then(async()=>{await request("cinema/stop/"+key,{method:"POST"})}).catch(()=>{})};
+   const release=()=>{const old=key;if(old)queue.current=queue.current.then(async()=>{await request("cinema/stop/"+old,{method:"POST"})}).catch(()=>{})};
    const flush=()=>{remember(video);checkpoint(video)};
    window.addEventListener("pagehide",flush);
    async function prepare(){
-     const r=await request("cinema",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:item.id,source:item.source})});
-     key=await r.json();
+     const body={method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:item.id,source:item.source})};
+     if(compat){
+       fail("Preparing compatible playback on your hub. The first play can take several minutes.");
+       while(!disposed){
+         const result=await (await request("cinema/compatible",body)).json();
+         if(result.key){key=result.key;break}
+         await new Promise(resolve=>setTimeout(resolve,2500))
+       }
+     }else key=await (await request("cinema",body)).json();
      if(disposed){release();return}
-     keyRef.current=key;
+     fail("");keyRef.current=key;
      video.src=url+"/api/cinema/"+key;
      video.focus({preventScroll:true});
      video.scrollIntoView({block:"nearest"});
      video.play().catch(()=>{}); // Browsers can require a second tap on Play.
    }
-   prepare().catch(()=>{if(!disposed)fail("Could not open this video. Check your connection and refresh Cinema.")});
+   prepare().catch(e=>{if(!disposed)fail(compat?e.message:"Could not open this video. Check your connection and refresh Cinema.")});
    return ()=>{disposed=true;window.removeEventListener("pagehide",flush);flush();keyRef.current="";video.pause();video.removeAttribute("src");video.load();release()}
- },[item.key]);
+ },[item.key,compat]);
  function remember(v:HTMLVideoElement){
    if(!keyRef.current||!Number.isFinite(v.duration)||!v.duration||v.seeking||v.readyState<1)return;
    history.delete(item.key);
@@ -94,7 +102,7 @@ function Screening({auto,describe,queue,report,item,save,request,url,history,clo
     onSeeked={e=>{remember(e.currentTarget);checkpoint(e.currentTarget)}}
     onTimeUpdate={e=>{remember(e.currentTarget);if(Date.now()-tick.current>=10000)checkpoint(e.currentTarget)}}
     onEnded={e=>{history.delete(item.key);checkpoint(e.currentTarget);if(!party&&auto&&item.ep&&next&&!editing)down(5)}}
-    onError={()=>fail("Playback interrupted or unsupported. Check access and connection, or try a compatible copy. See Help for local conversion.")}/>
+    onError={e=>{if(!compat&&item.source==="disk"&&[3,4].includes(e.currentTarget.error?.code||0)){set(false);fallback(true)}else fail("Playback interrupted. Check access and connection or try another format.")}}/>
    {ready&&<Together video={ref} request={request} onRoom={inParty}/>}
    <Subtitles request={request} video={ref} files={item.subs} source={item.source}/>
    <h3>{item.title}</h3><p>{item.folder} · {fmt(item.size)}</p>
@@ -185,6 +193,14 @@ export function Cinema({exit,queue,request,url,history,drive,owner,viewer}:Optio
  const [disconnect,confirmDisconnect]=useState(false);
  const settings=disk?.settings;
 
+ async function compatible(){
+   saveFolder("compatible");
+   try{
+     await request("cinema/compatibility",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({enabled:!settings?.compatible})});
+     await refresh();notice(settings?.compatible?"Compatible playback disabled. Cache cleared.":"Compatible playback enabled.")
+   }catch{notice("Check access and available storage on this hub.")}
+   finally{saveFolder("")}
+ }
  async function configure(action:"link"|"share"|"disconnect",guest=""){
    if(!settings||saving)return;
    saveFolder(action);notice("");
@@ -342,6 +358,8 @@ export function Cinema({exit,queue,request,url,history,drive,owner,viewer}:Optio
        </div>
        {!settings.native&&<p>Use an absolute path. For Docker, enter the mounted folder inside the container.</p>}
        {disk?.configured&&<>
+         <p><b>Compatible playback</b> · {settings.compatible?"On":"Off"}. Allow viewers to prepare unsupported linked videos with local FFmpeg. Cached MP4 files use up to 8 GiB on the hub outside encryption and backups. Turning this off deletes cached copies and interrupts those streams.</p>
+         <button onClick={compatible}>{settings.compatible?"Disable and clear cache":"Enable compatible playback"}</button>
          <p>Sharing gives one account access to all current and future videos here. Viewers can save copies.</p>
          <div className="cineBar">
            {settings.people.length?<><select aria-label="Share video folder with" value={sharing} onChange={e=>share(e.target.value)}>

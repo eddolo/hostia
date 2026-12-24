@@ -1,5 +1,9 @@
 # Release history
 
+## Hostia 0.41.0 and Hostia TV 0.1.8
+
+- Automatically retry unsupported linked-folder videos using an optional local FFmpeg cache. Originals stay untouched. TV adds audio track selection and more video extensions.
+
 ## Hostia 0.40.0 and Hostia TV 0.1.7
 
 - Local owners can set independent sign-in and sharing timers in Control Centre → Settings. Neither ends automatically by default. Guest and temporary internet limits still apply.

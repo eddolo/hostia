@@ -88,9 +88,9 @@ final class Screen extends FrameLayout implements SurfaceHolder.Callback {
         if(s>=3600)return String.format(Locale.US,"%d:%02d:%02d",s/3600,s/60%60,s%60);
         return String.format(Locale.US,"%d:%02d",s/60,s%60);
     }
-    Screen(Activity context,Hub h,Film f,String k,int pos,ExecutorService tasks,End callback){
+    Screen(Activity context,Hub h,Film f,String k,long length,int pos,ExecutorService tasks,End callback){
         super(context);hub=h;film=f;key=k;queue=tasks;end=callback;from=pos;
-        stream=h.new Stream(k,f.size);
+        stream=h.new Stream(k,length);
         setBackgroundColor(Color.BLACK);setKeepScreenOn(true);
         video=new SurfaceView(context);addView(video,new LayoutParams(-1,-1,Gravity.CENTER));
         controls=new LinearLayout(context);controls.setOrientation(LinearLayout.VERTICAL);
@@ -235,6 +235,15 @@ final class Screen extends FrameLayout implements SurfaceHolder.Callback {
             catch(Exception ignored){}
         });
     }
+    int[] audioTracks(){
+        if(!ready||closed)return new int[0];
+        MediaPlayer.TrackInfo[] tracks=media.getTrackInfo();
+        int[] ids=new int[tracks.length];int count=0;
+        for(int i=0;i<tracks.length;i++)if(tracks[i].getTrackType()==MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_AUDIO)ids[count++]=i;
+        return java.util.Arrays.copyOf(ids,count);
+    }
+    boolean activeAudio(int id){return ready&&!closed&&media.getSelectedTrack(MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_AUDIO)==id;}
+    void audio(int id){if(ready&&!closed)media.selectTrack(id);}
     void finish(boolean error){
         if(closed)return;
         closed=true;party.close();removeCallbacks(hide);removeCallbacks(tick);removeCallbacks(checkpoint);setKeepScreenOn(false);
