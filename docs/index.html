@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hostia · Your own private cloud</title>
+<meta name="description" content="Turn a spare PC, Linux machine or Android phone into a private hub for photos, files and backups. Free, open-source self-hosting.">
+<meta name="theme-color" content="#f8f9f3">
+<link rel="icon" href="mark.svg">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<header><nav class="wrap" aria-label="Main"><a class="brand" href="./"><img src="mark.svg" alt="">Hostia</a>
+<div class="links"><a href="#tour">Features</a><a href="#start">Get started</a><a href="guide.html">Guide</a><a href="https://github.com/eddolo/hostia">GitHub ↗</a></div>
+<a class="btn" href="#download">Download <span>↓</span></a></nav></header>
+<main>
+<section class="hero wrap">
+ <div><a class="tag" href="https://github.com/eddolo/hostia/releases"><i></i> Public alpha · v0.30.0 <span>↗</span></a>
+ <h1>Bring your<br>cloud <em>home.</em></h1>
+ <p>Turn a spare computer or Android phone into a private hub for photos, files and backups. You choose where it lives and who gets in.</p>
+ <div class="buttons"><a class="btn" href="#download">Get Hostia <span>↓</span></a><a class="btn light" href="guide.html">Read the guide <span>→</span></a></div>
+ <small>Free and open source · Apache 2.0 · No subscription</small></div>
+ <img src="hub.svg" alt="A personal server connected to a phone, photo library and private folder" width="620" height="500">
+</section>
+<div class="platforms"><div class="wrap"><small>Runs on</small><b>Windows</b><b>Linux</b><b>ARM64</b><b>Docker</b><b>Android</b></div></div>
+<section class="wrap block" id="tour">
+ <div class="intro"><div><small>Inside the hub</small><h2>One place for the things<br>you want to keep.</h2></div>
+ <p>Start on your own device. Open the dashboard in a browser, then invite someone when you’re ready.</p></div>
+ <div class="tour"><div>
+ <details open name="features"><summary><span>01</span> Drive &amp; Photos</summary><p>Make a private album or share a folder with selected people. Resume interrupted uploads and restore files from the recycle bin.</p></details>
+ <details name="features"><summary><span>02</span> Backup &amp; recovery</summary><p>Schedule daily snapshots. On desktop, send encrypted copies to a second drive. Keep a recovery copy away from the device you host on.</p></details>
+ <details name="features"><summary><span>03</span> Accounts &amp; access</summary><p>Invite members or read-only viewers. Pair a browser, turn on authenticator codes and revoke access when a device goes missing.</p></details>
+ <details name="features"><summary><span>04</span> Chat &amp; Sites</summary><p>Share a project page or a self-contained HTML tool with signed-in users. Talk in rooms or direct messages. Chat is not end-to-end encrypted.</p></details>
+ </div><a class="screen" href="dashboard.png" aria-label="View full dashboard screenshot"><img loading="lazy" src="dashboard.png" alt="Hostia dashboard in a demo household"><img loading="lazy" class="phone" src="drive.png" alt="Mobile view of folders in Drive"></a></div>
+</section>
+<section id="download"><div class="wrap block">
+ <small>Public alpha · v0.30.0</small><h2>Pick your host.</h2>
+ <p>Install on the device that will stay on. Visitors only need a browser.</p>
+ <p>We’re verifying the Windows, Linux, Android and Docker packages. The source and offline guide are available now.</p>
+ <div class="extras"><a href="https://github.com/eddolo/hostia">View source ↗</a><a href="https://github.com/eddolo/hostia/releases">Check releases ↗</a></div>
+ <p class="warning"><strong>Before you install</strong> This early release has not had an independent security audit. Use test files, trusted devices and a separate backup. Leave internet sharing off while you try it.</p>
+</div></section>
+<section class="wrap block" id="start"><small>Quick start</small><h2>From download to first file.</h2>
+ <div class="steps">
+ <div><strong>01</strong><h3>Start the server</h3><p>Windows users can extract the ZIP and run <code>Start Hardened.cmd</code>. On Linux, extract and run <code>./hostia-hub</code>. For encrypted storage, follow the guide before creating your hub.</p></div>
+ <div><strong>02</strong><h3>Create your account</h3><p>On the host, open <code>127.0.0.1:47831</code> in a browser. On Android, tap <b>Open dashboard</b>. Name your hub and create your owner account.</p></div>
+ <div><strong>03</strong><h3>Try a private folder</h3><p>Open Drive and create a folder. Upload a test file, download it and check the copy. Turn on two-step login in Security before inviting people.</p></div>
+ </div>
+ <div class="help"><div><h3>Need a hand?</h3><p>Search the full setup guide, even if the server won’t start.</p></div>
+ <div class="buttons"><a class="btn" href="guide.html">Open guide →</a><a class="btn light" href="guide.html" download="Hostia-Guide-0.30.0.html">Save offline ↓</a></div></div>
+</section>
+<section class="wrap faq"><div><small>Good to know</small><h2>Common questions</h2></div><div>
+<details><summary>Do I need a public IP address?</summary><p>For home Wi-Fi sharing, no. To reach the hub over the internet without a relay, you need a reachable public address and appropriate network settings. If your provider uses carrier-grade NAT, ask about public IPv4 or IPv6 access.</p></details>
+<details><summary>Can I use my old Android phone?</summary><p>Yes, on a supported device. Unlock it after a reboot, keep it powered and check battery restrictions. The Android app can import a selected photo folder while the phone hosts the hub. Keep another copy off the phone.</p></details>
+<details><summary>Who can see my files?</summary><p>Drive starts private to each account. Files is a separate shared space for everyone signed in. The person controlling the host can access its data. Use a host you trust.</p></details>
+<details><summary>Is it free for businesses too?</summary><p>Yes. Hostia is available under the <a href="https://github.com/eddolo/hostia/blob/main/LICENSE">Apache 2.0 license</a>. You supply the hardware, power, storage and internet connection.</p></details>
+</div></section>
+</main>
+<footer><div class="wrap"><a class="brand" href="./"><img src="mark.svg" alt="">Hostia</a><a href="guide.html">Guide</a><a href="https://github.com/eddolo/hostia/issues/new/choose">Report a bug</a><a href="https://github.com/eddolo/hostia/security/advisories/new">Security</a><a href="https://github.com/eddolo/hostia">GitHub ↗</a></div></footer>
+</body></html>

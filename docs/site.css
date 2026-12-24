@@ -1,0 +1,91 @@
+*{box-sizing:border-box}
+:root{--ink:#103a32;--green:#087658;--paper:#f8f9f3;--line:#d3dfd5;--mint:#bdff9b}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+a{color:inherit;text-underline-offset:4px}
+a,summary{touch-action:manipulation}
+a:focus-visible,summary:focus-visible{outline:3px solid #de8827;outline-offset:5px}
+.wrap{width:min(1160px,89%);margin:auto}
+nav,nav .links,.brand,.btn,.buttons,.platforms>div,.intro,.extras,.help,footer>div,.tag{display:flex;align-items:center}
+header,.platforms,.faq{border-bottom:1px solid var(--line)}
+nav{height:86px;justify-content:space-between}
+nav a,.brand,.btn,.tag,.downloads a{text-decoration:none}
+.brand{font-size:28px;font-weight:730;letter-spacing:-1.3px;gap:10px}
+.brand img{width:38px}
+nav .links{gap:36px;font-size:15px;font-weight:550}
+nav .links a:hover,footer a:hover{color:var(--green);text-decoration:underline}
+.btn{width:fit-content;padding:14px 23px;justify-content:center;gap:16px;border-radius:11px;font-weight:650;background:var(--ink);color:white;border:1px solid var(--ink);line-height:1.45}
+.btn:hover{background:var(--green);color:white}
+.btn.light{background:transparent;border-color:#afc3b6;color:var(--ink)}
+.btn.light:hover{background:#e0efe1}
+.btn span{font-size:1.3em;line-height:1}
+nav .btn{padding:10px 18px;font-size:14px}
+.hero{display:grid;grid-template-columns:1fr 1fr;align-items:center;padding:76px 0 84px;gap:30px}
+.hero>img{width:108%;height:auto;margin-left:-4%}
+.tag{width:fit-content;font-size:13px;font-weight:620;gap:9px;background:#e3f5df;border-radius:99px;padding:6px 13px}
+.tag i{height:8px;width:8px;background:#07835b;border-radius:50%}
+h1,h2,h3,p{margin:0}
+h1,h2,h3{font-weight:680;line-height:1.04}
+h1{font-size:clamp(62px,7vw,100px);letter-spacing:-.069em;margin:24px 0}
+em{color:var(--green);font:italic 1.05em/.95 Georgia,serif;letter-spacing:-.07em}
+p{color:#466059}
+.hero p,.intro p,#download>.wrap>p{font-size:19px;max-width:485px}
+.buttons{gap:12px;flex-wrap:wrap}
+.hero .buttons{margin:32px 0 17px}
+.hero small{color:#576e66;font-size:14px}
+.platforms{border-top:1px solid var(--line);background:#edf2e9}
+.platforms>div{justify-content:space-between;gap:16px;flex-wrap:wrap;padding:28px 0}
+.platforms b{font-size:21px;letter-spacing:-.7px;font-weight:600}
+.platforms small,.block>small,.intro small,.faq small{font:600 13px/1.5 ui-monospace,Consolas,monospace;letter-spacing:1.7px;text-transform:uppercase;color:var(--green)}
+.block{padding-block:94px}
+h2{font-size:clamp(38px,4.3vw,60px);letter-spacing:-.055em;margin:16px 0 20px}
+.intro{justify-content:space-between;gap:40px}
+.intro p{max-width:385px}
+.tour,.faq{display:grid;grid-template-columns:4fr 6fr;gap:6%;align-items:center}
+.tour{margin-top:36px}
+details{border-top:1px solid #c4d2c7}
+details:last-child{border-bottom:1px solid #c4d2c7}
+summary{display:flex;align-items:center;cursor:pointer;list-style:none;gap:18px;font-size:20px;font-weight:600;padding:20px 0;letter-spacing:-.45px}
+summary::-webkit-details-marker{display:none}
+summary:after{content:"+";margin-left:auto;font-weight:400;color:var(--green)}
+details[open] summary:after{content:"−"}
+summary span{font:14px ui-monospace,monospace;color:var(--green)}
+details p{margin:0 20px 24px 0}
+.screen{background:#d3e9d6;border-radius:22px;overflow:hidden;padding:7% 9% 7% 6%;position:relative;display:block}
+.screen img{border-radius:10px;box-shadow:0 14px 30px #0d392b27;display:block;width:100%}
+.screen .phone{position:absolute;width:23%;right:4%;bottom:5%;border:4px solid var(--ink);border-radius:16px}
+#download{background:#0e352f;color:var(--paper)}
+#download .wrap>small,.downloads a:after,.extras{color:var(--mint)}
+#download p{color:#cfdfd8;max-width:800px}
+.downloads{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin:38px 0 22px}
+.downloads a{display:grid;padding:22px 20px;border:1px solid #4a6d63;border-radius:14px;position:relative;background:#183f39}
+.downloads a:hover{border-color:var(--mint);background:#225348}
+.downloads a:after{content:"↓";font-size:21px;position:absolute;top:15px;right:18px}
+.downloads b{font-size:21px;letter-spacing:-.5px;margin-top:32px}
+.downloads small{color:#d4e1da;margin-top:6px}
+.extras,footer>div{flex-wrap:wrap;gap:22px;font-size:15px}
+#download .warning{margin-top:35px;border-top:1px solid #48675f;padding-top:22px;font-size:15px;max-width:none}
+.warning strong{color:white;margin-right:8px}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:5%;margin:44px 0 55px}
+.steps strong{display:inline-block;font:600 14px/1 monospace;background:var(--mint);padding:12px;border-radius:12px}
+h3{font-size:24px;letter-spacing:-.8px;margin:18px 0 12px}
+code{font-size:.9em;overflow-wrap:anywhere}
+.help{background:#e0efdf;justify-content:space-between;padding:35px;gap:20px;border-radius:18px}
+.help h3{margin-top:0}
+.faq{align-items:start;padding-bottom:85px;border:0}
+footer{border-top:1px solid var(--line)}
+footer>div{padding:36px 0}
+footer .brand{margin-right:auto}
+@media(max-width:980px){
+.hero{grid-template-columns:1.1fr 1fr;gap:0}.hero h1{font-size:clamp(54px,7.7vw,76px)}.hero .btn{padding:13px 15px}.hero p{font-size:17px}
+.downloads{grid-template-columns:repeat(3,1fr)}.intro,.help{align-items:start;flex-direction:column;gap:18px}.intro p{max-width:620px}.tour{grid-template-columns:1fr 1fr}.faq{gap:28px}.block{padding-block:66px}
+}
+@media(max-width:760px){
+nav{height:auto;flex-wrap:wrap;padding:16px 0;gap:16px}nav .links{order:3;width:100%;gap:10px;justify-content:space-between;font-size:14px}nav .btn{padding:9px 13px}
+.hero,.tour,.faq,.steps{grid-template-columns:1fr;gap:26px}.hero{padding:42px 0 30px}.hero h1{font-size:clamp(52px,13.5vw,80px);margin:19px 0}.hero>img{width:100%;max-width:480px;margin:auto}
+.hero .buttons{margin:22px 0 14px}.btn,.hero .btn{font-size:14px;gap:9px;padding:12px 15px}.hero small{font-size:12px}
+.platforms>div{justify-content:center;gap:10px 22px;padding:20px 0}.platforms b{font-size:17px}.platforms small{width:100%;text-align:center}
+h2{font-size:39px}.block{padding-block:52px}.intro{gap:0}.intro p,#download>.wrap>p{font-size:17px}
+.downloads{grid-template-columns:repeat(2,1fr);gap:9px}.downloads b{font-size:17px}.downloads a{padding:14px}.downloads small{font-size:12px}
+.extras{gap:12px 18px}.steps{margin:30px 0}.help{padding:22px}.faq{padding-bottom:50px;gap:12px}summary{font-size:18px}
+footer .brand{width:100%}footer>div{gap:16px}
+}

@@ -2,7 +2,7 @@
 
 **A private hub for files, photos, chat and backups.** Run Hostia on a PC, a Linux machine or a spare Android phone. Sign in from a browser. Your hub stores your data and checks login codes locally.
 
-[Download the 0.30.0 public alpha](https://github.com/eddolo/hostia/releases/tag/v0.30.0) · [Offline guide](https://github.com/eddolo/hostia/releases/download/v0.30.0/Hostia-Guide-0.30.0.html) · [Report a bug](https://github.com/eddolo/hostia/issues/new/choose) · [Security](SECURITY.md)
+[Website](https://eddolo.github.io/hostia/) · [Public alpha releases](https://github.com/eddolo/hostia/releases) · [Guide](https://eddolo.github.io/hostia/guide.html) · [Report a bug](https://github.com/eddolo/hostia/issues/new/choose) · [Security](SECURITY.md)
 
 ![Hostia dashboard with demonstration data](docs/dashboard.png)
 
