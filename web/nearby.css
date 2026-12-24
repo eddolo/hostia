@@ -1,0 +1,11 @@
+.nearby{width:min(510px,94vw);color:#182c30;border:0;border-radius:18px;padding:22px;overflow-wrap:anywhere}
+.nearby::backdrop{background:#102e3399}
+.nearby h2{margin:0}
+.nearby>*,.visibility>*{margin:0 0 14px}
+.nearby>:last-child,.visibility>:last-child{margin-bottom:0}
+.nearby .verify{padding:12px;background:#fff5dd;color:#714808;border-radius:10px}
+.discoveryRow{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.result,.visibility{padding:16px;background:#eff7f4;border-radius:12px;overflow-wrap:anywhere}
+.visibility{margin:16px 0}
+.visibility input{flex:1;min-width:0;max-width:100%}
+.visibility [role=alert]{color:#932b18}

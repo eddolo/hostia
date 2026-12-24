@@ -1,0 +1,41 @@
+"""Rebuild Windows preview and package the reviewed guide alongside the executables."""
+from pathlib import Path
+import json, os, shutil, subprocess, zipfile
+root=Path(__file__).resolve().parents[1]
+os.chdir(root)
+from windows_env import configure
+configure()
+version=json.loads(Path("desktop/tauri.conf.json").read_text())["version"]
+def run(*args,**kw):
+    subprocess.run(args,check=True,**kw)
+run("npm.cmd","run","build")
+print("The wrong-passphrase test intentionally triggers a SQLCipher page error.",flush=True)
+run("cargo","test","--locked","-j","3")
+run("cargo","build","--locked","-j","3")
+run("cargo","test","--locked","-j","3","--manifest-path","desktop/Cargo.toml",
+    env={**os.environ,"CARGO_PROFILE_DEV_DEBUG":"0"})
+run("cargo","build","--locked","-j","3","--manifest-path","desktop/Cargo.toml",
+    env={**os.environ,"CARGO_PROFILE_DEV_DEBUG":"0"})
+run("python","tests/backups.py")
+portable=root/"portable"
+portable.mkdir(exist_ok=True)
+output=root/"releases"
+output.mkdir(exist_ok=True)
+for exe in [Path("target/debug/hostia-hub.exe"),Path("desktop/target/debug/hostia-desktop.exe")]:
+    shutil.copy2(exe,portable/exe.name)
+guide="Hostia-Guide.html"
+run("python","tools/notices.py")
+for folder in [portable,output]:
+    shutil.copyfile(Path("dist")/guide,folder/guide)
+shutil.copyfile("README.md",portable/"README.txt")
+for name in ["Start Hostia.cmd","Start Hardened.cmd","Protect Hostia.cmd","Check backup.cmd","LICENSE","STORAGE-NOTICES.txt"]:
+    shutil.copyfile(root/name,portable/name)
+package=output/f"Hostia-{version}-Windows.zip"
+prefix=f"Hostia-{version}/"
+with zipfile.ZipFile(package,"w",zipfile.ZIP_DEFLATED) as z:
+    for n in ["hostia-hub.exe","hostia-desktop.exe","README.txt","Start Hostia.cmd","Start Hardened.cmd","Protect Hostia.cmd","Check backup.cmd","LICENSE","STORAGE-NOTICES.txt","QR-NOTICES.txt",guide]:
+        z.write(portable/n,prefix+n)
+with zipfile.ZipFile(package) as z:
+    assert z.testzip() is None
+    assert z.read(prefix+guide)==(output/guide).read_bytes()
+print(f"{package.name} and {guide} verified")

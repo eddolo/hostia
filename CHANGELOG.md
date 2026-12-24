@@ -1,0 +1,89 @@
+# Release history
+
+## 0.30.0 · Public alpha
+
+- Optional background import from a selected folder on the Android host.
+- Dashboard setup shortcuts, an updated offline guide and a public build workflow.
+- Existing Drive data and permissions remain in place. Back up before upgrading.
+
+## Photos, larger transfers and backup copies in 0.26
+
+Photos uses Drive folders as albums. Add multiple JPEG, PNG or WebP files, or check a local folder every minute from a supported desktop browser while Photos stays open. Use a private album for automatic copies. Subfolders have separate grants and limits. The maximum Drive file is 8 GiB. Downloads above 128 MiB need browser Save As access. Raise the hub quota only after checking disk capacity and backup space.
+
+On a manually launched encrypted Windows or Linux hub, set HOSTIA_BACKUP_DIR to an existing private directory on a second drive that supports hard links. Completed manual and daily snapshots are copied and checked before publication. No automatic pruning occurs on the second drive. See Help for retry behavior and recovery.
+
+## Drive and storage in 0.25
+
+The Drive tab creates private folders with explicit read or upload grants, folder limits and a recycle bin. Uploads reserve their full size and use 1 MiB parts, up to 8 GiB per file. Resume by reselecting the original file. Drive data lives in the hub database with Files and Sites. The original Files area is still shared with all signed-in users.
+
+For manual Windows and Linux launches, HOSTIA_DATA_DIR can point to an absolute folder containing an existing hub.sqlite3. Use a stopped, backed-up copy. See Help before switching storage. Avoid connecting the same database to more than one process.
+
+## Per-account two-step login in 0.24
+
+Open Security → Set up authenticator. Use Google Authenticator or another TOTP app, save all eight single-use recovery codes separately and confirm with a current code. Hostia verifies codes locally. A paired device still needs the second factor. Existing accounts stay password-only until enrolled. Keep clocks accurate and protect the database and backups, which contain authenticator secrets. Restoring a backup also restores its login settings. Read Help before enrolling.
+
+## Hardened launch options in 0.23
+
+Windows users can choose Start Hardened.cmd to limit the server to one process and 512 MiB of committed memory and restrict executable code loading. This leaves account file permissions unchanged. Use a dedicated standard account for a separate hub. The dashboard is a separate process.
+
+Linux users with an encrypted hub can now run bash ./hostia-isolated.sh from an extracted release after installing the matching server binary at ~/.local/lib/hostia/hostia-hub. Use an interactive terminal, a standard /home account and the default data folder. The isolated launcher uses systemd-run and the adjacent hostia-isolation.conf. It never supplies a saved passphrase. See Help for startup checks and shutdown.
+
+## Optional Linux isolation in 0.22
+
+Both Linux archives include hostia-isolation.conf. Install only for the documented systemd user service with the default storage path under /home and an existing unencrypted hub. Follow Help → Isolate the Linux service for installation, verification and rollback. This profile hides home files except the executable and hub data, restricts devices and system calls, and retains network access. It does not protect hub data from the hub process itself.
+
+## Site permissions and hub limits in 0.21
+
+Each upload starts with scripts off, including legacy drafts and published pages on upgrade. To use the timer, choose Allow scripts for this draft and then Run scripts in the viewer. Publishing copies this permission with the draft. Disable scripts revokes the saved copy’s permission for new opens. Close old views and refresh clients after upgrading. Uploaded HTML never runs on the server.
+
+Compose and the supplied systemd user unit request 512 MiB, 150% CPU and 128 tasks per hub. Check enforcement on your host. Compose keeps the root filesystem read-only and uses the named data volume. See Help for limits and recovery.
+
+## Security and lockdown in 0.20
+The local owner can inspect sharing, pairing, database encryption, sessions and rejected remote login counts. Security → Lock down hub stops sharing and clears all other sessions, approvals and invitations. The database flag survives restarts. Unlock with the owner account password. Restoring a backup restores its own flag. Older versions do not enforce lockdown. Inspect manual router and firewall rules separately. This is a Hostia access control, not operating system isolation or intrusion detection.
+
+## Sites in 0.19
+The local owner can stage, preview, publish, update, unpublish and remove self-contained UTF-8 HTML browser apps. Try Sites → Use example → Save draft. Published pages are available to every signed-in hub account. The browser opens them in a sandboxed frame without same-origin access. Use only trusted files. External assets, server code and public anonymous sites are outside this preview. The 32-site limit and 2 MiB per version share the Files quota. Saved pages and drafts live in the hub database and backups. See Help for recovery steps.
+
+## Guided connections and activity in 0.18
+Connect guides the owner through route selection, accounts, sharing and invitations. The guided LAN flow requires pairing. Existing sharing opens directly at Guests. Guest activity refreshes approximately every four seconds and shows recent authenticated requests, approvals, invitations and session counts per paired browser. Background requests count as contact. End sessions keeps approval, while Revoke also removes it. No activity history is written to disk. See Help for limitations and recovery.
+
+## Guest networks in 0.17
+Direct access supports up to eight exact same-family public source IPs. Each guest address can follow account permissions or cap access at Viewer. The owner selects a source when issuing an invitation. Changing permissions or revoking an address clears its sessions, invitations and approvals. Use separate restricted manual rules for multiple addresses. Automatic PCP forwarding remains single-address only.
+
+## Continuous direct access in 0.16
+Access duration defaults to One hour. Until stopped keeps the same listener running across dashboard closure and sign-out, only for this hub process. One-hour login sessions and short invitations are unchanged. On a trusted private IPv4 network, Request forwarding in this mode also authorizes automatic renewal of filtered PCP leases. A failed renewal stops renewal attempts and requests cleanup. The listener remains active. Stop direct access and inspect the router before restarting. Sharing never resumes automatically after a server restart. The server also drains small rejected requests so TLS clients can receive the HTTP error.
+
+## Temporary forwarding in 0.15
+After starting direct access behind a private IPv4 router, the local owner can request a single filtered PCP mapping on a trusted on-link gateway. Enter Router local IPv4, review the addresses and choose Request forwarding. This requires PCP MAP, FILTER and PREFER_FAILURE. There is no fallback to unrestricted forwarding. Stop direct access before shutting down and verify removal on the router. A lease may survive a crash or lost reply. The manual route and firewall instructions still apply when PCP is unavailable.
+
+## Network setup in 0.14
+Under Internet, enter Guest public IP and choose Find adapter for the operating system’s outgoing route. Confirm the network or choose manually. Check route now tries a local TCP bind without listening. The result cannot confirm inbound connectivity. Checking a route leaves router and firewall settings unchanged. See Help for busy ports, VPNs and address changes.
+
+## Guest invitations in 0.13
+Create a pairing code under Network or Internet and select Copy invitation. Share privately. The QR and copied link open the same single-use invitation. The guest confirms the account and full certificate fingerprint with the owner, then enters a separate password. A pending link lets a reachable guest see the account name. Invitations last up to five minutes and end sooner if sharing stops. Cancel a pending invitation or revoke the resulting approval if shared accidentally. See Pairing in Help for manual sign-in and clipboard troubleshooting.
+
+## Direct internet preview in 0.12
+Internet on the owner dashboard lists adapter addresses and checks the WAN address you supply locally. No external lookup or relay. Forwarding requires a separate owner action. A possible route still needs a test from a separate network. Choose LAN or direct sharing, one at a time. Direct mode accepts approved public guest source IPs on TCP 47834, requires browser pairing and a Member or Viewer password, and stops after one hour by default. Never publish 47831 or 47832. Verify the full HTTPS certificate SHA-256 fingerprint over a trusted channel before exchanging credentials or pairing codes. Stop direct access and undo any routing or firewall rule you added. See Internet in Help before use. This preview has not been independently security audited. Use only non-sensitive test data.
+
+## Background hosting in 0.11
+Android can keep the CPU awake on external power while the server runs. A separate optional boot notification reminds you to unlock. Both switches default to off. Network availability during sleep still depends on the phone.
+Linux packages include hostia.service for optional systemd user startup and limited crash retries. The --service mode requires an existing unencrypted database with an owner. See Platforms in the guide before enabling. Network sharing always starts off.
+
+## Phone and Linux servers
+Android 7+ supports encrypted hosting on arm64-v8a, armeabi-v7a and x86_64. Save the storage phrase, start the hub and use Open dashboard to create the owner. Use Export latest backup after Back up now and verify off-device before uninstalling. Android can suspend or stop the hub. There is no automatic restart or in-app restore.
+Linux x86-64 and ARM64 packages target Ubuntu 24.04. Run ./hostia-hub as a regular user. Optional ./hostia-hub --protect enables encryption. Open http://127.0.0.1:47831 locally or through SSH. Data lives in $XDG_DATA_HOME/hostia or ~/.local/share/hostia. Linux amd64 Docker Engine users can load the image and run docker compose run --rm hub using the provided compose.yaml. Preserve the hostia-hub-data volume. The Platforms chapter covers setup and recovery.
+All hosts start with local access only. Any compatible browser can connect after sharing on a trusted private subnet and verifying the HTTPS fingerprint.
+
+## Nearby discovery
+After starting sharing on a trusted private subnet, the owner can announce a nickname from Network for ten minutes. Discovery defaults to off. Hide now ends announcements while HTTPS stays active. Stop sharing ends both. The nickname travels in clear text over UDP multicast to 239.255.47.83 port 47833 with TTL 1 on the selected adapter.
+On another Windows PC open hostia-desktop.exe and choose Find hubs. It listens on private IPv4 adapters for four seconds without needing a local server. Open in browser uses the sender IP on HTTPS port 47832 for up to a minute. Anyone can imitate an announcement. Verify the entire browser SHA-256 certificate fingerprint with the owner before entering a pairing code or password. For phones or networks blocking multicast, use the owner’s QR invitation or HTTPS address. No automatic firewall changes or public discovery.
+
+## Help and backups
+Open Hostia-Guide.html directly in a browser, even if the app cannot run. In the desktop or web app, select Help or press F1. See Recovery for a full restore procedure. Always preserve the previous data folder.
+The owner can create integrity-checked SQLite copies in %LOCALAPPDATA%\Hostia\Backups. Daily copies are optional while running. Keep an off-device copy. Backups include all messages, files and account hashes. New copies use the active database protection setting. Run Check backup.cmd to verify any completed copy without restoring it.
+
+## Optional storage encryption
+For a fresh protected hub, run Protect Hostia.cmd before first launch. To upgrade an existing hub, stop it first, save a separate copy of the data folder, then run Protect Hostia.cmd. Existing owners confirm their account password. Choose and save a separate 16–128 character passphrase outside the hub. This is required on every server restart and to restore protected backups. There is no reset. See Recovery in Hostia-Guide.html before conversion.
+
+After conversion, verify the data, create and check a protected backup, then move the plaintext before-protection-*.sqlite3 rollback file and any older unencrypted copies to protected storage.
+

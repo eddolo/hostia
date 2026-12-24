@@ -1,0 +1,58 @@
+name: Build and test
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      RUST_TEST_THREADS: 2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run build
+      - run: cargo test --locked
+      - run: cargo build --locked
+      - run: python3 tests/backups.py
+      - run: python3 tests/drive.py
+      - run: python3 tools/notices.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: offline-guide
+          path: dist/Hostia-Guide.html
+          if-no-files-found: error
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 55
+    env:
+      RUST_TEST_THREADS: 2
+      LC_ALL: C
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - shell: pwsh
+        run: |
+          if (!(Test-Path 'C:\Strawberry\perl\bin\perl.exe')) { choco install strawberryperl --yes --no-progress }
+          'C:\Strawberry\perl\bin' | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+      - run: npm ci
+      - run: npm run release
+      - run: python tests/drive.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-preview
+          path: releases/*-Windows.zip
+          if-no-files-found: error

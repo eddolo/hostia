@@ -1,0 +1,11 @@
+.drive{overflow-wrap:anywhere}.manage .drive fieldset{margin:0;padding:0;min-width:0}
+.drive section{margin:12px 0;flex-wrap:wrap;gap:10px}
+.drive h3{margin:10px 0}.drive progress{max-width:100%}
+.drive details,.drive .confirm{padding:14px;background:#eef7f4;border-radius:12px;margin:14px 0}
+.drive summary{cursor:pointer;font-weight:600}
+.manage .drive .dir{width:100%;justify-content:flex-start;text-align:left;padding:14px;margin-top:8px}
+.drive .dir span{min-width:0}.drive small{display:block;font-weight:400;margin-top:4px}
+.manage .drive form{display:flex;flex-wrap:wrap;margin:14px 0}
+.manage .drive form label{min-width:0;flex:1 1 150px}
+.drive input,.drive select{min-width:0;max-width:100%;box-sizing:border-box}
+.drive select{padding:10px;border-radius:8px;border:1px solid #b4ceca;background:white}

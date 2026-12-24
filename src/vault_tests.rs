@@ -1,0 +1,66 @@
+use rand::RngCore;
+use super::*;
+use std::fs;
+use zeroize::Zeroizing;
+fn secret(s:&str)->Key{Arc::new(Zeroizing::new(s.to_owned()))}
+fn read(path:&std::path::Path,k:&Key)->Connection{
+    let db=Connection::open_with_flags(path,rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
+    key_connection(&db,k).unwrap();
+    db
+}
+fn check_sample(db:&Connection){
+    assert_eq!(db.query_row("SELECT live,draft FROM sites WHERE published=1",[],|r|Ok((r.get::<_,Vec<u8>>(0)?,r.get::<_,Vec<u8>>(1)?))).unwrap(),(b"live".to_vec(),b"draft".to_vec()));
+    assert_eq!(db.query_row("SELECT body FROM messages",[],|r|r.get::<_,String>(0)).unwrap(),"saved chat");
+    let row:(String,String,String,i64)=db.query_row("SELECT owner.user,people.role,files.name,settings.quota FROM owner,people,files,settings",[],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?))).unwrap();
+    assert_eq!(row,("test-owner".into(),"viewer".into(),"sample.txt".into(),256));
+    assert_eq!(db.query_row("SELECT data FROM files",[],|r|r.get::<_,Vec<u8>>(0)).unwrap(),b"sample backup content");
+}
+#[test]
+fn upgrade_and_restore(){
+    let dir=std::env::temp_dir().join(format!("hostia-test-{:016x}",OsRng.next_u64()));
+    fs::create_dir(&dir).unwrap();
+    let file=dir.join("hub.sqlite3");
+    let key=secret("Données ' sample passphrase 17");
+    let wrong=secret("wrong passphrase for test");
+    let src=Connection::open(&file).unwrap();
+    init(&src).unwrap();
+    src.execute_batch("INSERT INTO owner VALUES(1,'Demo hub','test-owner','hash');
+        INSERT INTO people(user,role,hash) VALUES('example','viewer','hash');
+        UPDATE settings SET quota=256;
+        INSERT INTO messages(room,sender,body,nonce) VALUES(1,'test-owner','saved chat','fixture');").unwrap();
+    src.execute("INSERT INTO files(name,author,data) VALUES('sample.txt','test-owner',?1)",[b"sample backup content".as_slice()]).unwrap();
+    src.execute("INSERT INTO sites(title,live,draft,published) VALUES('Example',?1,?2,1)",params![b"live".as_slice(),b"draft".as_slice()]).unwrap();
+    drop(src);
+    let backups=dir.join("Backups");
+    crate::backups::snapshot(&backups,false,None).unwrap();
+    migrate(&file,&key).unwrap();
+    assert!(protected(&file).unwrap());
+    assert!(migrate(&file,&key).is_err());
+    let retry=Connection::open(&file).unwrap();
+    assert!(key_connection(&retry,&wrong).is_err());
+    drop(retry);
+    check_sample(&read(&file,&key));
+    let old=fs::read_dir(&dir).unwrap().flatten().find(|e|e.file_name().to_string_lossy().starts_with("before-protection-")).unwrap().path();
+    assert!(!protected(&old).unwrap());
+    check_sample(&Connection::open(old).unwrap());
+    crate::backups::snapshot(&backups,false,Some(&key)).unwrap();
+    fs::write(backups.join("daily.enabled"),b"1").unwrap();
+    crate::backups::snapshot(&backups,true,Some(&key)).unwrap();
+    let mut checked=0;
+    for entry in fs::read_dir(&backups).unwrap().flatten(){
+        let p=entry.path();
+        if p.extension().is_some_and(|e|e=="sqlite3") && protected(&p).unwrap(){
+            let restored=dir.join("restored.sqlite3");
+            fs::copy(p,&restored).unwrap();
+            check_sample(&read(&restored,&key));
+            checked+=1;
+        }
+    }
+    assert_eq!(checked,2);
+    let fresh=dir.join("fresh.sqlite3");
+    migrate(&fresh,&key).unwrap();
+    let db=read(&fresh,&key);
+    assert_eq!(db.query_row("SELECT count(*) FROM owner",[],|r|r.get::<_,i64>(0)).unwrap(),0);
+    drop(db);
+    fs::remove_dir_all(dir).unwrap();
+}

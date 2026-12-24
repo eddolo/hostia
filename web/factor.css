@@ -1,0 +1,8 @@
+.manage .factor{padding:16px;background:#eff7f4;border-radius:14px;margin:12px 0 20px;overflow-wrap:anywhere}
+.manage .factor form:not(.actions form){display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start}
+.factor h3,.factor h4,.factor p,.manage .factor code{margin:4px 0}
+.factor svg{max-width:100%;height:auto}
+.factor input{max-width:100%;box-sizing:border-box}
+.factor input[type=checkbox]{width:16px;height:16px}
+.factor .recovery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,212px),1fr));gap:4px}
+.manage .factor .recovery code{font:14px monospace;letter-spacing:.03em}

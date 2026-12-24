@@ -1,0 +1,144 @@
+"""Exercise backup and recovery with an isolated data folder and no LAN exposure."""
+from pathlib import Path
+import os,subprocess,time,http.client,json,shutil,tempfile
+from contextlib import contextmanager
+@contextmanager
+def hub(profile):
+    p=subprocess.Popen([("target/release/hostia-hub" if os.environ.get("HOSTIA_TEST_RELEASE")=="1" else "target/debug/hostia-hub")+(".exe" if os.name=="nt" else "")],env={**os.environ,"LOCALAPPDATA":str(profile),"XDG_DATA_HOME":str(profile)},
+                       creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0),stdout=subprocess.PIPE)
+    try:
+        if not p.stdout.readline():raise RuntimeError("Test hub did not start. Check port 47831.")
+        yield
+    finally:
+        p.terminate()
+        p.wait()
+def request(path,data=None,token='',expected=200):
+    c=http.client.HTTPConnection('127.0.0.1',47831,timeout=12)
+    payload=data if isinstance(data,bytes) else None if data is None else json.dumps(data)
+    c.request('GET' if data is None else 'POST','/api/'+path,payload,
+      {'Origin':'http://127.0.0.1:47831','Authorization':'Bearer '+token,'Content-Type':'application/json'})
+    r=c.getresponse()
+    body=r.read()
+    c.close()
+    assert r.status==expected,(r.status,body)
+    if expected>=400:return
+    if path.startswith("files/") or path.endswith(("/live","/draft")):return body
+    return json.loads(body or b'null')
+def wait(t):
+    for i in range(100):
+        data=request("backups",token=t)
+        if not data['running']:
+            assert not data['error']
+            return data
+        time.sleep(.1)
+    raise TimeoutError
+owner=dict(name="Test",user="test",password="only-test-profile")
+person=dict(user="guest",password="only-guest-profile",role="member",enabled=True)
+with tempfile.TemporaryDirectory() as tmp:
+    root=Path(tmp)
+    folder=root/("Hostia" if os.name=="nt" else "hostia")
+    with hub(root):
+        t=request("setup",owner)["token"]
+        request("accounts",person,t,204)
+        m=request("login",person)["token"]
+        request("backups",token=m,expected=403)
+        request("backups",{},m,403)
+        request("schedule",{"daily":True},m,403)
+        assert not wait(t)["daily"]
+        request("files?name=sample.txt",b"restore test",m,201)
+        shared=dict(room=1,body="first post",nonce="1"*32)
+        first=request("chat",shared,m)
+        assert request("chat",shared,m)==first
+        request("chat",dict(shared,body="conflict"),m,409)
+        request("chat",dict(shared,peer="test"),m,400)
+        request("chat",dict(shared,body=" "),m,400)
+        request("chat",dict(shared,body="a"*1001),m,400)
+        request("rooms",dict(name="Team"),m,403)
+        second=request("rooms",dict(name="Team"),t)
+        request("rooms",dict(name="team"),t,409)
+        assert not request(f"chat?room={second}",token=m)["messages"]
+        request("chat",dict(peer="test",body="retained",nonce="0"*32),m)
+        other=dict(person,user="third")
+        request("accounts",other,t,204)
+        third=request("login",other)["token"]
+        request("chat",dict(peer="third",body="member thread",nonce="2"*32),m)
+        assert not request("chat?peer=test",token=third)["messages"]
+        assert len(request("chat?peer=guest",token=t)["messages"])==1
+        assert len(request("chat?peer=guest",token=third)["messages"])==1
+        assert len(request("chat?room=1",token=t)["messages"])==1
+        for who in (third,t,m):
+            for n in range(17):
+                request("chat",dict(room=1,body=str(n),nonce=f"{n+3:032x}"),who)
+        newest=request("chat?room=1",token=t)
+        assert len(newest["messages"])==50 and newest["more"]
+        cursor=newest["messages"][0]["id"]
+        older=request(f"chat?room=1&before={cursor}",token=t)
+        assert len(older["messages"])==2 and not older["more"]
+        assert request(f"chat?room=1&after={cursor}",token=t)["messages"]==newest["messages"][1:]
+        page=b"<!doctype html><title>Test</title><h1>Hostia</h1>"
+        request("sites",expected=403)
+        request("sites/upload?title=Demo",page,m,403)
+        request("sites/upload?title=Demo",b"\xff",t,400)
+        request("sites/upload?title=Demo",page,t,201)
+        request("sites/upload?title=demo",page,t,409)
+        assert not request("sites",token=m)
+        assert request("sites/1/draft",token=t)==page
+        request("sites/1/draft",token=m,expected=404)
+        publish=dict(id=1,revision=1,action="publish")
+        request("sites/edit",publish,m,403)
+        request("sites/edit",publish,t,204)
+        request("sites/edit",publish,t,409)
+        request("sites/upload?id=1&revision=2",b"new",t,201)
+        assert request("sites/1/live",token=m)==page
+        assert request("sites",token=m)[0]["draft"] is None
+        request("sites/edit",dict(id=1,revision=3,action="hide"),t,204)
+        request("sites/1/live",token=m,expected=404)
+        request("sites/edit",dict(id=1,revision=4,action="restore"),t,204)
+        request("backups",{},t,202)
+        entry=wait(t)["entries"][0]
+        assert not entry["automatic"]
+        request("schedule",{"daily":True},t,204)
+        assert len(wait(t)["entries"])==2
+        request("remove/1",{},t,204)
+        assert not request("library",token=t)["files"]
+    with hub(root):
+        t=request("login",owner)["token"]
+        assert wait(t)["daily"] and len(wait(t)["entries"])==2
+        request("schedule",{"daily":False},t,204)
+        assert not wait(t)["daily"]
+    saved=root/"Hostia-before-restore"
+    folder.rename(saved)
+    folder.mkdir(mode=0o700)
+    shutil.copyfile(saved/"Backups"/entry["name"],folder/"hub.sqlite3")
+    with hub(root):
+        t=request("login",owner)["token"]
+        assert not wait(t)["daily"]
+        m=request("login",person)["token"]
+        assert request("chat?peer=test",token=m)["messages"][0]["body"]=="retained"
+        assert request("files/1",token=m)==b"restore test"
+        assert request("sites/1/live",token=m)==page
+        assert request("sites/1/draft",token=t)==b"new"
+        request("sites/edit",dict(id=1,revision=5,action="publish"),t,204)
+        assert request("sites/1/live",token=m)==b"new"
+        request("sites/edit",dict(id=1,revision=6,action="delete"),t,204)
+        assert not request("sites",token=t)
+        request("security",token=m,expected=403)
+        request("security",dict(locked=True),m,403)
+        assert request("security",token=t)["local_guests"]==1
+        previous=request("login",owner)["token"]
+        request("security",dict(locked=True),t,204)
+        request("library",token=m,expected=403)
+        request("library",token=previous,expected=403)
+        request("login",person,expected=403)
+        assert request("library",token=t)["locked"]
+    with hub(root):
+        t=request("login",owner)["token"]
+        assert request("security",token=t)["locked"]
+        request("login",person,expected=403)
+        request("security",dict(locked=False,password="incorrect test password"),t,401)
+        assert request("security",token=t)["locked"]
+        request("security",dict(locked=False,password=owner["password"]),t,204)
+        assert not request("security",token=t)["locked"]
+        assert request("login",person)["token"]
+        print("Lockdown, stale session removal, restart and owner recovery passed")
+print("Owner-only backups, schedule persistence and offline restore passed")

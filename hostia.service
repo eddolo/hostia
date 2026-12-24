@@ -1,0 +1,21 @@
+[Unit]
+Description=Hostia local hub
+StartLimitIntervalSec=90
+StartLimitBurst=4
+
+[Service]
+Type=simple
+ExecStart=%h/.local/lib/hostia/hostia-hub --service
+UMask=0077
+UnsetEnvironment=HOSTIA_DATA_DIR
+Environment=TOKIO_WORKER_THREADS=2
+MemoryMax=512M
+CPUQuota=150%
+TasksMax=128
+NoNewPrivileges=yes
+Restart=on-failure
+RestartSec=5
+RestartPreventExitStatus=78
+
+[Install]
+WantedBy=default.target

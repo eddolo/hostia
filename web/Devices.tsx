@@ -1,0 +1,119 @@
+import React,{useEffect,useState,useRef} from 'react';
+import {QRCodeSVG} from 'qrcode.react';
+import {QrCode,MonitorSmartphone,RefreshCw} from 'lucide-react';
+import './devices.css';
+
+type Ticket={ip?:string,code:string,id:string,until:number,user:string,label:string};
+type Row={sessions:number,seen:number|null,ip?:string,label:string,user:string,id:string,paired:boolean,seconds:number};
+type Props={guests?:string[],url:string,users:{user:string,enabled:boolean}[],request:(path:string,init?:RequestInit)=>Promise<Response>};
+const post=(body:object)=>({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+const problem=(e:unknown)=>e instanceof Error?e.message:'Check the connection.';
+const display=(code:string)=>code.match(/.{1,4}/g)?.join('-').toUpperCase();
+export function Devices({url,users,request,guests}:Props){
+ const [rows,show]=useState<Row[]>([]),[ticket,set]=useState<Ticket>(),[busy,wait]=useState(false);
+ const [error,fail]=useState(''),[note,tell]=useState(''),[confirm,ask]=useState('');
+ const [query,search]=useState(""),[filter,pick]=useState("all"),[updated,stamp]=useState(0);
+ const serial=useRef(0);
+ const [copied,report]=useState("");
+ const [reveal,showLink]=useState(false);
+ const field=useRef<HTMLInputElement>(null);
+ const link=ticket?url+"/#pair="+ticket.code+"&id="+ticket.id:"";
+ async function copy(){
+   try{await navigator.clipboard.writeText(link);report("Invitation copied. Send it privately.");showLink(false)}
+   catch{showLink(true);report("Copy the selected link manually. Send it privately.");
+     requestAnimationFrame(()=>field.current?.select())}
+ }
+ const [now,tick]=useState(Date.now());
+ const available=users.filter(u=>u.enabled);
+ async function load(){
+   const current=++serial.current;
+   try{
+     const data:Row[]=await (await request('devices',{signal:AbortSignal.timeout(3800)})).json();
+     if(current!==serial.current)return;
+     show(data);stamp(Date.now());fail('');
+     set(prev=>prev&&data.some(r=>r.id===prev.id&&!r.paired)?prev:undefined);
+   }catch(e){if(current===serial.current){fail(problem(e));stamp(0);set(undefined)}}
+ }
+ useEffect(()=>{
+   load();
+   const timer=setInterval(load,4000);
+   const clock=setInterval(()=>tick(Date.now()),1000);
+   return ()=>{clearInterval(timer);clearInterval(clock);serial.current++}
+ },[]);
+ async function invite(e:React.FormEvent<HTMLFormElement>){
+   e.preventDefault();if(busy)return;
+   const form=e.currentTarget;
+   const data=new FormData(form);
+   const user=String(data.get('account')),label=String(data.get('label')).trim();
+   wait(true);fail('');tell('');
+   try{
+     const ip=guests?String(data.get("guest")):undefined;
+     const r=await (await request('devices',post({user,label,ip}))).json();
+     showLink(false);report("");tick(Date.now());set({...r,user,label,ip,until:Date.now()+r.seconds*1000});form.reset();
+     await load();
+   }catch(e){fail(problem(e))}finally{wait(false)}
+ }
+ async function remove(row:Row,end=false){
+   wait(true);fail('');tell('');
+   try{
+     await request(end?'end-sessions':'revoke',post({id:row.id}));ask('');
+     tell(end?'Sessions ended. This browser can sign in again.':'Removed '+row.label+'. Any sessions for this approval have ended.');await load()
+   }catch(e){fail(problem(e))}finally{wait(false)}
+ }
+ const elapsed=(now-updated)/1000;
+ const fresh=updated>0&&elapsed<10&&elapsed>=-1;
+ const recent=(r:Row)=>r.seen!==null&&r.seen+Math.max(0,elapsed)<15;
+ const age=(r:Row)=>Math.max(0,Math.floor((r.seen??0)+elapsed));
+ const visible=rows.filter(r=>(filter==="all"||(filter==="active"&&fresh&&recent(r))||(filter==="pending"&&!r.paired)||(filter==="approved"&&r.paired))&&
+    [r.user,r.label,r.ip??""].some(s=>s.toLowerCase().includes(query.trim().toLowerCase())));
+ const secs=ticket?Math.max(0,Math.ceil((ticket.until-now)/1000)):0;
+ return <div className="devices">
+   <section><h3><MonitorSmartphone size={18}/>Browser pairing</h3><button aria-label="Refresh browsers" onClick={load}><RefreshCw size={15}/></button></section>
+   <p>Pair one browser per invitation. Stopping sharing or restarting the hub clears every approval.</p>
+   {error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
+   {ticket&&secs>0?<div className="qr">
+     <QRCodeSVG value={link} size={220} marginSize={4} level="M" title="Hostia pairing invitation"/>
+     <div><h3>{ticket.label} · {ticket.user}</h3>
+     {ticket.ip&&<p>Guest IP · {ticket.ip}</p>}
+     <p>Share the link privately or scan this QR. The guest only needs their password after verifying the certificate. Manual code</p>
+     <code>{display(ticket.code)}</code>
+     <p>One use · {Math.floor(secs/60)}:{String(secs%60).padStart(2,'0')} left</p>
+     <div className="group"><button type="button" className="primary" onClick={copy}>Copy invitation</button>
+     <button type="button" onClick={()=>set(undefined)}>Hide code</button></div>
+     {reveal&&<input className="inviteLink" ref={field} aria-label="Invitation link" readOnly onFocus={e=>e.target.select()} value={link}/>}
+     {copied&&<p role="status">{copied}</p>}</div>
+   </div>:available.length?<form onSubmit={invite}>
+      {guests&&<label>Guest network<select name="guest" required key={guests.join(",")} defaultValue={guests.length===1?guests[0]:""}>
+       <option value="">Choose an address</option>{guests.map(g=><option key={g}>{g}</option>)}</select></label>}
+      <label>Account<select name="account" required defaultValue=""><option value="">Select a person</option>
+       {available.map(u=><option key={u.user} value={u.user}>{u.user}</option>)}</select></label>
+      <label>Browser label<input name="label" maxLength={40} placeholder="Sam’s phone" required/></label>
+      <button className="primary" disabled={busy}><QrCode size={17}/>Create pairing code</button>
+   </form>:<p>Enable or create a Member or Viewer in People first.</p>}
+   <p>Links, QR codes and manual codes share one approval and expire in up to five minutes. Hiding a code leaves it valid. Cancel invitations you no longer need.</p>
+   <div className="activity">
+    <h3>Guest activity</h3>
+    <p>{fresh?"Updated "+new Date(updated).toLocaleTimeString()+" · Refreshes every 4 seconds":updated?"Last update is stale. Refresh browsers to check.":"Waiting for a browser update…"}</p>
+    <div className="metrics">{[
+      ["active","Recent",rows.filter(recent).length],
+      ["approved","Approved",rows.filter(r=>r.paired).length],
+      ["pending","Pending",rows.filter(r=>!r.paired).length]
+    ].map(([key,name,value])=><button type="button" key={key} aria-pressed={filter===key} onClick={()=>pick(filter===key?"all":String(key))}>
+      <strong>{fresh?value:"—"}</strong><span>{name}</span></button>)}</div>
+    <p>Recent means a signed-in browser contacted the hub in the last 15 seconds. Background checks count. Approved includes recent browsers.</p>
+    <div className="group"><input aria-label="Find a guest" placeholder="Name, browser or IP" value={query} onChange={e=>search(e.target.value)}/>
+    <button type="button" onClick={()=>{search("");pick("all")}}>Show all</button></div>
+    {!visible.length&&fresh&&<p>{rows.length?"No matching guests.":"No invitations yet."}</p>}
+   </div>
+   {visible.map(r=><section className="row activityRow" key={r.id}>
+     <div><b>{r.label} · {r.user}</b><p>{r.ip&&r.ip+' · '}{r.paired?'Paired browser':'Waiting for sign-in'}</p>
+       {fresh&&r.paired&&<p className={recent(r)?"recent":""}>{r.sessions?(recent(r)?"Recent":"Quiet")+" · "+r.sessions+" session"+(r.sessions===1?"":"s")+" · Last request "+age(r)+"s ago":"No current session"}</p>}
+     </div>
+     {confirm===r.id||confirm==="end-"+r.id?<div className="group">
+       <p>{confirm===r.id?(r.paired?"End sessions and remove browser approval?":"Cancel this unused invitation?"):"End sessions and keep this browser approved?"}</p>
+       <button onClick={()=>ask('')}>Keep</button><button disabled={busy} onClick={()=>remove(r,confirm!==r.id)}>{confirm===r.id?"Confirm removal":"Confirm sign-out"}</button></div>:
+     <div className="group">{fresh&&r.sessions>0&&<button disabled={busy} onClick={()=>ask("end-"+r.id)}>End sessions</button>}
+     <button disabled={busy} onClick={()=>ask(r.id)}>{r.paired?'Revoke':'Cancel invitation'}</button></div>}
+   </section>)}
+ </div>
+}

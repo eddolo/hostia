@@ -1,0 +1,143 @@
+import {useInvitation,Invitation} from "./Invitation";
+import {Nearby} from "./Nearby";
+import {Help} from "./Help";
+import {Manage} from "./Manage";
+import "./setup.css";
+import React,{useState,useEffect,useRef} from "react";
+import {createRoot} from "react-dom/client";
+import {Server, LockKeyhole, Copy, Activity, RefreshCw, Clock3, Monitor, ArrowRight, ShieldCheck, LogOut} from "lucide-react";
+import "./app.css";
+import "./alpha.css";
+
+type Hub={pairing:boolean,sharing:boolean,service:string,version:string,address:string,pid:number,platform:string,uptime:number,configured:boolean,profile:null|{user:string,name:string,role:string,storage:string}};
+const remote=location.protocol==="https:" && (/^\d+\.\d+\.\d+\.\d+$/.test(location.hostname)||location.hostname.startsWith("["));
+const url=remote?location.origin:"http://127.0.0.1:47831";
+const duration=(s:number)=>[Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(n=>String(n).padStart(2,"0")).join(":");
+
+function App(){
+ const [claim]=useState(()=>!remote?location.hash.match(/^#setup=([0-9a-f]{48})$/i)?.[1]:undefined);
+ const invite=useInvitation(remote);
+ const [pairCode,code]=useState(()=>remote?location.hash.match(/^#pair=([0-9a-f]{20})$/i)?.[1]??"":"");
+ const [sharing,network]=useState(false);
+ const [hub,setHub]=useState<Hub>(),[offline,setOffline]=useState(""),[ms,setMs]=useState(0);
+ const [step,setStep]=useState(1),[name,setName]=useState(""),[error,setError]=useState("");
+ const [saving,setSaving]=useState(false),[checking,setChecking]=useState(false),[receipt,setReceipt]=useState("");
+ const [copied,setCopied]=useState("");
+ const session=useRef(""),pending=useRef<AbortController|null>(null);
+ function headers():Record<string,string>{return session.current?{Authorization:"Bearer "+session.current}:{}}
+ async function poll(manual=false){
+   if(pending.current&&!manual)return;
+   pending.current?.abort();
+   const controller=new AbortController();
+   pending.current=controller;
+   const timeout=setTimeout(()=>controller.abort(),4000);
+   const start=performance.now();
+   try{
+     const res=await fetch(url+"/api/status",{headers:headers(),signal:controller.signal});
+     const info:Hub=await res.json();
+     if(!res.ok||info.service!=="hostia-hub"||info.address!=="127.0.0.1:47831")throw Error();
+     if(pending.current!==controller)return;
+     if(info.version!=="0.30.0"){
+       setOffline("An older hub is running. Stop it and start Hostia 0.30.");return;
+     }
+     if(!info.profile&&session.current){
+       session.current="";setError("Your session ended. Sign in again.");
+     }
+     network(info.sharing);setHub(info);setMs(Math.max(1,Math.round(performance.now()-start)));setOffline("");
+   }catch{
+     if(pending.current===controller)setOffline("Check the hub console on the host PC. If protection is on, unlock it there. This window reconnects automatically.");
+   }finally{
+     clearTimeout(timeout);
+     if(pending.current===controller)pending.current=null;
+   }
+ }
+ useEffect(()=>{
+   if(claim||(remote&&location.hash.startsWith("#pair=")))history.replaceState(null,"",location.pathname);
+   poll();
+   const timer=setInterval(()=>poll(),3000);
+   return ()=>{clearInterval(timer);pending.current?.abort()};
+ },[]);
+ async function check(){
+   setChecking(true);
+   try{await poll(true);setReceipt("Checked "+new Date().toLocaleTimeString())}
+   finally{setChecking(false)}
+ }
+ async function submit(e:React.FormEvent<HTMLFormElement>){
+   e.preventDefault();if(!hub||saving)return;
+   setError("");
+   if(invite.link&&invite.message)return;
+   if(!hub.configured&&step===1){
+     if(!name.trim())return setError("Enter a hub name.");
+     setStep(2);return;
+   }
+   const form=new FormData(e.currentTarget);
+   const password=form.get("password"),user=form.get("user");
+   if(!hub.configured&&password!==form.get("confirm"))return setError("The passwords don’t match.");
+   setSaving(true);
+   try{
+     const res=await fetch(url+(hub.configured?"/api/login":"/api/setup"),{
+       method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name,user,password,factor:form.get("factor")||undefined,code:!hub.configured?claim:remote&&hub.pairing?(invite.link?.code??pairCode):undefined,invitation:invite.link?.id}),
+       signal:AbortSignal.timeout(15000)
+     });
+     if(!res.ok){setError(await res.text());return}
+     session.current=(await res.json()).token;code("");invite.clear();
+     await poll(true);
+   }catch{setError("Couldn’t confirm your request. Check the hub and try again.")}
+   finally{setSaving(false)}
+ }
+ async function logout(){
+   const auth=headers();
+   session.current="";pending.current?.abort();pending.current=null;
+   setHub(h=>h?{...h,profile:null}:undefined);setError("");
+   try{
+     const r=await fetch(url+"/api/logout",{method:"POST",headers:auth,signal:AbortSignal.timeout(4000)});
+     if(!r.ok)throw Error();
+   }catch{setError("Signed out here. The server couldn’t confirm session removal.")}
+ }
+ async function copy(){
+   try{await navigator.clipboard.writeText(url);setCopied("Copied")}
+   catch{setCopied("Select address to copy")}
+   setTimeout(()=>setCopied(""),2500);
+ }
+ const profile=hub?.profile;
+ const first=hub&&!hub.configured&&step===1;
+ return <><header><div><b><Server/> Hostia <small className="alpha">ALPHA</small></b><span><LockKeyhole size={15}/> {remote?"HTTPS guest":offline?"Disconnected":sharing?"Sharing on":"Local dashboard"}</span><Help/></div></header>
+ <main><section><div><small>{profile?"SERVER OVERVIEW":hub?.configured?"ACCOUNT":"LOCAL SETUP"}</small>
+ <h1>{profile?.name||"Local hub"}</h1></div>
+ <div className="control"><Nearby/><span role="status">{receipt}</span><button type="button" disabled={checking} onClick={check}><RefreshCw size={15}/> {checking?"Checking…":"Check now"}</button></div></section>
+ {offline||!hub?<article className="waiting"><div><h2>{offline?"Hub unavailable":"Checking the hub…"}</h2><p>{offline||"Connecting to this PC."}</p></div></article>:
+ !profile?<div className="setup"><article><div><span className="badge"><i/>Online</span>
+ <h2>{hub.configured?"Welcome back":"Your own server"}</h2><p>{hub.configured?(remote?"Use a member or viewer account.":"Sign in to your hub."):"Start locally. You decide when to share and who can connect."}</p></div>
+ <div className="rack" aria-hidden="true"><div/><div/><div/></div></article>
+ <form key={hub.configured?(invite.link?"invite":"login"):step} onSubmit={submit}>
+ <small>{invite.link?"GUEST INVITATION":hub.configured?"HOSTIA HUB":"STEP "+step+" OF 2"}</small>
+ <h2>{hub.configured?"Sign in":first?"Name your hub":"Create administrator"}</h2>
+ {first?<><label>Hub name<input autoFocus required maxLength={48} value={name} onChange={e=>setName(e.target.value)} placeholder="Home server"/></label>
+ <p>{hub.platform==="android"?"This phone stores your encrypted hub. Choose a separate owner password.":<>Hostia saves its database in {hub.platform==="windows"?<code>%LOCALAPPDATA%\Hostia</code>:<>the private data folder shown in the server terminal</>}. Only this PC can connect. See Help for storage encryption before you add files.</>}</p></>:
+ <>
+ {invite.link?<><Invitation invite={invite} manual={()=>{invite.clear();code("");setError("")}}/>
+ <input type="hidden" name="user" value={invite.preview?.user??""}/></>:<label>Username<input name="user" autoFocus required maxLength={32} autoComplete="username"/></label>}
+ <label>Password<input disabled={!!invite.link&&!!invite.message} type="password" name="password" required minLength={12} maxLength={128} autoComplete={hub.configured?"current-password":"new-password"}/></label>
+ {hub.configured&&<label>Authenticator or recovery code (if enabled)<input name="factor" type="password" autoComplete="one-time-code" maxLength={32} placeholder="Leave blank if two-step login is off"/></label>}
+ {remote&&hub.pairing&&!invite.link&&<>
+ <label>Pairing code<input name="pairCode" autoComplete="off" spellCheck={false} placeholder="Leave blank if already paired" value={pairCode} onChange={e=>code(e.target.value)} maxLength={32}/></label>
+ <p className="pairHelp">Verify the certificate fingerprint with the owner before signing in. New browsers need a five-minute code from the owner. A paired browser still needs your password.</p>
+ </>}
+ {!hub.configured&&<><p>Use at least 12 characters. Save this password somewhere safe. There’s no password reset yet.</p><label>Confirm password<input type="password" name="confirm" required autoComplete="new-password"/></label></>}</>}
+ {error&&<p role="alert">{error}</p>}
+ <section>{!first&&!hub.configured&&<button type="button" onClick={()=>{setStep(1);setError("")}}>Back</button>}
+ <button className="primary" type="submit" disabled={saving||!!invite.link&&!!invite.message}>{saving?"Please wait…":first?"Continue":hub.configured?"Sign in":"Create hub"}<ArrowRight size={17}/></button></section></form></div>:
+ <><article><div><span className="badge"><i/>Online</span><h2>Hostia is running</h2><p>Closing this dashboard leaves the server running.</p></div>
+ <div className="rack" aria-hidden="true"><div/><div/><div/></div></article>
+ <div className="cards"><aside><label><Clock3/> Server uptime</label><strong>{duration(hub.uptime)}</strong></aside>
+ <aside><label><Activity/> Response time</label><strong>{ms} ms</strong></aside>
+ <aside><label><Monitor/> Server process · {hub.platform}</label><strong>PID {hub.pid}</strong></aside></div>
+ <Manage android={hub.platform==="android"} windows={hub.platform==="windows"} user={profile.user} url={url} role={profile.role} auth={headers} onNetwork={network}/>
+ <footer><section><div><h3>Dashboard address</h3><code>{url}</code></div><button onClick={copy}><Copy size={15}/>{copied||"Copy address"}</button></section>
+ {profile.storage&&<p>Database location<br/><code>{profile.storage}</code></p>}
+ {remote&&hub.pairing&&<p>This browser stays paired after sign-out. Ask the owner to revoke access on a shared device.</p>}
+ <section className="admin"><span><ShieldCheck size={20}/>{profile.user} · {profile.role}</span><button onClick={logout}><LogOut size={15}/>Sign out</button></section></footer></>}
+ <section className="meta"><span>Hostia {hub?"v"+hub.version:""}</span>Checks every 3 seconds</section>
+ </main></>
+}
+createRoot(document.getElementById("root")!).render(<App/>);

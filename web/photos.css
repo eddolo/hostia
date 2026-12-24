@@ -1,0 +1,13 @@
+.photos{overflow-wrap:anywhere}
+.photos section,.photos h3{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0}
+.photos section{justify-content:space-between}
+.photos .album{display:flex;justify-content:flex-start;width:100%;text-align:left;gap:14px;margin:8px 0;padding:14px;background:#eff7f4}
+.photos small{display:block;font-size:13px;font-weight:400;margin-top:4px}
+.photos .gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));gap:12px;margin:15px 0}
+.manage .gallery button{display:block;min-width:0;background:#eff7f4;padding:6px 6px 10px;overflow:hidden}
+.photos .gallery img{width:100%;aspect-ratio:18/13;object-fit:cover;border-radius:8px;display:block}
+.gallery small{text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+.photos .preview img{width:100%;display:block;max-height:62vh;object-fit:contain;margin-top:12px;background:#112d2d;border-radius:12px}
+.photos .preview{margin:14px 0}
+.photos input,.photos form label,.photos .album span{max-width:100%;min-width:0}
+@media(max-width:500px){.photos .gallery{grid-template-columns:repeat(2,minmax(0,1fr))}}

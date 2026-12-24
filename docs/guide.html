@@ -1,0 +1,545 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hostia 0.30.0 · Help and troubleshooting</title><style>body{margin:0}.manual,.manual *{box-sizing:border-box}.manual{font:16px/1.6 "Segoe UI",system-ui,sans-serif;text-align:left;color:#193636;background:#f6f9f8;min-height:100%;overflow-wrap:anywhere}.manual [hidden]{display:none!important}.manual .guideHero{background:radial-gradient(ellipse at 95% 3%,#236663,transparent 60%),#102e33;color:white;padding:32px max(6%,calc(50% - 430px))}.manual .brand{display:flex;align-items:center;gap:10px;font-size:22px;font-weight:700;color:#8cf6d2}.manual .brand span{font-size:13px;font-weight:500;color:#d2e6e5}.manual h1{font-size:clamp(27px,4vw,39px);line-height:1.16;letter-spacing:-1px;margin:26px 0 8px}.manual p{margin:12px 0;color:#354e50;line-height:1.6;font-size:16px}.manual .guideHero p{color:#d1e7e4;margin:0}.manual .finder input{background:white;border:0;color:#122f31;width:100%;padding:14px 16px;border-radius:10px;margin-top:20px;font:inherit}.manual .guideBody{max-width:960px;margin:auto;padding:24px max(6%,calc(50% - 430px)) 56px;width:100%;max-width:none}.manual .categories,.manual .count{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.manual .count{justify-content:space-between;color:#516c6e;margin:12px 0;font-size:14px}.manual button{border-radius:9px;padding:9px 13px;border:1px solid #cfdedb;color:#126253;background:white;cursor:pointer;font:600 14px "Segoe UI",sans-serif;display:inline-block}.manual button[aria-pressed=true]{background:#0a695b;color:white;border-color:#0a695b}.manual .expand{background:none;border:0}.manual h2{color:#183937;font-size:21px;letter-spacing:-.4px;margin:24px 0 10px}.manual details{background:white;border-radius:12px;border:1px solid #dbe6e4;margin:9px 0;padding:0 20px}.manual summary{cursor:pointer;font-weight:650;list-style:none;padding:16px 0;display:flex;align-items:center;justify-content:space-between;gap:14px;line-height:1.4}.manual summary::-webkit-details-marker{display:none}.manual summary:after{content:"+";color:#047965;font-size:21px}.manual details[open]>summary{border-bottom:1px solid #e3ece9;color:#076957}.manual details[open]>summary:after{content:"−"}.manual details[open]{padding-bottom:6px}.manual ol,.manual ul{padding-left:23px}.manual li{padding-left:4px;margin:9px 0}.manual li::marker{font-weight:bold;color:#06715e}.manual b{display:inline;font:inherit;font-weight:650;letter-spacing:0}.manual code{font:14px Consolas,monospace;color:#0a6258;background:#edf6f3;border-radius:4px;padding:1px 4px}.manual .tip{background:#fff7e6;padding:14px 16px;color:#75460c;border-left:3px solid #e5a336}.manual :focus-visible{outline:3px solid #2aaf98;outline-offset:2px}@media(max-width:520px){.manual .guideBody,.manual .guideHero{padding:20px 16px}.manual .brand{font-size:18px}.manual details{padding:0 14px}.manual .categories button{font-size:13px;padding:7px 9px}}@media print{.manual .tools,.manual .finder{display:none}.manual .guideHero,.manual .guideHero *{color:black!important;background:white}.manual summary{break-after:avoid}}
+</style></head><body><div class="manual">
+<div class="guideHero">
+<div class="brand"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><path d="M6 6.5h3M6 17.5h3"/></svg>Hostia <span>Windows · Linux · Android · v0.30.0</span></div>
+<h1>Help &amp; troubleshooting</h1>
+<p>Start a hub, share your first file or find out why a device won’t connect.</p>
+<div class="finder" hidden><input type="search" aria-label="Search the guide" placeholder="Search for a task or error, e.g. hub unavailable"></div>
+</div>
+<div class="guideBody">
+<div class="tools" hidden><div class="categories"></div><div class="count"><span aria-live="polite"></span><button type="button" class="expand">Expand all</button></div></div>
+<div class="emptyResult" hidden>Try a shorter term like “login”, “backup” or “port”. <button type="button">Show all topics</button></div>
+
+<div class="chapter" data-name="Start here">
+<h2>Start here</h2>
+<details data-tags="public alpha github download checksums release security issues getting started">
+<summary>Try the public alpha safely</summary>
+<p>Use test files and trusted devices. This alpha has not had an independent security audit. Keep a separate verified copy of everything important. Start locally and leave public internet sharing off for your first test. Download the package for your platform from github.com/eddolo/hostia/releases. Compare it with the matching SHA-256 checksum. In Windows PowerShell use <code>Get-FileHash .\Hostia-0.30.0-Windows.zip</code>. On Linux use <code>sha256sum</code> followed by the filename. If it differs, stop and download again from the project release.</p>
+<p>After setup, expand <b>Get started with Hostia</b>. Choose <b>Store a private file</b> to try Drive. Download and compare a small file. Use <b>Protect your account</b> for two-step login and <b>Make a backup</b> to save a snapshot. <b>Invite someone</b> opens the connection wizard. Nothing is shared automatically.</p>
+<p>For ordinary problems, report your version, platform, steps and expected result on GitHub. Do not post credentials, private files, network details, QR codes or database backups. Use the project's private security reporting channel for suspected security flaws.</p>
+</details>
+<details open data-tags="install download unzip setup launcher exe installer start first">
+<summary>Run Hostia on Windows for the first time</summary>
+<ol><li>Use a trusted Windows x64 PC. This preview runs from a folder. Right-click the ZIP, choose <b>Extract All</b> and open the extracted folder. Keep both EXE files and all four CMD launchers in that folder. Start Hostia.cmd opens the server and dashboard. Start Hardened.cmd adds server restrictions. Protect Hostia.cmd sets up encryption. Check backup.cmd tests a saved copy.</li>
+<li>For encryption from the start, run <b>Protect Hostia.cmd</b> first. See Recovery below. Then open <b>Start Hostia.cmd</b>. Leave the server console running. If it asks for a passphrase, unlock the hub there before signing in. The desktop window needs Microsoft Edge WebView2. You can also run <b>hostia-hub.exe</b> and enter <code>http://127.0.0.1:47831</code> in a browser on this PC.</li>
+<li>Pick a hub name, choose <b>Continue</b>, then create the owner account. Save the username and password in a password manager. Passwords must contain 12–128 characters. There is no reset option yet.</li>
+<li>Look for <b>Hostia is running</b>. Select <b>Check now</b> and look for an updated time. Sign out and back in to confirm your credentials.</li></ol>
+<p class="tip">The first local person to finish setup becomes the owner. Use a trusted PC and non-sensitive test files. By default the database and new backups are unencrypted. The owner can check the current setting in <b>Backups</b>.</p>
+</details>
+<details data-tags="windows hardened process job memory mitigation blocked startup">
+<summary>Start a hardened Windows server</summary>
+<p>Use an updated Windows 11 x64 PC and a local extracted folder. Keep the matching EXE and CMD files together. Use a standard account. Wait for backups and stop any running server with Ctrl+C. Choose <b>Start Hardened.cmd</b> instead of the regular launcher. Confirm the console says <b>Hardened Windows hub</b> and then <b>Hostia running</b>. Unlock encrypted storage in the console when prompted. The dashboard may open before the server.</p>
+<p>This optional mode restricts the server to one process and 512 MiB of committed memory. It blocks child processes, dynamic executable code and loading images from remote or low-integrity locations. The desktop dashboard runs separately. Server access to files still follows your Windows account permissions. For a new dedicated hub, consider a separate standard Windows account with no personal documents. Switching accounts changes the data folder. Never create another owner if you expected an existing hub.</p>
+<p>If you see <b>Windows protections unavailable</b>, the hardened process stops. Check for another server, an outdated package or conflicting organization policies. A connected dashboard alone does not verify this launch. If the process stops under load, reduce simultaneous transfers and check Windows logs. Keep security software enabled. The regular launcher remains available without these restrictions.</p>
+</details>
+<details data-tags="2fa mfa totp google authenticator two factor qr setup code security password">
+<summary>Turn on two-step login with Google Authenticator</summary>
+<p>Optional for each owner, member or viewer account. Use a trusted device and the correct hub. Verify the certificate before using a remote connection. Install a trusted time-based authenticator app first and set both clocks automatically. Hostia verifies codes locally without a Google sign-in. Your authenticator app may offer its own cloud sync.</p>
+<ol><li>Sign in, open <b>Security</b>, enter your current account password and choose <b>Set up authenticator</b>. On a shared screen, stop screen sharing before starting.</li>
+<li>Within ten minutes, use the app’s add-account option to scan the QR. On the same phone, enter the setup key manually as a time-based key. Treat the QR and setup key like a password. They are different from the Connect invitation.</li>
+<li>Save all eight recovery codes somewhere private and separate from the phone and hub. Check <b>I saved the recovery codes</b>, repeat your account password, enter the app’s six digits and choose <b>Enable two-step login</b>. Confirm the status is On. Other sessions for your account end. Closing setup before confirmation leaves two-step login off.</li>
+<li>Keep this session open while testing in another browser. Wait for a new code, then enter your username, password and <b>Authenticator or recovery code</b>. A remote browser may also need pairing. A paired browser still needs your authenticator. Leave the field blank for accounts without two-step login.</li></ol>
+<p>Two-step login helps if a password leaks. It cannot protect a stolen active session or a compromised hub. Never type a code into a hosted site or share it with someone asking for support. Storage encryption is separate. The hub database and backups contain authenticator secrets. Protect both.</p>
+</details>
+<details data-tags="2fa mfa totp lost phone recovery codes expired wrong time clock disable backup">
+<summary>Lost phone, rejected code or expired setup</summary>
+<p>Check the correct hub and username, sync time on both devices, wait for the next 30-second code and preserve leading zeros. Codes can be used only once, including during setup. A failed pairing can consume a valid code. Check pairing before retrying. After repeated failures wait a full minute. For an expired setup, start again and replace the old setup key and codes.</p>
+<p>Use an unused recovery code instead of the six digits, together with your password. Each code works once. To replace a phone, open Security, enter your password and another unused code or a fresh authenticator code, choose <b>Disable two-step login</b>, then set it up again immediately. Replace codes while at least two are left. If already signed in with only one code left, use that last code to disable before signing out.</p>
+<p>There is no reset by email or support. Losing both the authenticator and all recovery codes can permanently lock you out. A restored database brings back its earlier two-step settings and may make spent codes usable again. After restoring, check every account and enroll again with fresh keys. Keep old backups secure.</p>
+</details>
+<details data-tags="upgrade migrate older version update change release whats new">
+<summary>Upgrade a Windows hub to 0.30.0</summary>
+<p>Version 0.30 is a public alpha with dashboard shortcuts and optional Android camera imports. No files move automatically. Existing accounts keep their sign-in settings. As in 0.21, Hostia opens sites with scripts off, including previously saved pages. Refresh all clients after upgrading. Windows data stays in the same folder. QR pairing remains available. Local sharing defaults to pairing. Direct access always requires pairing. Upgrading alone does not encrypt a hub. Existing accounts keep their passwords.</p>
+<ol><li>Wait for backups to finish. Stop the old server using <b>Ctrl+C</b> in its console. Close the old desktop window.</li>
+<li>Press <b>Windows+R</b>, enter <code>%LOCALAPPDATA%\Hostia</code> and press Enter. Copy the entire folder to a protected location before proceeding.</li>
+<li>Extract the new ZIP into a separate folder. Start the new version under the same Windows account. Existing 0.2 through 0.26 owners should see <b>Sign in</b>. Version 0.1 had no owner account.</li>
+<li>Confirm the hub name, accounts and shared files. If setup unexpectedly asks for a new owner, stop and check the Windows profile and database location first.</li></ol>
+</details>
+<details data-tags="drive private folder storage upload file new member">
+<summary>Create a private Drive folder and upload a file</summary>
+<p>Open <b>Drive</b> as the owner or a member. Enter a <b>Folder name</b> and choose <b>Create folder</b>. Select <b>Upload to Drive</b> and choose one nonempty file up to 8 GiB. Leave the tab open until completion. Use <b>Download</b> and check the copy before deleting any original. Use <b>All folders</b> to return or <b>Refresh Drive</b> after changes on another device.</p>
+<p>A new folder is visible only to its creator through the app. The server operator can still access the underlying database and backups. Use storage encryption and keep backups protected. Subfolders have independent sharing settings. Files with the same name remain separate. The original <b>Files</b> area is still shared with everyone signed in, with an 8 MiB limit and permanent deletion.</p>
+</details>
+<details data-tags="drive nested folders parent child subfolder permissions">
+<summary>Organize Drive with private subfolders</summary>
+<p>Open a folder you created. Enter a unique name under <b>Private subfolder</b>, then choose <b>Create subfolder</b>. Choose <b>Up to</b> followed by the parent name to go back. Names must be unique across your folders. Delete empty children before removing the parent.</p>
+<p>Each folder has separate permissions and a separate limit. A parent’s limit covers its own files only. Sharing a parent does not share children. Revoking access to a parent leaves separately shared children accessible. A recipient who has access only to a child sees it in All folders. Check each folder individually before sharing sensitive material.</p>
+</details>
+<details data-tags="photos pictures album gallery camera duplicates JPEG PNG WebP">
+<summary>Create an album and add photos</summary>
+<ol><li>Open <b>Photos</b>. Choose a Drive folder or enter an <b>Album name</b> and choose <b>Create album</b>. Albums and Drive folders use the same files, storage and permissions. A new album starts private.</li>
+<li>Choose <b>Add photos</b> and select one or more JPEG, PNG or WebP images, each up to 32 MiB. Keep Photos open. Identical completed photos in this album are skipped even when renamed. Edited images may use more space. Originals may include location metadata.</li>
+<li>Open a thumbnail for a larger view. Use <b>Close photo</b> to return. For download, sharing, recovery or deletion, open the folder in Drive. Sharing an album exposes all completed files in its folder, including files the gallery does not display.</li></ol>
+<p>Missing thumbnails? Choose <b>Refresh Photos</b> and check file type, size and access in Drive. HEIC and videos can be stored in Drive without a gallery preview. On an interrupted upload, use Drive to resume or discard the unfinished file before adding it again. Verify a downloaded original before relying on any copy.</p>
+</details>
+<details data-tags="automatic photo backup sync folder camera upload browser permission">
+<summary>Automatically copy new photos from a computer</summary>
+<p>Use a desktop browser that supports the directory picker, such as Chrome or Edge on localhost or trusted HTTPS. Open your own private album and choose <b>Back up a folder</b>. Select a local folder, grant read access and confirm the source and album. Only supported images directly inside the selected folder are checked. Subfolders are skipped.</p>
+<p>Hostia checks again one minute after each pass. Leave the Photos tab open, signed in and awake. Browser suspension can delay checks. Choose <b>Stop backup</b> before changing album permissions. Closing Photos, losing access or signing out ends the check. Select the folder again to restart. On phones or browsers without the picker use Add photos. The separate Android app can copy photos on the phone hosting the hub. See Camera backup.</p>
+<p>This is a one-way copy. Deleting a local photo leaves its hub copy. Removing a hub photo while the original is still selected can cause it to be added again. A changed original is saved separately. Keep another backup on a different device.</p>
+</details>
+<details data-tags="android phone camera backup automatic sync background DCIM private album">
+<summary>Camera backup on a phone running Hostia</summary>
+<p>This feature copies images into the encrypted hub on the same phone. It does not send them to another computer. Keep separate backups off the phone in case it breaks or gets lost. Start the hub, use <b>Open dashboard</b> to finish creating the owner, then return to the Android app.</p>
+<ol><li>Under <b>Camera backup</b>, tap <b>Choose photo folder</b>. Select a local folder such as DCIM/Camera with the system picker. Allow access and confirm <b>Enable</b>. Only select a folder whose images you want in the hub, including any embedded location data.</li>
+<li>Open Photos as the owner and refresh. The private <b>Phone camera</b> folder appears after the first import. If you already have a private folder with that name it is reused. Only JPEG, PNG and WebP files up to 32 MiB directly inside the selected folder are supported. Existing indexed copies including those in the bin are skipped.</li>
+<li>The unlocked phone server checks again about a minute after each scan, even when the dashboard is closed. Sleep or battery restrictions can delay work. Use <b>Stop camera backup</b> to release folder access. A copy in progress may finish. Stopping the hub pauses scans until the next unlock. The originals stay on your phone.</li></ol>
+<p>If paused, check owner setup, available storage, folder permissions and the Drive quota. An existing shared Phone camera album blocks new imports. Revoke its grants in Drive before resuming. If Android lost access, choose the folder again. Unknown sizes, unsupported files or files being written may be skipped. A deleted copy can return on a later scan after a restart if the original is still present. If necessary, use Add photos manually.</p>
+</details>
+<details data-tags="large file multi gigabyte 8 gib 128 mib quota save as download stream">
+<summary>Transfer a multi-gigabyte file</summary>
+<p>Check free disk space for the database and multiple backup copies. In Files the owner can raise the overall limit up to 1048576 MiB (1 TiB). The default stays 128 MiB. A 2 GiB file needs at least 2048 MiB free in the quota. Also check the folder limit. Large files belong in Drive. The separate Files tab still accepts only 8 MiB each.</p>
+<p>Drive accepts files through 8 GiB in 1 MiB parts. For downloads above 128 MiB, use a supported desktop browser with the Save As picker on localhost or trusted HTTPS. Select a new destination and leave the tab open until saved. If the picker is missing, open the hub in desktop Chrome or Edge. If the session expires, sign in again. Uploads can resume with the original file. Restart interrupted downloads.</p>
+</details>
+<details data-tags="automatic backup sync mirror encrypted second copy external drive hostia_backup_dir">
+<summary>Copy encrypted backups to a second drive</summary>
+<p>For manual Windows or Linux launches with encrypted storage, prepare a private, empty folder dedicated to this hub on another mounted drive. Use a filesystem with hard links such as NTFS or ext4. Avoid FAT, exFAT, cloud-sync folders and network shares. Set a folder outside the live data and Backups folders. This option copies whole database snapshots. It does not mirror individual edits or send data to an internet service.</p>
+<p>In PowerShell from the extracted folder run <code>$env:HOSTIA_BACKUP_DIR='E:\HostiaCopies'</code> then <code>.\hostia-hub.exe --hardened</code>. On Linux run <code>HOSTIA_BACKUP_DIR=/media/me/disk/HostiaCopies ./hostia-hub</code>. Substitute your actual folder. Repeat at each manual start. To stop copying, stop the hub and launch from a fresh terminal without this setting.</p>
+<p>Check <b>Second backup folder</b> under Backups. Create a manual backup and verify it on the drive. Enable <b>Daily backups</b> for automatic copies. New copies are checked against the source before publication. Existing matching names and sizes are skipped. Test restores separately. The second folder is never pruned by Hostia. Manage free space and keep your unlock phrase separately.</p>
+<p>If the second copy fails, the completed local backup remains. Check the path, encryption, hard link support and available space. The scheduler retries the latest daily copy during the day, normally within ten minutes. For a failed manual copy create a fresh backup after fixing the problem. Wait for completion before ejecting a drive. Ignore unfinished .partial files. Never replace the live database while it is running.</p>
+</details>
+<details data-tags="drive share permissions revoke read upload viewer grant username">
+<summary>Share a Drive folder with selected accounts</summary>
+<p>Open your folder and expand <b>Sharing and storage</b>. Enter another enabled account’s exact username. Choose <b>Read only</b> or <b>Read and upload</b>, then <b>Save access</b>. Check the list. The recipient opens Drive and chooses Refresh Drive. All completed files in this folder, including future uploads and restored files, are shared with that account.</p>
+<p>Finish or discard open uploads first. Use the same form to change access. Viewers and connections limited to Viewer cannot upload or manage folders. A saved upload grant can take effect if the role changes. Contributors cannot remove completed files. Use <b>Revoke</b> to stop future reads and uploads. Already downloaded copies remain. Disabling an account does not remove its folder grants. Review permissions before enabling it again.</p>
+</details>
+<details data-tags="drive resume interrupted failed pause transfer large upload original file">
+<summary>Resume an interrupted upload or fix a mismatch</summary>
+<p>Choose <b>Stop transfer</b> or reopen Drive after a disconnect. Sign in as the same uploader, open the original folder and choose <b>Resume</b>. Select the original file again. Hostia checks the name, size and each saved 1 MiB part against the selected file. This reads saved parts over the network. If the original has changed, choose <b>Discard upload</b>, confirm permanent deletion and start over. Only the uploader can resume. The folder creator can discard abandoned uploads.</p>
+<p>Use a simple filename under 200 UTF-8 bytes, with no leading or trailing spaces, slashes or colons. If access changed, ask the folder creator. Downloads restart from the beginning. Above 128 MiB use desktop Chrome or Edge with Save As support. On a low-memory phone, try a smaller file or download from a computer.</p>
+</details>
+<details data-tags="drive quota recycle bin trash restore delete permanently limits storage allocation">
+<summary>Restore deleted Drive files and manage storage</summary>
+<p>The folder creator can choose <b>Move to bin</b>. In <b>Recycle bin</b>, choose <b>Restore</b> to share it again with current recipients, or <b>Delete forever</b> then <b>Delete permanently</b>. There is no automatic expiry. Back up before permanent deletion. Once empty, use <b>Sharing and storage</b> to delete the folder.</p>
+<p>Set <b>Folder limit in MiB</b> and choose <b>Save limit</b>. Zero uses the hub limit. A folder limit does not guarantee free space. The owner sets the overall quota in Files. The default is 128 MiB across Files, Drive and Sites. Incomplete uploads reserve their entire size. Binned files still count. Drive supports 256 folders and 4096 files across the hub. Creators should clear unwanted data before their accounts are disabled. Keep disk space available for backups and database overhead.</p>
+</details>
+<details data-tags="external drive usb disk data directory storage windows linux hostia_data_dir">
+<summary>Use an external drive with a manual Windows or Linux launch</summary>
+<p>This moves the whole hub including accounts, backups and Drive. It does not add a second pool of space. Use a reliable locally attached drive with private file permissions. Stop Hostia, make a separate backup, then copy the entire data folder to a dedicated folder on the drive. Keep the original intact. Verify that the copy contains <code>hub.sqlite3</code>. Never run both copies. Do not use a network share, linked folder or cloud-synced directory.</p>
+<p>From the extracted release, substitute your absolute folder. On Windows use a new PowerShell window and run <code>$env:HOSTIA_DATA_DIR='E:\Hostia'</code> then <code>.\hostia-hub.exe --hardened</code>. On Linux, set the copied folder to mode 700 and run <code>HOSTIA_DATA_DIR=/media/me/disk/hostia ./hostia-hub</code>. This option is for manual launches. The supplied Linux isolation launchers use their default paths. Android and Docker keep their own storage arrangements.</p>
+<p>Verify the printed folder, sign in locally and download a test file. If a new setup appears, stop immediately. A missing folder or database stops startup with the override set. Check the mount, drive letter and permissions. Always stop before disconnecting. Repeat the command each time. Normal launchers in a fresh shell may open the original copy. To roll back, stop the hub and reconcile any changes before using the original. Keep a separate backup on another device.</p>
+</details>
+<details data-tags="quit restart boot shutdown close exit offline crashed log check now">
+<summary>Stop, restart or reopen the dashboard</summary>
+<p>The hub and dashboard are separate programs. Closing the window leaves sharing and the hub running. Open <b>hostia-desktop.exe</b> to reconnect. For a full stop, wait for any backup to finish, then press <b>Ctrl+C</b> in the hub console. Use <b>Start Hostia.cmd</b> to start again. A protected hub needs its separate unlock passphrase every time the server starts.</p>
+<p>The hub does not start at Windows sign-in. Restarting ends sessions and switches off network sharing. The daily backup setting is remembered.</p>
+</details>
+<details data-tags="tutorial walkthrough test practice first file example training">
+<summary>Five-minute tutorial · share a test file</summary>
+<ol><li>Sign in as the owner. In <b>People</b>, create a Viewer named <b>Practice</b> with a unique password.</li>
+<li>Save a small text file containing “Hello Hostia”. In <b>Files</b>, choose <b>Upload file</b> and select it.</li>
+<li>On the same PC, open <code>http://127.0.0.1:47831</code> in a private browser window and sign in as Practice. Download the file and check its contents. Viewers should have no upload button.</li>
+<li>Back in the owner window, change Practice to Member. Sign in again as Practice and confirm you can upload. When finished, disable Practice. Only the owner can delete test files.</li></ol>
+</details>
+</div>
+
+<div class="chapter" data-name="Platforms">
+<h2>Linux, Docker and phones</h2>
+<details data-tags="linux ubuntu server x64 x86_64 ssh headless install start ubuntu terminal setup">
+<summary>Run the Linux hub without a desktop app</summary>
+<ol><li>Use a trusted Linux x86-64 machine and open a terminal in the download folder. This preview targets Ubuntu 24.04. For a 64-bit ARM machine use the next topic. Extract <code>tar -xzf Hostia-0.30.0-Linux-x86_64.tar.gz</code> and enter <code>cd Hostia-0.30.0-Linux-x86_64</code>.</li>
+<li>Run as your regular user. For encrypted storage, first run <code>./hostia-hub --protect</code> and save the separate unlock phrase. Run <code>./hostia-hub</code> and leave the terminal open. Press Ctrl+C to stop. Sharing turns off at restart.</li>
+<li>Open <code>http://127.0.0.1:47831</code> on the host. For a headless machine with SSH already configured, run <code>ssh -N -L 127.0.0.1:47831:127.0.0.1:47831 user@server</code> on your computer using your actual login and server address. Verify the SSH host identity and keep the session open. Use the same loopback URL locally. Never forward the dashboard to a public interface.</li>
+<li>Create the owner immediately on a trusted machine. Anyone with local access could claim an unconfigured hub. Open <b>People</b> and <b>Network</b> for other devices. The browser dashboard includes Help. Only the Windows desktop can listen with Find hubs.</li></ol>
+<p>If startup fails, check CPU architecture, executable permission, available space and port 47831. A missing GLIBC version means the host libraries are incompatible. Use the Docker image on a compatible Linux server. Stop a running instance before starting another.</p>
+</details>
+<details data-tags="pi raspberry ubuntu linux arm64 aarch64 arm board sbc headless setup">
+<summary>Host on a Raspberry Pi or Linux ARM64 machine</summary>
+<ol><li>Run <code>uname -m</code> in the terminal. Use this package for <code>aarch64</code> with a 64-bit Linux userland. The build targets Ubuntu 24.04 with glibc. Raspberry Pi hardware with a 32-bit OS, Alpine and Android require a different build.</li>
+<li>Extract <code>tar -xzf Hostia-0.30.0-Linux-arm64.tar.gz</code> then run <code>cd Hostia-0.30.0-Linux-arm64</code>. To encrypt storage run <code>./hostia-hub --protect</code> first. Run <code>./hostia-hub</code> as a regular user. Follow the Linux dashboard or SSH steps above. Use a reliable drive and keep backups on a second device.</li>
+<li>For “Exec format error” check the OS architecture. For a GLIBC error use a compatible 64-bit Ubuntu system. The included Docker image is amd64 only. Stop the hub before changing versions, preserve the entire data folder and use the same Linux account.</li></ol>
+</details>
+<details data-tags="android apk old phone wifi host server setup unlock encrypted install mobile">
+<summary>Turn an Android phone into the server</summary>
+<ol><li>Use a trusted, updated phone running Android 7 or newer with ARM64, ARMv7 or x86-64 and a modern browser. This is a locally signed preview. Check the download and signer before installing <code>Hostia-0.30.0.apk</code>. If installation is restricted, respect device policy. You can still read this HTML guide on another device.</li>
+<li>Join trusted Wi-Fi. Open Hostia, create and repeat a 16–128 character unlock phrase and keep it in a password manager. Android hub storage is encrypted from the first start. There is no reset. Tap <b>Start hub</b>. Allow notifications to see the service controls.</li>
+<li>When the app says <b>Running</b>, tap <b>Open dashboard</b>. Choose a trusted browser. Only use this button for initial setup. Do not share the setup link. Name the hub, then create the owner with a separate account password. If setup fails or the tab reloaded, close the tab and use Open dashboard again.</li>
+<li>In <b>People</b>, create a Member or Viewer. Under <b>Network</b>, choose the phone’s private Wi-Fi address. Keep pairing checked, start sharing and follow Pairing below. Compare the full fingerprint with your guest before they sign in. Use the HTTPS address or QR on other devices, never the phone’s loopback address. This is for the same private subnet only.</li>
+<li>Closing the browser leaves the service running. Finish any backup, then use <b>Stop hub</b> in Hostia or the notification. After a reboot, start manually, unlock, sign in and re-enable sharing. Guests need fresh approvals.</li></ol>
+</details>
+<details data-tags="android help troubleshooting sleep battery killed screen off shutdown apk blocked signature wrong password disconnect backup export uninstall">
+<summary>Keep the phone online and save an Android backup</summary>
+<p>In the dashboard choose <b>Backups → Back up now</b>. Wait for completion. Return to the Android app and choose <b>Export latest backup</b>. Choose a protected destination, keep an off-phone copy and use Check backup.cmd or <code>./hostia-hub --check-backup</code> on a computer with the phone’s unlock phrase. Test a restore in a separate computer profile. This preview cannot import backups into Android.</p>
+<p><b>Do not uninstall or clear app data to fix an error.</b> That can erase the hub and all internal backups. Export before upgrading. A signer mismatch requires an update from the same signer. If unlock fails, check the storage phrase, available space and port 47831. Preserve app data if you cannot open the hub. Help &amp; troubleshooting works before starting the server.</p>
+<p>Android may suspend networking or stop the service when idle. Check the notification, reopen Hostia and test from a second device with the screen off. Verify both devices are on the same trusted Wi-Fi and check the new address after changing networks. Restart sharing when needed. Keep the phone powered and ventilated. Use a dedicated Linux host if uninterrupted uptime matters. No automatic restart or public internet relay is provided.</p>
+</details>
+<details data-tags="linux docker compose install image container hosting host volume run terminal networking">
+<summary>Run with Docker Engine on Linux</summary>
+<ol><li>Use Linux x86-64 with Docker Engine and Compose v2. Extract the Linux package above and enter its folder for <code>compose.yaml</code>. Either run <code>docker compose build</code> with internet access or load the separate offline image with <code>docker load -i ../Hostia-0.30.0-Docker-amd64.tar.gz</code> if saved beside that folder. Choose one method.</li>
+<li>For optional encryption before setup, run <code>docker compose run --rm hub --protect</code>. Start with <code>docker compose run --rm hub</code>. Unlock interactively if asked. Use the same local URL or SSH instructions as Linux. Press Ctrl+C to stop.</li>
+<li>The container runs as UID 10001. Host networking gives access to the Linux host’s adapters and loopback. Use a trusted server. No port mapping is needed. Keep 47831 local. Use Network on a trusted private subnet. See Internet for separate direct access. Docker Desktop on Windows or Mac is untested.</li></ol>
+<p>Missing image? Load it or build before running. If Compose cannot build because Buildx is missing, try <code>docker build -t hostia-hub:0.30.0 .</code> from the extracted Linux folder or use the offline image. Port busy? Check <code>docker ps</code> for a previous hub. After backups finish, stop only the correct container with <code>docker stop</code> followed by its container name. Keep <code>init: true</code> in Compose so Ctrl+C reaches the hub. The named volume <code>hostia-hub-data</code> persists across container removal. Never remove this volume or use <code>down -v</code> to troubleshoot. Check the selected Docker context if the owner is missing.</p>
+</details>
+<details data-tags="linux docker restore data folder xdg backup permissions storage migration upgrade protect passphrase">
+<summary>Protect and recover Linux or Docker data</summary>
+<p>Linux stores data in <code>$XDG_DATA_HOME/hostia</code> when the variable is absolute, otherwise <code>~/.local/share/hostia</code>. Docker uses <code>/data/hostia</code> inside its volume. Check the terminal for the path. If permissions fail, check ownership and mode 700 on this folder. Avoid running as root.</p>
+<p>Choose <b>Backups → Back up now</b>. After completion, stop the hub. Run <code>./hostia-hub --check-backup</code> or <code>docker compose run --rm hub --check-backup</code> and enter the full path under the data folder’s <code>Backups</code> directory. Use the container path for Docker. See Recovery for passphrase and plaintext rollback warnings.</p>
+<p>Before upgrades or restores, stop the hub and copy the entire data directory or snapshot the Docker volume to protected storage. For a test restore copy a verified backup as <code>hub.sqlite3</code> into a fresh private hostia directory under a separate absolute XDG_DATA_HOME or a new Docker volume with the same ownership. Start only the test copy and check the owner, messages and files. Keep the original intact. If setup unexpectedly appears, stop and verify the account, folder or volume before continuing.</p>
+</details>
+<details data-tags="android power wake sleep screen lock charging battery notification alarm reboot offline">
+<summary>Keep Android hosting awake while plugged in</summary>
+<ol><li>Before updating, export and verify a backup. Install the signed APK over the previous build. Keep the app data. In Hostia scroll to <b>Background hosting</b>. Both switches start off and your choices are saved.</li>
+<li>Turn on <b>Stay awake while plugged in</b>. Start and unlock the hub. Connect external power and look for <b>Connected to power · CPU awake</b>. The screen can turn off. This uses extra power. Keep the phone ventilated. Unplugging or turning off the switch releases the CPU wake lock without stopping the hub. Look for <b>On battery · normal sleep</b> after unplugging or <b>Normal sleep</b> when the switch is off. <b>Stop hub</b> releases it too.</li>
+<li>To test, sign in from a second device on trusted Wi-Fi, switch off the phone screen and refresh Files after several minutes. Android or the manufacturer can still pause Wi-Fi or end the service. Check the power status and sharing address, reopen the app and unlock if necessary.</li>
+<li>Enable <b>Remind me after reboot</b> and allow notifications. After restarting and unlocking the phone, tap the reminder and enter the storage phrase. Hostia never saves that phrase or starts the encrypted hub automatically. Turn sharing back on and issue fresh pairing codes. If you see <b>Enable notifications for reminders</b> or no reminder arrives, open the app manually, check its notification settings and confirm the phone allows it to receive boot events.</li></ol>
+</details>
+<details data-tags="linux systemd autostart login boot reboot startup crash restart daemon raspberry pi service">
+<summary>Start a Linux hub at login or boot</summary>
+<p>The optional systemd user service is for a trusted Linux machine with an existing unencrypted hub. It refuses to create a new owner or unlock protected storage. For encrypted hubs see “Start an encrypted Linux hub in isolation”. Every restart ends sessions and returns to local access only.</p>
+<ol><li>Use the usual Linux account. Run the hub manually first, create the owner and verify the folder. Stop it and back up that entire folder. If XDG_DATA_HOME is customized, confirm that your systemd user environment uses the same directory before proceeding.</li>
+<li>From the extracted Linux package run each command separately. For an upgrade stop the existing service before copying files. These commands install into your own account.</li></ol>
+<p><code>mkdir -p ~/.local/lib/hostia ~/.config/systemd/user</code><br>
+<code>install -m 755 hostia-hub ~/.local/lib/hostia/hostia-hub</code><br>
+<code>install -m 644 hostia.service ~/.config/systemd/user/hostia.service</code><br>
+<code>systemctl --user daemon-reload</code><br>
+<code>systemctl --user enable --now hostia.service</code></p>
+<p>Open <code>http://127.0.0.1:47831</code> on the host. For startup before login on a dedicated machine, an administrator can enable user lingering with <code>loginctl enable-linger USERNAME</code>. Substitute the Linux account name. This affects all services for that account. To reverse only a change you made, use <code>loginctl disable-linger USERNAME</code>.</p>
+<p>Check <code>systemctl --user status hostia.service</code> and <code>journalctl --user -u hostia.service -n 30</code>. Exit 78 means to check the data folder, owner and encryption. A busy port usually means a second instance. Unexpected failures retry after five seconds, limited to four starts in 90 seconds. After fixing a problem run <code>systemctl --user reset-failed hostia.service</code> then <code>systemctl --user start hostia.service</code>. To return to manual launch use <code>systemctl --user disable --now hostia.service</code>. This leaves data in place.</p>
+</details>
+<details data-tags="linux isolation sandbox systemd hardening filesystem permissions profile">
+<summary>Isolate the Linux service from personal files</summary>
+<p>Available since 0.22 for x86-64 and ARM64. Use the service setup above first. This profile assumes a normal home under <code>/home</code>, the exact install paths above, and an existing unencrypted hub in <code>~/.local/share/hostia</code>. It overrides XDG_DATA_HOME. Skip it for custom paths, linked folders or encrypted storage. Keep encryption enabled if you use it. You need systemd user services with user namespaces, mount isolation and system call filtering available.</p>
+<ol><li>Stop the service with <code>systemctl --user stop hostia.service</code>. Back up the whole data folder. From the extracted Linux package, run each line separately. If the destination file already exists, review and save your copy first.</li>
+<li><code>mkdir -p ~/.config/systemd/user/hostia.service.d</code><br>
+<code>install -m 644 hostia-isolation.conf ~/.config/systemd/user/hostia.service.d/hostia-isolation.conf</code><br>
+<code>systemctl --user daemon-reload</code><br>
+<code>systemctl --user start hostia.service</code></li>
+<li>Run <code>systemctl --user cat hostia.service</code> and check that the drop-in is listed. Check <code>systemctl --user status hostia.service</code>, then sign in locally and verify the expected hub before sharing. If setup appears, stop immediately and check your storage path.</li></ol>
+<p>The profile hides home directories except the read-only Hostia executable and writable hub folder, limits devices and system calls, and gives the service private temporary folders. Network access remains available. A compromised hub could still read or damage its own data. Keep backups outside the hub folder. This profile does not apply to direct binary launches, Docker, Windows or Android.</p>
+</details>
+<details data-tags="namespace systemd isolation failed linux sandbox exit status 226 seccomp rollback">
+<summary>Linux service won’t start after enabling isolation</summary>
+<p>Check <code>journalctl --user -u hostia.service -n 30</code>. For a namespace or mount failure, verify local user namespace support and that both the installed binary and data folder exist in the default locations. For a failed pre-start check, verify the profile loaded and your private data folder is writable by your account. Avoid changing system-wide security settings. An unsupported directive may be ignored, so review warnings too.</p>
+<p>To return to normal service permissions, stop the service first. Move only this drop-in aside using <code>mv -i ~/.config/systemd/user/hostia.service.d/hostia-isolation.conf ~/.config/systemd/user/hostia.service.d/hostia-isolation.conf.disabled</code>. Run <code>systemctl --user daemon-reload</code> and <code>systemctl --user reset-failed hostia.service</code>. Start the service again only if you accept normal account access. This leaves hub data untouched.</p>
+</details>
+<details data-tags="encrypted linux sandbox isolated terminal unlock passphrase systemd-run pty">
+<summary>Start an encrypted Linux hub in isolation</summary>
+<p>Use the x86-64 or ARM64 Linux package, Bash and a systemd user manager with namespace and filtering support. Use a regular account with a standard home under <code>/home</code> and the default data folder. No linked directories or custom XDG_DATA_HOME. This interactive mode needs an existing encrypted database. For a new hub, first run <code>./hostia-hub --protect</code> as explained above. Back up existing data before changing it.</p>
+<ol><li>Finish backups, stop any running hub and disable any previously enabled automatic Hostia service. In the extracted release run <code>mkdir -p ~/.local/lib/hostia</code> then <code>install -m 755 hostia-hub ~/.local/lib/hostia/hostia-hub</code>. Repeat the install after each update.</li>
+<li>Keep <code>hostia-isolation.conf</code> beside <code>hostia-isolated.sh</code>. From that folder run <code>bash ./hostia-isolated.sh</code>. Enter the storage phrase only at the hidden <b>Unlock hub</b> prompt. Wait for <b>Hostia running</b>. Open the local dashboard. Leave the terminal open. This launch uses a temporary service with home isolation and the Linux resource limits. It requires manual unlock each time.</li>
+<li>After backups finish, press Ctrl+C. If the terminal disconnects, check <code>systemctl --user status hostia-isolated.service</code> and stop it with <code>systemctl --user stop hostia-isolated.service</code> before starting again.</li></ol>
+<p>If startup fails, check the terminal, default storage location, installed version and user namespace support. An existing unit may still be running. For a wrong phrase, retry with the original phrase. Never put it in a command or service file. No automatic fallback occurs. Directly running the binary keeps encryption but omits these isolation settings. Keep separate offline backups because the isolated process can still change hub data.</p>
+</details>
+<details data-tags="phone android mobile iphone ios safari chrome tablet macos linux qr wifi pair app apk">
+<summary>Use Hostia on Android, iPhone or another browser</summary>
+<ol><li>Use a modern browser on your phone, tablet, Mac or Linux device to connect to a computer or Android hub. The Android APK is only needed to host. iPhones can connect as clients.</li>
+<li>Join the same trusted private network. Ask the owner for a Member or Viewer account, the HTTPS address and a pairing invitation. Scan the QR code or open the address and enter the code manually after verification.</li>
+<li>Before sending credentials, compare the full SHA-256 certificate fingerprint with the owner’s Network panel. If your browser cannot show it, stop and use a browser that can. Never install an unknown certificate or dismiss a warning on trust.</li>
+<li>Sign in to use Files and Chat according to your role. Use the same browser profile each time. If the camera opens a temporary browser, open the verified address in your usual browser and enter the code manually. After a restart ask the owner to resume sharing and issue a fresh code.</li></ol>
+</details>
+</div>
+<div class="chapter" data-name="Troubleshoot">
+<h2>Troubleshoot</h2>
+<details data-tags="install installation cannot download launch failed missing dll windows defender smartscreen webview2 black white blank blocked exe">
+<summary>Windows won’t start the app or the window is blank</summary>
+<ul><li><b>Missing files or command window flashes.</b> Extract the complete ZIP again into a writable folder. Running the launcher inside the ZIP can separate it from the executables.</li>
+<li><b>Windows blocks the preview.</b> The binaries are unsigned. Check the source and your organization’s policy. Do not disable antivirus or bypass warnings. Ask your Windows administrator if execution is restricted.</li>
+<li><b>Only the desktop window fails.</b> Open the local browser address <code>http://127.0.0.1:47831</code>. If it loads, the hub is up. Use the browser while checking WebView2 availability with your Windows administrator.</li>
+<li><b>Both fail.</b> Open a terminal in the extracted folder and run <code>.\hostia-hub.exe</code> to keep the startup error visible. See the next topic.</li></ul>
+</details>
+<details data-tags="connection refused port conflict bind in use address 10048 unreachable checking disconnected server offline older hub running cannot connect local">
+<summary>“Hub unavailable” or “An older hub is running”</summary>
+<ol><li>On the hub PC, open <code>http://127.0.0.1:47831</code>. A phone’s 127.0.0.1 points to the phone itself.</li>
+<li>If the page loads, check the version in the footer. Stop the old hub in its own console before starting the new release. Keep the server and dashboard from the same ZIP. Refresh the browser with <b>Ctrl+F5</b>.</li>
+<li>If the page fails, check for a hidden or minimized <b>Hostia Hub</b> console asking for your passphrase. The dashboard cannot connect until the database is unlocked. Then check for <b>hostia-hub.exe</b> in Task Manager. Start it once if missing. If the console says the address is in use, check for another Hostia console. Do not terminate unfamiliar processes.</li>
+<li>Choose <b>Check now</b>. Automatic checks run every three seconds. If you still see a startup error, record the exact message and check disk space and access to <code>%LOCALAPPDATA%\Hostia</code>.</li></ol>
+</details>
+<details data-tags="crash check now close closes closed disappears log support report problem help">
+<summary>The dashboard closes unexpectedly</summary>
+<p>Check the local browser address first. If it opens, keep the server running and reopen only <b>hostia-desktop.exe</b>. A normal desktop close asks for confirmation.</p>
+<p>Press <b>Windows+R</b> and enter <code>%LOCALAPPDATA%\Hostia\desktop.log</code>. This log records desktop starts, confirmed exits and some Rust errors. It cannot capture every crash. Note the time, version, last button pressed, exact error and whether the browser worked. Redact personal paths. Never send QR invitations, pairing codes, passwords, session tokens, databases or backup files with a report.</p>
+</details>
+<details data-tags="login password forgot forgotten sign-in username unauthorized denied too many attempts disabled reset">
+<summary>I can’t sign in or my session ended</summary>
+<ul><li>Check username capitalization, keyboard layout and Caps Lock. After too many attempts wait a full minute before trying again. If another sign-in is in progress, let it finish.</li>
+<li>Owners must sign in on the hub PC using the desktop or loopback address. Other devices require an enabled Member or Viewer account. If the login page shows Pairing code, new browsers also need a current invitation. See Pairing below.</li>
+<li>Sessions expire after one hour. Restarting, disabling an account or changing its role also ends access. Check the account with the owner.</li>
+<li>There is no password reset. An owner can disable a lost member account and create a different username. For a lost owner password, check your saved credentials. Deleting the database destroys access to the contents. Restoring a backup still requires the password valid at that time.</li></ul>
+</details>
+<details data-tags="upload failed storage quota full missing file download size 413 empty">
+<summary>I can’t upload, download or find a file</summary>
+<ul><li>Click the circular refresh button in <b>Files</b>. <b>Check now</b> checks server status only. Check the hub name and sign in again if necessary.</li>
+<li>Viewers cannot upload. In Files, members and the owner can upload nonempty files up to 8 MiB. For larger files use Drive. Try a short, simple filename and a small text file first.</li>
+<li>Check both the 500-file limit and the storage meter. The owner can increase the quota if there is room on disk. Backups also take disk space outside the quota.</li>
+<li>Check the browser’s downloads list. If the desktop download fails, use the local browser. If a file was deleted, see Restore before changing the whole database.</li></ul>
+</details>
+<details data-tags="phone wifi wi-fi lan firewall timeout 47832 IP subnet private network router cannot connect no adapter certificate invalid https warning privacy">
+<summary>Another device can’t connect or shows a certificate warning</summary>
+<ol><li>In <b>Network</b>, confirm sharing is active. It resets on restart. Use the exact HTTPS address displayed, including port 47832. If the PC changed networks, stop sharing and reselect its current private IPv4 address.</li>
+<li>Use the same trusted local subnet. Cellular data, guest Wi-Fi, client isolation and some VPNs can prevent access. If the adapter list is empty, connect to a private IPv4 network and refresh.</li>
+<li>If a firewall blocks connections, ask the network administrator to check the app’s private-network rules. Do not switch off the firewall or forward a router port.</li>
+<li>The certificate is self-signed. Compare the entire SHA-256 certificate fingerprint with the one on the hub PC before entering credentials. If it differs or your browser cannot show it, stop. A fresh sharing session creates a new certificate.</li></ol>
+</details>
+</div>
+
+<div class="chapter" data-name="People & files">
+<h2>People &amp; files</h2>
+<details data-tags="permissions roles administration create account invite disable revoke change users">
+<summary>Add people and choose their permissions</summary>
+<p>On the hub PC, open <b>People</b>. Enter a unique username and password, select a role and choose <b>Add user</b>. Give that person their details privately.</p>
+<ul><li><b>Viewer</b> can open published sites, read all shared rooms and download every shared file.</li><li><b>Member</b> can also upload files, post in rooms and send direct messages.</li><li><b>Owner</b> creates shared rooms, manages accounts, deletes files, sets storage limits, controls network sharing and runs backups. The single owner account stays local.</li></ul>
+<p>Change the role dropdown or choose <b>Disable</b> to end that user’s current sessions and clear all their invitations and browser approvals. Choose <b>Enable</b> to allow sign-in again. Disabling does not remove files or recall copies already downloaded.</p>
+</details>
+<details data-tags="sites hosting web page html app deploy publish guest timer upload update">
+<summary>Host your first site or browser app</summary>
+<p>Sites is private to the hub. It adds no public port or outside account. Only the local owner can manage sites. Every signed-in Viewer and Member can open published pages, including through existing sharing. Publish only content you trust and want every hub user to see. Never include keys, passwords or private files.</p>
+<ol><li>Sign in as owner and choose <b>Sites</b>. Choose <b>Use example</b> to try a focus timer, or enter a unique <b>Site name</b> and choose an <b>HTML document</b>. The example fills the form with a sample. For the timer, check <b>Allow scripts for this draft</b>. Choose <b>Save draft</b>.</li>
+<li>Choose <b>Preview draft</b>. For the timer, choose <b>Run scripts</b> and then Start. Check the page and its controls, then choose <b>Close site</b>. Drafts are visible only to the owner. Never enter hub credentials inside a hosted page.</li>
+<li>Choose <b>Publish draft</b> and <b>Confirm publish draft</b>. Use Connect if the guest still needs access. After signing in, they choose <b>Sites</b>, <b>Refresh sites</b> and <b>Open site</b>. There is no public URL. A site runs in the guest’s browser. Closing it resets its in-memory state.</li>
+<li>To change a page choose <b>Upload update</b>, select another file and save it. <b>Replace draft</b> overwrites the previous draft. The published version stays available until you publish the new draft. Publishing replaces the saved version, so keep original files and a backup.</li></ol>
+<p><b>Unpublish</b> stops new guest opens. <b>Republish</b> makes the saved version available again without publishing a pending draft. <b>Delete site</b> removes both versions after confirmation. Existing open pages, guest copies and earlier backups may still contain the content. Sites are included in hub backups and use the same storage protection as the database.</p>
+</details>
+<details data-tags="sites permissions allow scripts javascript timer upgrade disable scripts">
+<summary>Why does the timer show Start but do nothing?</summary>
+<p>Pages open with scripts off. The owner must approve each file. For an older site, choose <b>Upload update</b>, select the trusted original again and check <b>Allow scripts for this draft</b>. Save or replace the draft, preview it and publish it. Each file selection clears approval. Publishing replaces the saved page and its permission together.</p>
+<p>On a page marked <b>Scripts optional</b>, choose <b>Run scripts</b> for this visit only. This reloads the page. Leave scripts off if unsure. If the button is missing, check the saved page’s permission and refresh the client. A pending draft can have a different setting.</p>
+<p>The owner can choose <b>Disable scripts</b> and confirm to remove that option on future opens of the saved page. Close existing views too. Already loaded copies, downloaded code and pending drafts are unaffected. This controls the Hostia viewer only. Never publish secrets. Scripts can freeze a browser or show deceptive prompts. Close the tab or app if it stops responding. No server code execution or filesystem access is offered to sites.</p>
+</details>
+<details data-tags="limits memory cpu linux docker compose systemd tasks restart oom">
+<summary>Check hub resource limits or recover after a memory stop</summary>
+<p>The supplied Compose configuration and Linux user service request 512 MiB of memory, 1.5 CPUs and 128 tasks for the whole hub. These limits depend on host support. They do not cap a viewer’s browser or apply to manual starts, Windows or Android. Compose uses a read-only root filesystem with a writable data volume. Keep personal folders out of the container. By default the native service runs with your account’s file access. See “Isolate the Linux service” to restrict it.</p>
+<p>Use the updated Compose file when recreating the container with the existing volume, or reinstall the new service file and reload the user manager. Check <code>docker stats --no-stream</code> or <code>systemctl --user show hostia.service -p MemoryMax -p TasksMax -p CPUQuotaPerSecUSec</code>. If the hub repeatedly stops, check system logs for memory pressure, reduce simultaneous transfers and restart. Preserve the data volume and backups. Avoid running as root or disabling protections.</p>
+</details>
+<details data-tags="sites troubleshooting blank page script css html size quota utf8 hosting external content sandbox">
+<summary>Site blank, upload refused or changes missing</summary>
+<ul><li>Use one nonempty UTF-8 .html or .htm file up to 2 MiB. Include CSS and JavaScript inline and embed images or fonts as data URLs. ZIP archives, folders, server programs and external dependencies are unsupported. The isolated frame restricts network requests, forms, nested frames and persistent browser storage. Do not rely on it to make untrusted code safe.</li>
+<li>Try the example with a unique name. If the example works, check your file for missing assets or external scripts. If the preview cannot load, close it and retry in an up-to-date browser on the hub at <code>http://127.0.0.1:47831</code>. Keep browser protections enabled.</li>
+<li>Up to 32 sites share the Files quota. A draft and a saved version each use space. Check Files before raising the limit. Back up before deleting content.</li>
+<li>For a stale version, close the page, choose <b>Refresh sites</b> and reopen it. Refresh clears unsaved file selections. If another owner window made a change, review it before trying again. Check the site is Published and that the guest signed in to the correct hub.</li></ul>
+</details>
+<details data-tags="library shared files download upload remove delete storage capacity quota">
+<summary>Manage the shared folder and storage limit</summary>
+<p>Every signed-in user can read every file in the library. Use <b>Files → Upload file</b> or the <b>Download</b> button beside a filename. Confirm the uploader and file size before opening unfamiliar downloads.</p>
+<p>The owner can enter a whole number from 1 to 1048576 in <b>Limit (MiB)</b> and choose <b>Set limit</b>. The initial quota is 128 MiB. It cannot be reduced below current usage. The meter includes shared files, Drive reservations, site drafts and saved pages, including unpublished ones. SQLite may keep disk space for reuse after deletion.</p>
+<p>To remove a file, the owner selects its trash icon and <b>Delete permanently</b>. There is no recycle bin. Prior backups may still contain the file.</p>
+</details>
+<details data-tags="security emergency lockdown block guests shutdown lock down hub router revoke incident">
+<summary>How do I stop all guest access quickly?</summary>
+<ol><li>On the host, sign in as the owner. Choose <b>Security</b>, <b>Lock down hub</b> and <b>Confirm lockdown</b>. The hub stops its guest listener and nearby announcements, clears invitations and browser approvals and ends every session except the requesting owner session. Other owner windows must sign in again. Local and remote guest sign-ins and new sharing are blocked.</li>
+<li>Check the lockdown banner and <b>Sharing</b> status. The hub requests removal of any automatic forwarding rule. Inspect TCP 47834 on your router and remove manual rules you created. Check firewall exceptions separately. Refresh Security if status is unavailable. If the owner dashboard cannot be reached, disconnect the host from the network and stop the hub using its normal controls.</li>
+<li>Review accounts under People and disable any you no longer trust. Lockdown cannot undo completed downloads, stop content already open in a browser or protect other services on the host. An operation already in progress may finish. If you suspect host compromise, keep it disconnected and get trusted assistance before reopening access.</li></ol>
+<p>The lock is saved with the hub database and survives restarts. A restored backup uses its own saved state. Older backups have no lock. Check Security after recovery. A storage error can leave lockdown active for this run only. Check free space, use <b>Retry lockdown</b> and verify before restarting. Older Hostia versions do not enforce this feature.</p>
+</details>
+<details data-tags="security report failed logins session password unlock guest access blocked connect disabled">
+<summary>Read Security and unlock guest access</summary>
+<p>Only the local owner can use Security. The view refreshes about every five seconds. <b>Sharing</b> describes Hostia’s listener, not external reachability. <b>Database encryption</b> describes the active database. Session counts include valid sign-ins until expiry even if a tab closed. <b>Remote sign-in failures</b> counts unauthorized login responses for credentials or pairing since the hub started. It resets at restart. Typos count. Blocked network connections, malformed requests and rate limits are not included. A zero count does not establish safety.</p>
+<p>If Connect, Network or Internet is disabled, open <b>Security</b> and check lockdown. Enter the <b>Owner password</b> used for sign-in and choose <b>Unlock guest access</b>. The storage passphrase is separate. Wrong passwords leave the lock in place. If rate limited, wait a minute. Unlocking permits enabled accounts to sign in locally again. Sharing stays off. Start sharing explicitly through Connect and issue fresh invitations. Do not delete the database to clear a lock.</p>
+</details>
+<details data-tags="connect connection wizard first guest route accounts sharing same network another network">
+<summary>Walk me through connecting a guest</summary>
+<ol><li>On the hub, sign in as owner and open <b>Connect</b>. Choose <b>Same network</b> for a trusted private subnet or <b>Another network</b> for direct internet access. Choosing a route does not open a listener. If sharing is already running, Connect opens the Guests step. Stop sharing only if you want to disconnect everyone and reset approvals.</li>
+<li>Under <b>Accounts</b>, add or enable a Viewer or Member. Use a separate account for each guest. Share the password separately. If <b>Continue to sharing</b> is disabled, check that at least one guest account is enabled. You can use <b>Change route</b> or <b>Back to accounts</b> before starting.</li>
+<li>For local access choose a private adapter and <b>Start sharing</b>. The wizard keeps pairing on. For internet access follow the Internet instructions below. You need an inbound route and the guest’s public IP. <b>Check route</b> alone does not open sharing. Review permissions and duration before choosing <b>Start direct access</b>.</li>
+<li>In <b>Guests</b>, send the address privately. Compare the full certificate fingerprint with the guest through a separate trusted channel. Under <b>Browser pairing</b> choose the guest network if shown, select an account, label the browser and create a pairing code. Give the guest the invitation privately. Check <b>Guest activity</b> after sign-in.</li></ol>
+<p>Leaving Connect does not undo account changes or stop sharing. The Network and Internet tabs still work independently. If no adapter appears, check Wi-Fi or Ethernet and refresh. If a second owner window changed sharing, use <b>Refresh list</b> before continuing.</p>
+</details>
+<details data-tags="guest activity dashboard recent quiet pending approved connected sign out end sessions last request">
+<summary>Who has connected, and how do I sign them out?</summary>
+<p>As owner, open <b>Connect</b> while paired sharing is running. Scroll to <b>Guest activity</b>. This dashboard is also in Network and, during direct access, Internet. Password-only LAN sharing has no paired browser list. To enable pairing, stop sharing and restart it with Connect.</p>
+<ul><li><b>Recent</b> counts approved browsers with a signed-in request in the last 15 seconds. Background checks count. This confirms recent contact, not a person’s attention or continued internet reachability.</li>
+<li><b>Approved</b> counts paired browsers, including recent ones. A browser can have several sessions. <b>Quiet</b> means a session is still valid but has no recent request. A sleeping phone or closed tab can leave a session until expiry. <b>No current session</b> means the approval remains without a valid sign-in.</li>
+<li><b>Pending</b> counts unused invitations. Select a count to filter, search by account, label or direct IP, or choose <b>Show all</b>. Counts refer to the full list. The browser list normally refreshes every four seconds. For stale data, use <b>Refresh browsers</b> and check the hub connection. No activity history is saved to disk.</li></ul>
+<p>Choose <b>End sessions</b> then <b>Confirm sign-out</b> to sign out that browser while keeping its approval. The guest can sign in again with the password. For a lost device choose <b>Revoke</b> then <b>Confirm removal</b> to end its sessions and require a new invitation. Use <b>Cancel invitation</b> for an unused link. To block the account across browsers, disable it in People.</p>
+</details>
+<details data-tags="network share LAN connect remote phone local address https">
+<summary>Connect a second device on a trusted network</summary>
+<ol><li>Create a Viewer or Member on the host PC. Open <b>Network</b> and choose the private IPv4 address of the trusted network adapter.</li><li>Leave <b>Require browser pairing</b> checked and choose <b>Start sharing</b>. Follow the Pairing instructions below to create a QR invitation for that person. They must be on the same private IPv4 subnet.</li><li>Compare the complete SHA-256 fingerprint in their browser’s certificate viewer with the display on the host PC. If verification is unavailable or fails, stop. Use the account you created only after verification.</li><li>Choose <b>Stop sharing</b> when finished. Closing the desktop alone leaves the hub reachable. This feature does not provide public internet access.</li></ol>
+</details>
+</div>
+
+<div class="chapter" data-name="Internet">
+<h2>Direct internet access</h2>
+<details data-tags="automatic network adapter VPN guest public IP TCP 47834 port busy permission denied">
+<summary>Which network should I use for a guest?</summary>
+<p>As owner, stop existing sharing first. In <b>Internet</b>, enter the guest’s current address under <b>Guest public IP</b> and choose <b>Find adapter</b>. Hostia asks your operating system which local address it would use. It sends no guest message and changes no router or firewall settings. Verify the selected network, especially with a VPN, multiple routers or containers. The outgoing route can differ from the incoming one.</p>
+<p>If there is no matching route, check that both sides support the same IP version. Use <b>Refresh addresses</b> after network changes or pick <b>Hub address</b> manually. Changing the guest clears an automatic selection. Editing the form clears the route result and consent. Choose <b>Check route</b> again.</p>
+<p>If TCP 47834 is busy, check for another hub or service. Stop only a process you recognize and control. If permission is denied, ask the administrator about port restrictions. Keep the firewall enabled. An available port can become busy before <b>Start direct access</b>. Repeat the check if starting fails.</p>
+</details>
+<details data-tags="wan external ip public ipv4 ipv6 cgnat double nat internet provider router check route no adapter">
+<summary>Can someone outside my Wi-Fi reach the hub?</summary>
+<p>Use this preview with trusted people and non-sensitive test data. It has no relay or account service. Start with a local test using Network, then stop local sharing before using Internet. Stopping disconnects guests and clears existing browser approvals.</p>
+<ol><li>Sign in as owner on the hub. Open <b>Internet</b> and select <b>Hub address</b>. Use the adapter for the network you control. <b>Refresh addresses</b> reloads the list and clears the form.</li>
+<li>For private IPv4, find the Internet or WAN IPv4 on your router’s status page. Enter it under <b>Router WAN IPv4</b>. A router’s local gateway address will not work here. If the hub itself has a public IPv4 or a global IPv6 candidate, select that address instead.</li>
+<li>Choose <b>Check route</b>. This checks address types and briefly binds TCP 47834 locally without listening. It cannot test the firewall or confirm inbound reachability. Only a connection from outside the network can establish that.</li></ol>
+<p>Shared addresses from 100.64.0.0 to 100.127.255.255 suggest carrier-grade NAT (CGNAT). A private WAN address can mean another router or provider NAT. Check the outer router or ask your provider about inbound connections and a public address. Global IPv6 is another option if both ends have IPv6. Without an inbound route, keep using local sharing.</p>
+</details>
+<details data-tags="multiple guests addresses permissions allowlist viewer only revoke network IP change pair restricted">
+<summary>How do I connect several guest networks?</summary>
+<p>One direct session can allow up to eight exact public IP addresses of the same IP version. Each needs its own reachable path. This feature does not change your router or firewall. Automatic PCP forwarding supports only one address. If you already requested it, stop direct access, verify cleanup and start again without requesting forwarding. Use manual rules restricted to each guest. If your router cannot restrict them, keep to one guest or use LAN sharing.</p>
+<ol><li>Start direct access with one IP. Under <b>First guest permissions</b>, <b>Account permissions</b> respects the Viewer or Member role in People. <b>Viewer only</b> limits even Members to viewing. It cannot promote a Viewer. People sharing an IP share the same limit but still need their own credentials and browser approval.</li>
+<li>Open <b>Guest networks</b> under Internet or Network. Enter <b>Additional guest IP</b>, choose permissions and select <b>Add guest IP</b>. Additional addresses default to Viewer only. Set a separate source restriction for TCP 47834 on each relevant firewall or router. Everyone shares the same hub URL, fingerprint and duration.</li>
+<li>Verify the certificate separately with each guest. In Browser pairing, select <b>Guest network</b>, account and browser label. Create and privately send the invitation. Links, codes, browser approvals and sign-in sessions work only from the selected IP. A VPN or address change can prevent sign-in. Confirm the new source with the guest before replacing an old address and issuing a fresh invitation.</li>
+<li>Choose <b>Limit to Viewer</b> or <b>Use account permissions</b> and <b>Confirm change</b>. To remove one address choose <b>Revoke network</b> and <b>Confirm revocation</b>. Either action signs out everyone at that IP and clears their invitations and approvals. Other addresses keep access. Remove any manual rules for a revoked address. Use <b>Stop direct access</b> to remove the last address or close all access.</li></ol>
+<p>Missing Add guest IP? Check for an automatic lease or eight existing addresses. If several guests share the same public IP, add it once and manage individuals through People or their paired browsers. Avoid sharing accounts.</p>
+</details>
+<details data-tags="continuous persistent hosting always on until stopped access duration auto-renewal lease failed">
+<summary>How do I keep direct access running beyond one hour?</summary>
+<ol><li>Complete <b>Check route</b> in Internet as the local owner. Create an enabled Viewer or Member if needed. Under <b>Access duration</b>, select <b>Until stopped</b>, confirm and choose <b>Start direct access</b>. Changing duration clears consent. Checking a new route resets the choice to <b>One hour</b>.</li>
+<li>Use a trusted network with stable addresses. The same guest IP restriction applies. Invitations last up to five minutes and users must sign in again after an hour. A paired browser stays approved until revoked or sharing stops. Sign-out and closing the dashboard leave the listener running. A server restart, including an Android process restart, always turns sharing off. If a guest sees a missing page or a permission error, check their role and use the guest link. Owner controls are available only on the hub.</li>
+<li>For automatic router renewal on compatible private IPv4 setups, separately authorize <b>Request forwarding</b>. Hostia asks for leases of up to one hour and attempts renewal around halfway through each lease. Internet and Network show the estimated lease time and renewal count. This requires the running hub and a responsive router. Manual forwarding rules remain your responsibility.</li>
+<li>Choose <b>Stop direct access</b> before changing networks or shutting down. Verify removal on the router. Start a new session to change the duration and verify the new fingerprint.</li></ol>
+<p><b>Forwarding renewal failed?</b> Hostia stops renewing and requests removal. The listener stays on and may still be reachable. Stop direct access, inspect TCP 47834 and check for a changed gateway, public address, sleeping device or lease shorter than one minute. Check both IP addresses and start again. If your ISP changes an address, the old guest restriction may now match someone else. Stop sharing promptly.</p>
+</details>
+<details data-tags="pcp port control protocol gateway nat filter router temporary forwarding cleanup refused timeout 47834">
+<summary>How do I request temporary forwarding?</summary>
+<p>This optional preview requires a trusted network you administer, a private IPv4 hub behind a router with public WAN IPv4, and a guest with a public IPv4 on another network. Your router must support Port Control Protocol (PCP) with MAP, FILTER and PREFER_FAILURE. PCP messages disclose the requested addresses to the router and do not authenticate it. Avoid public Wi-Fi. Leave a router with PCP disabled alone if unsure.</p>
+<ol><li>Follow the direct access steps below. Skip manual forwarding for this test. After <b>Start direct access</b>, the local owner can expand <b>Temporary forwarding</b> in Internet or Network. It only appears for a private IPv4 hub with one guest IP. Neither global IPv6 nor public IPv4 adapters need this mapping.</li>
+<li>Enter the gateway on the hub’s subnet under <b>Router local IPv4</b>. This is the router’s LAN address, separate from the public <b>Router WAN IPv4</b> you entered earlier. Check the gateway in the hub device’s network settings. An address on the subnet alone does not prove it belongs to your router.</li>
+<li>Review the guest and hub addresses. Tick the confirmation and choose <b>Request forwarding</b>. Hostia asks the router over UDP 5351 for TCP 47834 only, limited to that guest IP. Keep the firewall enabled. No other port is requested. In One hour mode the lease counts down without renewal and may end early. Until stopped mode includes automatic renewal when you request forwarding. Verify access from the actual guest network.</li>
+<li>Choose <b>Stop direct access</b> before closing the server. Hostia closes the listener and requests removal. Session expiry also triggers a removal attempt. Verify TCP 47834 on the router. Manually remove only rules you added for this session.</li></ol>
+<p><b>Refused, no reply or cleanup unconfirmed?</b> Check for a leftover lease after a timeout, crash or power loss. A rule may persist until the router expires it. Stop direct access, check the gateway, WAN address, guest filter support and existing rules. Avoid duplicate rules. If the router cannot restrict this mapping, stay on LAN or use guest-restricted manual forwarding on a compatible router. PCP cannot guarantee an inbound route through upstream NAT.</p>
+</details>
+<details data-tags="internet direct setup guest public ip port forward firewall external remote code ipv6">
+<summary>Invite one guest network for one hour or until stopped</summary>
+<ol><li>In <b>People</b>, enable a Viewer or Member. Open <b>Internet</b>. Obtain the guest’s current public source IP from them privately. For IPv4 this is typically their router’s WAN address. For IPv6 use the exact public address their device uses for outbound traffic. Both ends must use the same IP version. Enter only the IP under <b>Guest public IP</b>, without brackets, port or URL. Choose <b>Find adapter</b> or select one manually. Supply the router WAN address if requested and choose <b>Check route</b>.</li>
+<li>On networks you administer, limit inbound TCP 47834 to that guest IP. For a hub behind your IPv4 router, choose temporary forwarding after starting the listener or manually map external TCP 47834 to the selected hub address on TCP 47834. For a directly assigned public address, check the host and router firewalls. Keep all other ports closed to the internet, including the owner dashboard 47831, LAN 47832 and discovery UDP 47833. Do not disable a firewall or place the hub in a DMZ.</li>
+<li>Choose <b>First guest permissions</b> and <b>Access duration</b>, read the confirmation and choose <b>Start direct access</b>. Hostia starts an HTTPS listener for one hour by default, checks the source IP and requires browser pairing. Starting the listener alone leaves router and firewall settings unchanged. Multiple devices can share one source address. Each browser still needs its own approval and an account password.</li>
+<li>Send the displayed HTTPS address to your guest over a trusted channel. Have them open it from the approved outside network. Compare the entire SHA-256 certificate fingerprint in the browser against the owner’s panel using a separate trusted channel. Stop if the fingerprint is unavailable or differs. Never install a new trusted root for this test.</li>
+<li>After verification, create a pairing code under <b>Internet</b> for the intended account and browser. Choose <b>Copy invitation</b> and send it privately. The guest opens the link in their verified browser, checks the account and enters their password. The link lasts up to five minutes or until direct access ends, whichever comes first. Keep the owner account local. Signing in from the guest’s network confirms the path works.</li></ol>
+</details>
+<details data-tags="internet direct timeout refused ipv6 blocked mobile cgnat internet expired shutdown revoke stop disconnect">
+<summary>Direct access fails or I want to close it</summary>
+<p><b>No connection.</b> Confirm the guest is outside your network and using the exact displayed URL including port 47834 and any IPv6 brackets. Check both public addresses, the chosen adapter, inbound firewall rules, router mapping and provider restrictions. A mobile connection, VPN or temporary IPv6 address can change the source IP. Hostia rejects other sources before sign-in. Restart direct access with current addresses instead of broadening firewall rules. Proxy headers are ignored.</p>
+<p><b>Listener active but unverified.</b> The status confirms only that the hub started listening. It cannot see whether the router is forwarding correctly. If local access works but the public test fails, stop direct access and remove the rule until you have verified the route.</p>
+<p><b>Close access.</b> Choose <b>Stop direct access</b> in Internet or Network. Stopping the hub or reaching the limit in One hour mode also ends sharing, signed-in remote sessions and approvals. Closing the dashboard, signing out or hiding a code does not stop the listener. Remove any router mapping and firewall exception you added even after automatic expiry. A new session has a new certificate and needs new approvals.</p>
+</details>
+</div>
+<div class="chapter" data-name="Discovery">
+<h2>Nearby discovery</h2>
+<details data-tags="discovery owner broadcast hide nickname visibility timer local network">
+<summary>Show my hub for ten minutes</summary>
+<ol><li>On the host PC, sign in as owner. In <b>Network</b>, start sharing on a trusted private network. Leave browser pairing enabled.</li>
+<li>Under <b>Nearby discovery</b>, type a short <b>Discovery name</b> (1–48 characters). Choose <b>Show for 10 minutes</b>. People on this network can see the nickname and IP address in clear text. Keep personal information and secrets out of the name.</li>
+<li>Choose <b>Hide now</b> to end announcements early. Closing the desktop leaves the timer running. After hiding or expiry, people may still know the address and connect. <b>Stop sharing</b> ends both announcements and network access.</li></ol>
+</details>
+<details data-tags="discovery search find hubs join desktop client listen windows browser password">
+<summary>Find a hub from another Windows PC</summary>
+<ol><li>Connect to the same private IPv4 subnet. Extract the ZIP and open <code>hostia-desktop.exe</code>. You can skip starting a hub or creating a local account on this PC.</li>
+<li>Choose <b>Find hubs</b>. The app listens on private IPv4 adapters for four seconds and excludes this PC. Confirm the expected address with the owner, then choose <b>Open in browser</b> within one minute. Use <b>Listen again</b> for fresh results.</li>
+<li>Anyone can imitate a name or address. Compare the entire certificate SHA-256 fingerprint in your browser with the owner’s Network panel over a trusted channel. Stop if you cannot verify it. Only after a match, use your Member or Viewer password and, if requested, the owner’s pairing code.</li></ol>
+</details>
+<details data-tags="discovery troubleshooting missing button empty results no hubs heard blocked firewall multicast adapter wifi">
+<summary>No hubs appear or announcements fail</summary>
+<p>Find hubs is available only in the Windows desktop app. On phones and in browsers, use the owner’s QR invitation or HTTPS address. Verify the certificate either way.</p>
+<p>Check that sharing is active on the correct adapter and the ten-minute window is still open. Guest Wi-Fi, VPNs, firewall rules or network isolation can block multicast (UDP 47833) even when HTTPS (TCP 47832) works. Try the address directly. If that also fails, check the network sharing instructions. Keep the firewall on. Discovery does not provide internet access to the hub.</p>
+</details>
+</div>
+<div class="chapter" data-name="Pairing">
+<h2>Pair a browser</h2>
+<details data-tags="device registration qr code scan phone camera invite add tablet join account link wifi manual">
+<summary>Pair a phone or computer using a QR code</summary>
+<ol><li>On the hub PC, sign in as owner. Use <b>People</b> to create or enable a Member or Viewer. The owner account stays local.</li>
+<li>Open <b>Network</b>, select a trusted private address, leave <b>Require browser pairing</b> selected and click <b>Start sharing</b>. Both devices must be on the same private subnet. If the owner clears this option, an account password alone grants access for that sharing session.</li>
+<li>Under <b>Browser pairing</b>, select the account and give this browser a distinctive label such as “Sam’s phone”. Choose <b>Create pairing code</b>. Show the QR only to the intended person. Each code works once for up to five minutes and only for that account.</li>
+<li>Scan the QR with the other device’s camera and open the link in the browser you want to use. Alternatively, open the displayed HTTPS address and enter the code by hand. Spaces, hyphens and letter case in the code are ignored.</li>
+<li>Before entering credentials, compare the entire SHA-256 fingerprint in the browser certificate viewer against the display on the hub PC. If you cannot verify it, stop. Scanning the code does not verify the certificate.</li>
+<li>After a scan, check the name beside <b>Invited as</b> and enter only your account password. For manual sign-in enter the username, password and code. Select <b>Sign in</b>. Check for <b>Paired browser</b> in Network within a few seconds.</li></ol>
+<p>Approval belongs to that account in that browser profile. It is not a hardware identity. Sign in again with the same browser and password, leaving the code blank while the approval is valid.</p>
+</details>
+<details data-tags="invite link share copy invitation clipboard password join manual guest https qr remote account">
+<summary>Send a private invitation link</summary>
+<ol><li>Sign in as owner. Enable paired sharing on <b>Network</b> or use <b>Internet</b> for an approved outside address. Under <b>Browser pairing</b>, select a Member or Viewer, name their browser and choose <b>Create pairing code</b>.</li>
+<li>Choose <b>Copy invitation</b>. If clipboard access is unavailable, select the displayed link and copy it manually. Send the full link privately to the intended guest. Hostia does not send a message for you. Keep the password separate. The QR, link and manual code all use the same approval.</li>
+<li>Guests should open the link in the browser they intend to keep using. Confirm the name beside <b>Invited as</b>. Compare the full SHA-256 certificate fingerprint with the owner over a separate trusted channel. If either check fails, stop. Enter the account password and choose <b>Sign in</b>.</li></ol>
+<p>The link carries the hub address, a pairing code and a random invitation ID. Anyone with it who can reach the hub can see the invited username while it is pending. Opening it does not sign in or consume it. A successful sign-in uses it once. Keep invitations out of public posts and support reports. Clear clipboard history on shared devices.</p>
+</details>
+<details data-tags="expired cancelled incomplete used invitation link paste clipboard manual password retry troubleshooting">
+<summary>My invitation link does not work</summary>
+<p>Open the complete link including the part starting with <code>#pair=</code>. Hostia removes that part from the address bar on opening. Refreshing the page loses the invitation, so reopen the original message. A link cannot bypass the guest IP restriction, replace a password or create a route to the server.</p>
+<p>Check the time remaining. A mistyped password does not consume the invitation. An expired, cancelled or used link cannot pair another browser. Choose <b>Sign in manually</b> if already paired. Otherwise request a new invitation. If the link was sent to the wrong person, cancel it immediately or revoke the paired browser. Hiding the code leaves the link active.</p>
+</details>
+<details data-tags="device revoke cancel remove forget lost stolen sign out approvals sessions invitation">
+<summary>Revoke a browser or cancel an invitation</summary>
+<ul><li>As owner, open <b>Network</b>. Match the account and label. Choose <b>Revoke → Confirm removal</b> to end sessions tied to that approval. If the same device has several approvals, remove each one.</li>
+<li>Use <b>Cancel invitation → Confirm removal</b> to invalidate a pending code. <b>Hide code</b> and leaving the page only hide it. If a QR was shared accidentally, cancel it or revoke any resulting approval.</li>
+<li>For a lost device, disable the account under <b>People</b> to end all of its sessions and clear all of its approvals. This cannot recall files already downloaded.</li>
+<li><b>Stop sharing</b> disconnects remote sessions and clears all invitations and pairings. Restarting also clears them. They are not stored in backups.</li></ul>
+<p class="tip">Signing out closes the signed-in session but leaves browser approval in place. On a shared computer, ask the owner to revoke the browser after use.</p>
+</details>
+<details data-tags="qr pairing failed code expired already used invalid blank sign in cookies camera scan troubleshoot">
+<summary>The pairing code is missing or rejected</summary>
+<ul><li><b>No QR on the hub.</b> Only the local owner can issue invitations. Enable a Member or Viewer first. If password-only access is on, stop sharing and start it again with pairing checked. This disconnects remote users.</li>
+<li><b>No invited account after scanning.</b> Some cameras open a temporary browser or omit part of the link. Use the full HTTPS address from the hub in your normal browser, verify the fingerprint and enter the displayed code manually.</li>
+<li><b>Code rejected.</b> Check the account, its password and the five-minute window. A used, cancelled or expired code cannot be reused. Ask the owner for a fresh one. After too many attempts, wait a minute before trying again.</li>
+<li><b>Asked to pair again.</b> Approval uses a session cookie. Closing a browser, clearing site data, using a private window or switching profiles may lose it. Stop sharing, a server restart or a change of account permissions clears the corresponding approvals. Ask for a new code.</li>
+<li><b>Approval list full.</b> Cancel unused invitations and revoke obsolete browsers. Up to 256 pending and paired entries can coexist.</li></ul>
+</details>
+</div>
+<div class="chapter" data-name="Chat">
+<h2>Chat</h2>
+<details data-tags="new create chat rooms general tutorial messaging group channel public message enter reply">
+<summary>Start a room and send your first message</summary>
+<ol><li>As owner, open <b>People</b> and create a Member account for a second person. A Viewer can follow room conversations but cannot send messages.</li>
+<li>Choose <b>Chat → General</b>. Type a short greeting and click <b>Send</b> or press Enter. Use Shift+Enter for a line break.</li>
+<li>Ask the other person to sign in and open <b>Chat</b>. You can test this on one PC by signing in as the Member in a private browser window at <code>http://127.0.0.1:47831</code>. Reply from that window and check the owner window.</li>
+<li>For a separate topic, the owner selects <b>New</b> next to Rooms, enters a unique name of up to 40 characters and selects <b>Create room</b>. All accounts, including future accounts, can read the entire room history.</li></ol>
+<p>The app checks for new messages about every two seconds while Chat is open. A dot marks activity in another conversation during this visit. Use <b>Load earlier messages</b> for older groups of 50. Switch conversations to keep separate drafts. Leaving Chat clears drafts.</p>
+</details>
+<details data-tags="dm one to one privacy private contact direct messages history security access encryption">
+<summary>Send a direct message and understand who can read it</summary>
+<p>In <b>Chat</b>, choose a username under <b>Direct messages</b>. Check the @ name above the conversation before sending. Only active Members and the owner can use direct messages. These accounts can see each other’s usernames.</p>
+<p class="tip">Only the two participants see the thread through the app. The messages are <b>not end-to-end encrypted</b>. Anyone with access to the unlocked database or a readable backup can read them. Use non-sensitive test messages.</p>
+<p>Messages remain in the hub database and backups. File quotas do not limit chat history. This preview has no message or room deletion. Enabling storage protection encrypts the database on disk. It does not hide messages from the running hub.</p>
+</details>
+<details data-tags="missing messages trouble cannot send chat retry too many contact unavailable disabled account member duplicate">
+<summary>A message or contact is missing, or Send is unavailable</summary>
+<ul><li>Check that you are signed in to the right hub and have selected the same room or contact. A Viewer needs Member access to post. After a role change, sign in again.</li>
+<li>A disabled contact or one changed to Viewer is no longer available. Return to <b>General</b>. Earlier messages remain stored and become accessible again when both participants have messaging access.</li>
+<li>Use up to 1,000 characters per message. After 20 messages in ten seconds, pause for ten seconds. If the hub goes offline, wait for it to reconnect and sign in again if prompted.</li>
+<li>If sending fails, check whether the message appeared before retrying. Retrying an unchanged draft in the same Chat view reuses its original send request. Do not reload or retype until you check for duplicates.</li></ul>
+</details>
+</div>
+<div class="chapter" data-name="Recovery">
+<h2>Backup &amp; recovery</h2>
+<details data-tags="sqlcipher security encrypt encryption offline start protect unlock at rest storage protect hostia password passphrase">
+<summary>Encrypt a new or existing hub</summary>
+<p>Protection is optional. SQLCipher encrypts the active database, including messages, account records and shared files, plus new manual and daily backups. A person starting the server must unlock it locally. If nobody is there to unlock it after a restart, the hub stays offline.</p>
+<ol><li>Save a new, unique <b>16–128 character hub passphrase</b> in a password manager outside Hostia. Keep it separate from the owner account password. No reset or recovery key is provided.</li>
+<li><b>New hub:</b> run <b>Protect Hostia.cmd</b> before first launch. <b>Existing hub:</b> finish any current backup, stop sharing, then press <b>Ctrl+C</b> in the hub console. Preserve the entire data folder on protected storage. Make sure there is room for a second full database. Run <b>Protect Hostia.cmd</b> from the new ZIP’s extracted folder.</li>
+<li>If an owner exists, enter the current owner account password. Enter and repeat the separate hub passphrase. The console hides input. Wait for the verification message. Do not close the console during conversion.</li>
+<li>Run <b>Start Hostia.cmd</b>. Enter the hub passphrase in the server console. If the dashboard opened first, switch back to the console. Then sign in or finish creating your owner account.</li>
+<li>Open <b>Backups</b> and confirm <b>Storage encryption on</b>. Check account names and download a sample file. Make a fresh backup and validate it with <b>Check backup.cmd</b>.</li></ol>
+<p class="tip"><b>Protect the old copies too.</b> Conversion leaves a plaintext rollback file named <code>before-protection-….sqlite3</code> in <code>%LOCALAPPDATA%\Hostia</code>. After checking the conversion, move that file and any earlier unencrypted backups to protected storage. Protection does not cover exported downloads, logs, the running unlocked hub or files already copied elsewhere.</p>
+</details>
+<details data-tags="check validate backup integrity verify restore before rollback backup passphrase wrong">
+<summary>Check a backup without restoring it</summary>
+<ol><li>Use a trusted backup. In File Explorer, right-click the completed <b>.sqlite3</b> file and choose <b>Copy as path</b>. You can leave the hub running.</li>
+<li>Open <b>Check backup.cmd</b> in the extracted Hostia folder. Paste the full file path, including any quotes, and press Enter. For encrypted copies enter the passphrase in use at the time of backup.</li>
+<li>Look for <b>Integrity check passed</b>. Compare the number of other accounts and shared files to what you expect. The check reads the backup without replacing the active database. Test a full restore in a separate Windows profile before relying on a copy.</li></ol>
+<p><b>Protected format</b> in the backup list is a file header check only. A corrupted file can also look protected. If checking fails, confirm the file finished copying, check the passphrase and try a second trusted copy. Keep the current hub intact.</p>
+</details>
+<details data-tags="locked forgot passphrase cannot open database unlock password incorrect protection failed login startup port space hard link ntfs">
+<summary>Unlock fails or conversion stops</summary>
+<ul><li><b>Typing appears blank.</b> The console hides every character. Type the passphrase once and press Enter. Use the account password in the sign-in form. The pairing code goes in its own field.</li>
+<li><b>Cannot open the hub or “error decrypting page 1”.</b> A wrong passphrase may also produce an HMAC or page error. Confirm keyboard layout, Caps Lock and the exact passphrase. Restart with <b>Start Hostia.cmd</b> to retry. If the passphrase is lost, Hostia cannot unlock the protected copy. Preserve the originals and look for a known-good backup you can still open.</li>
+<li><b>Port 47831 in use.</b> Stop the previous server in its console before protecting the hub. Do not stop unrelated programs.</li>
+<li><b>Conversion failed.</b> Check free space and folder permissions. Conversion needs a local filesystem with hard-link support, such as NTFS. Do not delete SQLite side files or use a partial copy. Try starting the original hub normally and shutting down cleanly. Confirm its status under <b>Backups</b> before retrying.</li></ul>
+</details>
+<details data-tags="backup daily automatic schedule manual snapshot copy backup failed error disk full retention">
+<summary>Create a backup or turn on daily backups</summary>
+<ol><li>Sign in as owner on the hub PC. Open <b>Backups</b> and select <b>Back up now</b>. Wait for a new dated entry. Hostia checks SQLite integrity before publishing the copy.</li>
+<li>Open <code>%LOCALAPPDATA%\Hostia\Backups</code> in File Explorer. Copy the completed <b>.sqlite3</b> file to a protected separate drive. Keep the original filename or record the date.</li>
+<li>Optional: turn on <b>Daily backups</b>. Wait for the switch to become available again, then select <b>Refresh backups</b> to confirm the setting. Hostia checks when enabled, at startup and every ten minutes while running. A copy is due if no automatic copy exists or the newest one is at least 24 hours old. The newest three automatic copies are kept. Manual copies stay until you remove them. Turning the schedule off leaves completed copies in place.</li></ol>
+<p class="tip">Copies contain accounts, password hashes, quota, chat history and shared files. New copies follow the database protection setting. Earlier plaintext copies remain readable without a passphrase. Store them privately, never in the shared library. A copy on the same disk cannot protect against drive loss.</p>
+<p><b>Backup failed?</b> Check free space for another complete database and write access to the displayed folder. Wait for other backups to finish and retry. An interrupted copy can leave a <b>.partial</b> file. Never use one for recovery. Keep any existing good copies.</p>
+</details>
+<details data-tags="restore backup recovery rollback recover deleted data missing file lost corrupted database sqlite3">
+<summary>Restore a saved hub without losing the current copy</summary>
+<p><b>Restoring rolls back the whole hub</b>, including messages, passwords, roles and files. If you need one deleted file, restore into a separate Windows test profile on an isolated PC, download the file there and upload it to the live hub.</p>
+<ol><li>Use a trusted completed <b>.sqlite3</b> backup from this release. Run <b>Check backup.cmd</b> first. A protected copy needs its original hub passphrase as well as the account credentials. Copy it outside the Hostia data folder. Confirm you know the owner credentials from that date.</li>
+<li>Stop sharing and wait for any active backup. Stop the hub with <b>Ctrl+C</b> in its console. Close the dashboard. Verify <b>hostia-hub.exe</b> has stopped.</li>
+<li>In File Explorer open <code>%LOCALAPPDATA%</code>. Rename the existing <b>Hostia</b> folder to a unique name such as <b>Hostia-before-restore-01</b>. Preserve the entire folder, including backups and any SQLite side files.</li>
+<li>Create a new <b>Hostia</b> folder there. Show file extensions. Copy the saved backup into the new folder and rename that copy exactly <b>hub.sqlite3</b>. Check that the extension appears only once.</li>
+<li>Launch Hostia. If prompted, enter the backup’s unlock passphrase in the console. Sign in with the credentials from the backup. Restoring an older plaintext copy also returns the hub to unencrypted storage. Verify the hub name, users, chat history and a sample download before enabling sharing or daily backups. Review accounts that may have been disabled after the snapshot.</li>
+<li>If setup appears unexpectedly or verification fails, stop the server. Rename the new folder to a separate unused name and return the original folder to <b>Hostia</b>. Restart and check again. Do not overwrite either copy.</li></ol>
+</details>
+<details data-tags="offline standalone html troubleshooting help F1 print access no internet guide">
+<summary>Keep a copy of this guide offline</summary>
+<p>Save <b>Hostia-Guide.html</b> separately from the application. Open it with a browser on any device, even before installing Hostia. No hub or internet connection is needed. Choose <b>Expand all</b> before printing. If scripts are disabled, open the topic headings individually.</p>
+<p>In Hostia, use <b>Help</b> or press <b>F1</b>. Press Escape or select Close to leave the guide, even while searching. Match the version at the top to the version of the app you are using. Replace saved copies with the new HTML after each update.</p>
+</details>
+</div>
+</div>
+</div>
+<script>"use strict";(()=>{function y(d){let o=e=>d.querySelector(e),a=o("input"),f=Array.from(d.querySelectorAll(".chapter")),c=Array.from(d.querySelectorAll("details")),h=o(".categories"),s=o(".expand"),g=["All topics",...f.map(e=>e.dataset.name)],m=e=>e.toLowerCase().replace(/[^a-z0-9]+/g," ").trim(),l=0;function i(){let e=m(a.value).split(" ").filter(Boolean);h.querySelectorAll("button").forEach((n,p)=>n.setAttribute("aria-pressed",String(l===p)));let t=0;f.forEach((n,p)=>{let E=!1;n.querySelectorAll("details").forEach(r=>{let x=m(r.textContent+" "+r.dataset.tags);r.hidden=!!(l&&l!==p+1)||!e.every(b=>x.includes(b)),r.hidden||(E=!0,t++,r.open=e.length>0)}),n.hidden=!E}),o(".count span").textContent=t+" of "+c.length+" topics",o(".emptyResult").hidden=!!t,s.hidden=!t,u()}function u(){s.textContent=c.every(e=>e.hidden||e.open)?"Collapse all":"Expand all"}g.forEach((e,t)=>{let n=document.createElement("button");n.type="button",n.textContent=e,n.onclick=()=>{l=t,a.value="",i()},h.append(n)}),a.oninput=()=>{l=0,i()},o(".emptyResult button").onclick=()=>{l=0,a.value="",i(),a.focus()},s.onclick=()=>{let e=s.textContent==="Expand all";c.forEach(t=>{t.hidden||(t.open=e)}),u()},c.forEach(e=>e.ontoggle=u),o(".tools").hidden=!1,o(".finder").hidden=!1,i(),c[0].open=!0}y(document.querySelector(".manual"));})();
+</script></body></html>

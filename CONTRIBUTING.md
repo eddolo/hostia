@@ -1,0 +1,22 @@
+# Contributing
+
+Use a branch and describe your tests in the pull request. Keep examples synthetic. Check SECURITY.md before filing a public report. Contributions are accepted under Apache-2.0.
+
+## Local build
+
+Use Node.js 22, npm, Python 3, Rust 1.91 or later, C/C++ tools, make and Perl. On Ubuntu 24.04 install build-essential, pkg-config, Perl and Python 3. On Windows use MSVC Rust, Visual Studio C++ Build Tools, the Windows SDK, native Perl, Python on PATH and WebView2. Keep port 47831 free. Test in a disposable account without Hostia environment overrides.
+
+```sh
+npm ci
+npm run build
+cargo test --locked
+cargo build --locked
+python3 tests/backups.py
+python3 tests/drive.py
+```
+
+Use python instead of python3 on Windows. Build the Windows dashboard with `cargo build --locked --manifest-path desktop/Cargo.toml`. Both programs embed the web interface. The Linux package script requires Docker Engine. Run `sh tools/linux.sh` after the UI build. See [mobile and ARM builds](tools/MOBILE-BUILD.md) for cross-compilation and signing.
+
+## Changes
+
+Follow AGENTS.md. Update guide/content.html whenever behavior changes, review it, then run `npm run guide:review` and commit guide/review.json. Check desktop and narrow layouts, offline guide search and recovery instructions. Keep signing material outside the source tree. On Windows run `npm run release`. Test upgrades and fresh encrypted and unencrypted profiles.

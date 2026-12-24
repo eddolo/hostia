@@ -1,0 +1,23 @@
+services:
+  hub:
+    image: hostia-hub:0.30.0
+    pull_policy: never
+    build: .
+    network_mode: host
+    init: true
+    read_only: true
+    mem_limit: 512m
+    cpus: 1.5
+    pids_limit: 128
+    environment:
+      TOKIO_WORKER_THREADS: "2"
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    stdin_open: true
+    tty: true
+    volumes:
+      - data:/data
+volumes:
+  data:
+    name: hostia-hub-data

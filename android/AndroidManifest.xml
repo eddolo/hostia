@@ -1,0 +1,22 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="local.hostia.hub" android:versionCode="30" android:versionName="0.30.0">
+ <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="35"/>
+ <uses-permission android:name="android.permission.INTERNET"/>
+ <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+ <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+ <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
+ <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+ <uses-permission android:name="android.permission.WAKE_LOCK"/>
+ <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+ <application android:label="Hostia" android:allowBackup="false" android:extractNativeLibs="true" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:icon="@drawable/hostia">
+ <activity android:name=".Home" android:exported="true" android:launchMode="singleTop" android:windowSoftInputMode="adjustResize">
+ <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+ </activity>
+ <activity android:name=".Guide" android:exported="false"/>
+ <receiver android:name=".Hosting" android:exported="false">
+  <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/></intent-filter>
+ </receiver>
+ <service android:name=".HubService" android:exported="false" android:foregroundServiceType="specialUse">
+ <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-started private local server for files and chat with explicit stop control"/>
+ </service>
+ </application>
+</manifest>

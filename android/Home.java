@@ -1,0 +1,165 @@
+package local.hostia.hub;
+
+import android.app.*;
+import android.content.*;
+import android.graphics.*;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.*;
+import android.text.InputType;
+import android.view.*;
+import android.widget.*;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+
+public class Home extends Activity {
+    final int ink=0xff123538,green=0xff076d58;
+    LinearLayout body;
+    TextView status,note,power,camera;
+    Button stopCamera;
+    EditText password,repeat;
+    Button start,stop,open;
+    File export;
+    Handler h=new Handler(Looper.getMainLooper());
+    int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
+    void add(View v,int gap){
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);
+        p.topMargin=dp(gap);body.addView(v,p);
+    }
+    TextView text(String s,int size,int color,int gap){
+        TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);
+        t.setLineSpacing(dp(3),1);add(t,gap);return t;
+    }
+    EditText field(String hint){
+        EditText e=new EditText(this);e.setHint(hint);e.setSingleLine(true);e.setSaveEnabled(false);
+        e.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        e.setTextSize(16);e.setTextColor(ink);e.setHintTextColor(0xff506567);add(e,10);return e;
+    }
+    Button action(String title,boolean main,View.OnClickListener listener){
+        Button b=new Button(this);b.setText(title);b.setAllCaps(false);b.setTextSize(16);
+        b.setTextColor(main?Color.WHITE:green);b.setOnClickListener(listener);
+        GradientDrawable bg=new GradientDrawable();bg.setCornerRadius(dp(14));bg.setColor(main?green:Color.WHITE);
+        b.setBackground(bg);b.setMinHeight(dp(50));b.setElevation(0);add(b,12);return b;
+    }
+    void say(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
+    File data(){return new File(getFilesDir(),"hostia");}
+    boolean fresh(){return !new File(data(),"hub.sqlite3").exists();}
+    void option(String key,String title){
+        Switch s=new Switch(this);
+        s.setText(title);s.setTextSize(16);s.setTextColor(ink);s.setMinHeight(dp(48));s.setSwitchPadding(dp(12));
+        s.setChecked(Hosting.enabled(this,key));
+        s.setOnCheckedChangeListener((v,checked)->{
+            Hosting.set(this,key,checked);
+            if(checked&&key.equals("remind")&&Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0)
+                requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},4);
+        });
+        add(s,4);
+    }
+    public void onCreate(Bundle saved){
+        super.onCreate(saved);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        ScrollView scroll=new ScrollView(this);
+        scroll.setBackgroundColor(0xfff2f6f4);
+        body=new LinearLayout(this);body.setOrientation(LinearLayout.VERTICAL);
+        body.setPadding(dp(24),dp(24),dp(24),dp(42));
+        scroll.setOnApplyWindowInsetsListener((v,i)->{
+            v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i;
+        });
+        scroll.addView(body);setContentView(scroll);
+        text("HOSTIA    /    PHONE SERVER",12,green,10).setLetterSpacing(.12f);
+        status=text("",31,ink,8);status.setTypeface(Typeface.DEFAULT_BOLD);
+        note=text("",16,ink,12);
+        password=field("Hub unlock phrase");
+        repeat=field("Repeat unlock phrase");
+        start=action("Start hub",true,v->startHub());
+        open=action("Open dashboard",true,v->{
+            String key=HubService.claim;
+            if(key.isEmpty())return;
+            try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("http://127.0.0.1:47831/#setup="+key)));}
+            catch(ActivityNotFoundException e){say("Install a trusted web browser first.");}
+        });
+        stop=action("Stop hub",false,v->stopService(new Intent(this,HubService.class)));
+        text("Background hosting",19,ink,24).setTypeface(Typeface.DEFAULT_BOLD);
+        option("awake","Stay awake while plugged in");
+        option("remind","Remind me after reboot");
+        power=text("",14,green,6);
+        text("The screen can turn off. Keeping the CPU awake uses extra power. After a restart, unlock your hub manually.",14,ink,6);
+        text("Camera backup",19,ink,24).setTypeface(Typeface.DEFAULT_BOLD);
+        text("Copy photos from one folder into the private Phone camera album on this hub while it runs. Keep a separate copy off this phone.",15,ink,6);
+        camera=text("",14,green,8);
+        action("Choose photo folder",false,v->{
+            try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION),7);}
+            catch(ActivityNotFoundException e){say("Use Add photos in the dashboard.");}
+        });
+        stopCamera=action("Stop camera backup",false,v->CameraCopy.select(this,null));
+        text("Backup & recovery",19,ink,28).setTypeface(Typeface.DEFAULT_BOLD);
+        text("Create a backup in the dashboard first. Save it off this phone before clearing data or uninstalling.",15,ink,6);
+        action("Export latest backup",false,v->choose());
+        action("Help & troubleshooting",false,v->startActivity(new Intent(this,Guide.class)));
+        text("Hostia 0.30.0   ·   Public alpha",13,green,20);
+        if(saved!=null && saved.getString("file")!=null)export=new File(data(),"Backups/"+saved.getString("file"));
+    }
+    protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);if(export!=null)b.putString("file",export.getName());}
+    void startHub(){
+        if(HubService.active||HubService.pending!=null)return;
+        String pass=password.getText().toString();
+        int n=pass.codePointCount(0,pass.length());
+        if(n<16||n>128||pass.trim().isEmpty()||pass.contains("\n")||pass.contains("\r")||pass.indexOf(0)>=0){say("Use 16–128 characters on one line.");return;}
+        if(fresh()&&!pass.contentEquals(repeat.getText())){say("Unlock phrases do not match.");return;}
+        HubService.pending=pass.getBytes(StandardCharsets.UTF_8);
+        password.setText("");repeat.setText("");
+        Intent i=new Intent(this,HubService.class);
+        if(Build.VERSION.SDK_INT>=26)startForegroundService(i);else startService(i);
+        if(Build.VERSION.SDK_INT>=33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0)
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},4);
+    }
+    Runnable poll=new Runnable(){public void run(){
+        boolean running=HubService.active;
+        status.setText(HubService.state);
+        boolean enabled=!CameraCopy.folder(Home.this).isEmpty();
+        camera.setText(!enabled?"Off":running?CameraCopy.status:"Paused until you start the hub");
+        stopCamera.setVisibility(enabled?View.VISIBLE:View.GONE);
+        boolean blocked=Hosting.enabled(Home.this,"remind")&&!getSystemService(NotificationManager.class).areNotificationsEnabled();
+        power.setText((running?Hosting.Power.status:"Hub stopped")+(blocked?" · Enable notifications for reminders":""));
+        note.setText(running?"Use a trusted browser for setup. Sharing stays off until you enable it in Network. Keep this phone on trusted Wi-Fi.":
+            fresh()?"Create an unlock phrase for encrypted storage. Save it somewhere safe. You’ll need it at every start. There’s no reset.":"Enter your storage phrase to unlock this hub. Your account password goes in the dashboard.");
+        for(View v:new View[]{password,start})v.setVisibility(running?View.GONE:View.VISIBLE);
+        repeat.setVisibility(!running&&fresh()?View.VISIBLE:View.GONE);
+        open.setVisibility(running&&!HubService.claim.isEmpty()?View.VISIBLE:View.GONE);
+        stop.setVisibility(running?View.VISIBLE:View.GONE);
+        h.postDelayed(this,600);
+    }};
+    protected void onResume(){super.onResume();poll.run();}
+    protected void onPause(){h.removeCallbacks(poll);super.onPause();}
+    void choose(){
+        export=null;
+        File[] files=new File(data(),"Backups").listFiles();
+        if(files!=null)for(File f:files)if(f.isFile()&&f.getName().endsWith(".sqlite3")&&(export==null||f.lastModified()>export.lastModified()))export=f;
+        if(export==null){say("No completed backup. In the dashboard choose Backups → Back up now.");return;}
+        startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE,export.getName()),1);
+    }
+    protected void onActivityResult(int req,int result,Intent intent){
+        super.onActivityResult(req,result,intent);
+        if(req==7 && result==RESULT_OK && intent!=null && intent.getData()!=null){
+            Uri tree=intent.getData();
+            new AlertDialog.Builder(this).setTitle("Enable automatic photo copies?")
+                .setMessage("Every minute, copy JPEG, PNG and WebP images up to 32 MiB from the selected folder to this hub’s Phone camera album. Photos may contain location data. Subfolders are skipped.")
+                .setNegativeButton("Cancel",null).setPositiveButton("Enable",(d,w)->{
+                    try{CameraCopy.select(this,tree);}catch(Exception e){say("Select a local folder that permits ongoing read access.");}
+                }).show();
+            return;
+        }
+        if(req!=1||result!=RESULT_OK||intent==null||intent.getData()==null||export==null)return;
+        final File source=export;
+        new Thread(()->{
+            try(InputStream in=new FileInputStream(source);OutputStream out=getContentResolver().openOutputStream(intent.getData(),"wt")){
+                if(out==null)throw new IOException();
+                byte[] buf=new byte[65536];int n;
+                while((n=in.read(buf))!=-1)out.write(buf,0,n);
+            }catch(Exception e){runOnUiThread(()->say("Export failed. Keep the original and try another folder."));return;}
+            runOnUiThread(()->say("Backup exported. Verify it on another device."));
+        }).start();
+    }
+}

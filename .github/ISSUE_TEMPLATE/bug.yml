@@ -1,0 +1,24 @@
+name: Report a bug
+description: Report a problem with the public alpha
+body:
+  - type: markdown
+    attributes:
+      value: For security issues use [private reporting](https://github.com/eddolo/hostia/security/advisories/new). Never post passwords, invitations, files, addresses or hub data.
+  - type: input
+    id: environment
+    attributes:
+      label: Hostia version, platform and browser
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce with test data
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Expected and observed behavior
+    validations:
+      required: true

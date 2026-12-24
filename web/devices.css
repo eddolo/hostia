@@ -1,0 +1,30 @@
+.devices{margin-top:20px;border-top:1px solid #dee8e4;padding-top:18px}.devices h3{display:flex;align-items:center;gap:8px}.devices form label{max-width:100%}.devices form input,.devices form select{max-width:100%;width:185px}.devices .qr{margin:16px 0;background:#eff8f5;border:1px solid #d5e6e0;border-radius:14px;padding:18px;display:flex;align-items:center;gap:20px}.qr svg{flex:none;background:white;border-radius:8px;max-width:100%;height:auto}.qr code{font-size:16px;letter-spacing:1px;font-weight:700}.devices .qr button{margin-top:8px}.manage .pairOption{display:flex!important;flex-direction:row!important;align-items:center!important;padding:10px 0}.pairOption input{accent-color:#08735f}.devices p,.devices h3,.devices code{overflow-wrap:anywhere}.setup .pairHelp{margin-top:10px}.devices .row:last-child{padding-bottom:8px}@media(max-width:660px){.devices .qr{flex-direction:column;gap:12px;padding:14px}.devices form label,.devices form input,.devices form select{width:100%}}
+
+.devices .qr>div{min-width:0;max-width:100%}
+.inviteLink{width:100%;margin-top:10px}
+.setup .inviteBox{background:#eff8f5;border:1px solid #d5e6e0;border-radius:14px;padding:16px;margin-top:16px;overflow-wrap:anywhere}
+.setup .inviteBox p{margin:6px 0 10px}
+.setup .inviteBox button{background:transparent;padding:0;border:none;text-decoration:underline;color:#086554}
+
+.wizard,.activity{border-radius:14px;background:#f0f7f5;padding:18px;margin-bottom:18px;overflow-wrap:anywhere}
+.wizardTop,.wizard ol,.metrics,.routes{display:flex;gap:10px;justify-content:space-between}
+.wizard ol{list-style:none;padding:0;margin:14px 0 20px}
+.wizard li{flex:1;min-width:0;border-top:4px solid #ccdeda;padding-top:6px;font-size:12px;color:#425c59}
+.wizard .filled{border-color:#148269}
+.wizard li[aria-current]{font-weight:bold;color:#075543}
+.routes button,.manage .metrics button{display:grid;justify-items:start;text-align:left;gap:6px;flex:1;min-width:0;white-space:normal;padding:14px}
+.routes span{font-weight:400;line-height:1.5}
+.wizard p,.activity p,.routes{margin:10px 0}
+.activity{margin:20px 0 0}
+.wizard b{font-size:16px;letter-spacing:0}.metrics strong{margin:0;font-size:24px;line-height:1.1}
+.manage .metrics button[aria-pressed=true]{color:#fff;background:#086750}
+.activity input{flex:1;min-width:0;max-width:100%}
+.activityRow,.activityRow>div{min-width:0;overflow-wrap:anywhere}
+.activityRow .recent{color:#076348;font-weight:bold}
+@media(max-width:600px){
+ .routes,.manage .activityRow{flex-direction:column;align-items:stretch}
+ .wizard,.activity{padding:12px}
+ .manage .metrics button{padding:8px 4px;justify-items:center}
+ .metrics,.wizard ol{gap:4px}
+ .metrics span,.wizard li{font-size:11px}
+}

@@ -1,0 +1,25 @@
+.internet{overflow-wrap:anywhere}
+.internet section{margin-bottom:10px}
+.internet form label,.internet .plan label:not(.consent){width:100%;display:grid;gap:7px;grid-template-columns:minmax(0,1fr);margin:6px 0}
+.internet input,.internet select{width:100%;max-width:100%;font:inherit}
+.internet .plan,.directNotice{background:#edf6f3;border-radius:12px;padding:16px;margin:16px 0}
+.internet .plan h3{display:flex;align-items:center;gap:8px}
+.internet .plan p,.directNotice p{margin:8px 0}
+.internet .consent{align-items:flex-start;margin:16px 0;line-height:1.5}
+.internet .consent input{width:17px;flex:none;height:17px;margin:1px}
+.manage .directNotice code,.manage .internet code{overflow-wrap:anywhere;margin:6px 0}
+.manage .directNotice{overflow-wrap:anywhere}
+.manage .internet button{max-width:100%}
+
+.forwarding{margin:16px 0;padding:14px;background:white;border:1px solid #c6dfda;border-radius:10px}
+.forwarding summary{font-weight:600;cursor:pointer;color:#09624e}
+.manage .forwarding label{display:block;margin:12px 0;line-height:1.5}
+.forwarding input:not([type=checkbox]){display:block;width:100%;max-width:100%;margin:5px 0;box-sizing:border-box}
+.forwarding input[type=checkbox]{vertical-align:middle;margin-right:8px}
+.forwarding button{max-width:100%}
+
+.guestList{background:white;padding:14px;border-radius:10px;margin:14px 0}
+.guestRow{border-bottom:1px solid #d9e6e1;padding:12px 0}
+.guestRow strong{overflow-wrap:anywhere}
+.manage .guestList label,.guestList button,.guestList input,.guestList select,.manage .devices select{max-width:100%;min-width:0;box-sizing:border-box}
+.manage .guestList label{display:grid;gap:6px;grid-template-columns:minmax(0,1fr)}

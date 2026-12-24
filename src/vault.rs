@@ -1,0 +1,164 @@
+use rand::RngCore;
+use super::*;
+use std::{fs,io::Read,path::Path};
+use rusqlite::{ffi,OpenFlags};
+use zeroize::Zeroizing;
+
+pub type Key=Arc<Zeroizing<String>>;
+type ResultBox<T>=Result<T,Box<dyn std::error::Error>>;
+const FAIL:&str="Cannot open the hub. Check the unlock passphrase and database. No new hub was created.";
+
+pub fn protected(path:&Path)->std::io::Result<bool>{
+    let mut f=fs::File::open(path)?;
+    let mut header=[0u8;16];
+    f.read_exact(&mut header)?;
+    Ok(&header!=b"SQLite format 3\0")
+}
+pub fn key_connection(db:&Connection,key:&Key)->ResultBox<()> {
+    let bytes=key.as_bytes();
+    // SQLCipher takes a byte count, so the passphrase never enters an SQL statement.
+    let size=i32::try_from(bytes.len())?;
+    if size==0{return Err(FAIL.into())}
+    let rc=unsafe{ffi::sqlite3_key(db.handle(),bytes.as_ptr().cast(),size)};
+    if rc!=ffi::SQLITE_OK{return Err(FAIL.into())}
+    let _:String=db.query_row("PRAGMA cipher_version",[],|r|r.get(0))?;
+    db.query_row("SELECT count(*) FROM sqlite_master",[],|_|Ok(())).map_err(|_|FAIL)?;
+    db.execute_batch("PRAGMA temp_store=MEMORY;")?;
+    Ok(())
+}
+fn prompt(message:&str)->ResultBox<Key>{
+    let value=Zeroizing::new(rpassword::prompt_password(message)?);
+    Ok(Arc::new(value))
+}
+#[cfg(target_os="android")]
+pub fn phone(path:&Path)->ResultBox<(Connection,Option<Key>)>{
+    let mut line=Zeroizing::new(String::new());
+    std::io::stdin().read_line(&mut line)?;
+    if line.pop()!=Some('\n') || !(16..=128).contains(&line.chars().count()) || line.trim().is_empty() || line.contains(['\r','\0']) {
+        return Err(FAIL.into())
+    }
+    let key=Arc::new(line);
+    if !path.try_exists()? { migrate(path,&key)?; }
+    if !protected(path)? { return Err(FAIL.into()) }
+    let db=Connection::open_with_flags(path,OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+    key_connection(&db,&key)?;
+    db.query_row("SELECT count(*) FROM owner",[],|_|Ok(())).map_err(|_|FAIL)?;
+    Ok((db,Some(key)))
+}
+#[cfg(not(target_os="android"))]
+pub fn open(path:&Path)->ResultBox<(Connection,Option<Key>)>{
+    if !path.try_exists()? || !protected(path)?{
+        return Ok((Connection::open(path)?,None))
+    }
+    open_encrypted(path)
+}
+#[cfg(not(target_os="android"))]
+pub fn open_encrypted(path:&Path)->ResultBox<(Connection,Option<Key>)>{
+    println!("Hostia is locked. Typing is hidden. Enter the hub passphrase, not your account password.");
+    let key=prompt("Unlock hub: ")?;
+    let db=Connection::open_with_flags(path,OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+    key_connection(&db,&key)?;
+    db.query_row("SELECT count(*) FROM owner",[],|_|Ok(())).map_err(|_|FAIL)?;
+    Ok((db,Some(key)))
+}
+pub fn protect(path:&Path)->ResultBox<()>{
+    if path.try_exists()? {
+        if protected(path)?{return Err("Already protected or unreadable. Start the hub normally to unlock.".into())}
+        let db=Connection::open_with_flags(path,OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        let hash:Option<String>=db.query_row("SELECT hash FROM owner WHERE id=1",[],|r|r.get(0)).optional()?;
+        if let Some(hash)=hash {
+            let pass=prompt("Current owner account password: ")?;
+            let hash=PasswordHash::new(&hash).map_err(|_|"Cannot read the owner record.")?;
+            Argon2::default().verify_password(pass.as_bytes(),&hash).map_err(|_|"Owner password incorrect.")?;
+        }
+    }
+    println!("Save a separate 16-128 character unlock passphrase in a password manager.");
+    println!("You will need it on every startup and for all future backups. No reset is available.");
+    println!("Existing backups and the original rollback copy will remain unencrypted.");
+    let key=prompt("New hub passphrase: ")?;
+    if !(16..=128).contains(&key.chars().count()) || key.trim().is_empty() || key.contains('\0'){
+        return Err("Invalid passphrase length or contents.".into())
+    }
+    if key!=prompt("Repeat hub passphrase: ")?{return Err("Passphrases did not match.".into())}
+    migrate(path,&key)?;
+    println!("Protection verified. Start the hub normally to unlock your hub.");
+    Ok(())
+}
+fn migrate(path:&Path,key:&Key)->ResultBox<()>{
+    let dir=path.parent().ok_or("Missing data folder")?;
+    let staging=dir.join(format!("protect-{:016x}.partial",OsRng.next_u64()));
+    let original=path.try_exists()?;
+    if original&&protected(path)?{return Err("Cannot convert an encrypted database twice.".into())}
+    fs::File::create_new(&staging)?;
+    let result=(||->ResultBox<()>{
+        if original {
+            let src=Connection::open_with_flags(path,OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+            src.execute_batch("PRAGMA temp_store=MEMORY;")?;
+            let check:String=src.query_row("PRAGMA integrity_check",[],|r|r.get(0))?;
+            if check!="ok"{return Err("Source integrity check failed.".into())}
+            src.execute("ATTACH DATABASE ?1 AS secured KEY ?2",params![staging.to_str().ok_or("Invalid path")?,key.as_str()])?;
+            src.query_row("SELECT sqlcipher_export('secured')",[],|_|Ok(()))?;
+            src.execute_batch("DETACH DATABASE secured;")?;
+            src.close().map_err(|(_,e)|e)?;
+        }else{
+            let db=Connection::open(&staging)?;
+            key_connection(&db,key)?;
+            init(&db)?;
+            db.close().map_err(|(_,e)|e)?;
+        }
+        if !protected(&staging)?{return Err("Could not verify encrypted storage.".into())}
+        let verify=Connection::open_with_flags(&staging,OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+        key_connection(&verify,key)?;
+        let check:String=verify.query_row("PRAGMA integrity_check",[],|r|r.get(0))?;
+        if check!="ok"{return Err("Converted database failed integrity check.".into())}
+        verify.query_row("SELECT count(*) FROM owner",[],|_|Ok(()))?;
+        verify.close().map_err(|(_,e)|e)?;
+        if original{
+            for suffix in ["hub.sqlite3-wal","hub.sqlite3-shm","hub.sqlite3-journal"]{
+                if dir.join(suffix).try_exists()?{return Err("SQLite side files remain. Stop all hubs, reopen normally and shut down cleanly; do not delete side files.".into())}
+            }
+            let saved=dir.join(format!("before-protection-{:016x}.sqlite3",OsRng.next_u64()));
+            fs::hard_link(path,&saved)?;
+            println!("Move this plaintext rollback copy to protected storage after verifying your hub:\n{}",saved.display());
+        }else if path.try_exists()?{return Err("A database appeared during setup. Restart Hostia.".into())}
+        fs::rename(&staging,path)?;
+        Ok(())
+    })();
+    if result.is_err(){let _=fs::remove_file(&staging);}
+    result
+}
+
+#[cfg(test)]
+#[path="vault_tests.rs"]
+mod tests;
+
+pub fn check_saved()->ResultBox<()>{
+    println!("Paste the full path of a completed .sqlite3 backup and press Enter.");
+    let mut input=String::new();
+    std::io::stdin().read_line(&mut input)?;
+    let file=Path::new(input.trim().trim_matches('"'));
+    if file.extension().and_then(|s|s.to_str())!=Some("sqlite3")||!file.is_file(){
+        return Err("Select a completed .sqlite3 file, not a folder or partial copy.".into())
+    }
+    let db=Connection::open_with_flags(file,OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    let encrypted=protected(file)?;
+    if encrypted {
+        let key=prompt("Backup passphrase (typing is hidden): ")?;
+        key_connection(&db,&key)?;
+    }
+    let result:String=db.query_row("PRAGMA integrity_check",[],|r|r.get(0))?;
+    if result!="ok"{return Err("Integrity check failed. Do not restore this copy.".into())}
+    let (owners,users,files):(i64,i64,i64)=db.query_row(
+        "SELECT (SELECT count(*) FROM owner),(SELECT count(*) FROM people),(SELECT count(*) FROM files)",[],
+        |r|Ok((r.get(0)?,r.get(1)?,r.get(2)?)))?;
+    if owners!=1{return Err("No single Hostia owner found. Check that this is the correct backup.".into())}
+    let drive:bool=db.query_row("SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='documents')",[],|r|r.get(0))?;
+    if drive{
+        let count:i64=db.query_row("SELECT count(*) FROM documents WHERE trash=0 AND received=size",[],|r|r.get(0))?;
+        println!("{count} completed Drive files outside the recycle bin.");
+    }
+    println!("Integrity check passed. {}. Owner present, {} other accounts, {} shared files.",
+        if encrypted {"Encrypted"}else{"Unencrypted"},users,files);
+    println!("No restore was performed. Confirm the contents in a separate test profile before relying on the copy.");
+    Ok(())
+}

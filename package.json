@@ -1,0 +1,22 @@
+{
+  "name": "hostia-ui",
+  "private": true,
+  "scripts": {
+    "build": "node tools/guide.mjs && tsc --noEmit && esbuild web/app.tsx --bundle --loader:.html=text --minify --outfile=dist/app.js && node -e \"require('fs').copyFileSync('web/index.html','dist/index.html')\"",
+    "guide:review": "node tools/guide.mjs --review",
+    "release": "python tools/release.py"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.13.0",
+    "lucide-react": "^0.555.0",
+    "qrcode.react": "^4.2.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "esbuild": "^0.27.0",
+    "typescript": "^5.9.0"
+  }
+}

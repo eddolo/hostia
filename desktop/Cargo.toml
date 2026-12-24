@@ -1,0 +1,18 @@
+[package]
+name = "hostia-desktop"
+version = "0.30.0"
+edition = "2024"
+license = "Apache-2.0"
+rust-version = "1.91"
+[build-dependencies]
+tauri-build = "2"
+[dependencies]
+socket2="0.6"
+tauri = "2"
+if-addrs="0.14"
+serde={version="1",features=["derive"]}
+
+windows-sys={version="0.61",features=["Win32_UI_WindowsAndMessaging","Win32_UI_Shell"]}
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]

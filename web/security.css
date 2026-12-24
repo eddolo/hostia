@@ -1,0 +1,14 @@
+.security{overflow-wrap:anywhere}
+.security h3{display:flex;align-items:center;gap:8px;margin:0}
+.security p{margin:10px 0}
+.lockPanel{padding:16px;background:#fff8f2;border:1px solid #ebcfc0;border-radius:14px;margin:16px 0}
+.lockPanel.locked{background:#eef6f4;border-color:#bddad2}
+.manage .lockPanel label{min-width:0;max-width:100%;gap:6px}
+.lockPanel .danger{background:#a13324;color:white;border-color:#952d21}
+.lockPanel .danger:hover{background:#822619}
+.securityFacts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.securityFacts div{background:#f1f6f5;padding:14px;border-radius:12px}
+.securityFacts dt{color:#476063;font-size:13px}
+.securityFacts dd{margin:8px 0 0;font-weight:650;font-size:17px}
+.manage .lockBanner{background:#fff5ed;border:1px solid #ebcfc0;border-radius:10px;padding:12px;margin-top:14px;color:#853124}
+@media(max-width:600px){.securityFacts{grid-template-columns:repeat(2,minmax(0,1fr))}.lockPanel{padding:12px}.securityFacts div{padding:10px}}

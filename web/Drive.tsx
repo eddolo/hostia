@@ -1,0 +1,141 @@
+import React,{useState,useEffect,useRef} from "react";
+import {Folder,RefreshCw,Trash2,Download} from "lucide-react";
+import "./drive.css";
+
+export type Doc={digest?:string,id:number,name:string,author:string,received:number,size:number,trash:boolean};
+export type Dir={parent:number|null,id:number,name:string,creator:string,manage:boolean,upload:boolean,cap:number,files:Doc[],grants:{user:string,contribute:boolean}[]};
+export type Listing={folders:Dir[],used:number,quota:number};
+export type Props={request:(path:string,init?:RequestInit)=>Promise<Response>,user:string,viewer:boolean};
+const chunk=1048576;
+export const fmt=(n:number)=>n>=1024*chunk?(n/1024/chunk).toFixed(2)+" GiB":n<1024?n+" B":n<chunk?Math.ceil(n/1024)+" KiB":(n/chunk).toFixed(2)+" MiB";
+export function Drive({request,user,viewer}:Props){
+ const [data,set]=useState<Listing>(),[current,select]=useState(0),[busy,wait]=useState(false);
+ const [error,warn]=useState(""),[note,tell]=useState(""),[bin,trash]=useState(false);
+ const [pending,ask]=useState<{action:string,id?:number,label:string}>();
+ const [progress,show]=useState<number>(),stop=useRef(false);
+ const folder=data?.folders.find(f=>f.id===current);
+ const children=data?.folders.filter(f=>f.parent===(folder?.id??null))??[];
+ const parent=data?.folders.find(f=>f.id===folder?.parent);
+ const rows=folder?.files.filter(f=>f.trash===bin)??[];
+ const reserved=folder?.files.reduce((n,f)=>n+f.size,0)??0;
+ async function load(){
+   const next:Listing=await (await request("drive")).json();
+   set(next);ask(undefined);
+ }
+ async function run(fn:()=>Promise<void>){
+   if(busy)return;
+   wait(true);warn("");tell("");stop.current=false;
+   try{await fn()}catch(e){warn(e instanceof Error?e.message:"Connection lost. Refresh Drive.")}
+   finally{show(undefined);try{await load()}catch{warn("Cannot refresh Drive. Check your connection and sign in again if needed.")}wait(false)}
+ }
+ useEffect(()=>{run(async()=>{});return ()=>{stop.current=true}},[]);
+ async function change(action:string,values:object={}){
+   const response=await request("drive",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({folder:current,action,...values})});
+   return (await response.json()).id as number;
+ }
+ function open(id:number){select(id);trash(false);ask(undefined);warn("");tell("")}
+ function upload(file:File,previous?:Doc){
+  run(async()=>{
+   if(!file.size||file.size>8192*chunk)throw Error("Choose a nonempty file up to 8 GiB.");
+   if(previous&&(file.name!==previous.name||file.size!==previous.size))throw Error("Select the original file with the same name and size.");
+   const id=previous?.id??await change("upload",{name:file.name,size:file.size});
+   for(let start=0;start<file.size;start+=chunk){
+     if(stop.current){tell("Paused. Choose Resume and select the same file.");return}
+     const path="drive/"+id+"/"+start/chunk,part=file.slice(start,start+chunk);
+     show(Math.floor(start*100/file.size));
+     if(previous&&start<previous.received){
+       tell("Checking saved parts…");
+       const saved=new Uint8Array(await (await request(path)).arrayBuffer());
+       const local=new Uint8Array(await part.arrayBuffer());
+       if(saved.length!==local.length||!saved.every((v,i)=>local[i]===v))throw Error("Saved parts do not match. Choose the original file or discard this upload.");
+     }else{
+       tell("Uploading "+file.name);
+       await request(path,{method:"POST",headers:{"Content-Type":"application/octet-stream"},body:part});
+     }
+   }
+   tell("Uploaded "+file.name);
+  })
+ }
+ function download(file:Doc){
+   run(async()=>{
+     type Sink={write:(part:Blob)=>Promise<void>,close:()=>Promise<void>,abort:()=>Promise<void>};
+     const picker=(window as Window & {showSaveFilePicker?:(o:{suggestedName:string})=>Promise<{createWritable:()=>Promise<Sink>}>}).showSaveFilePicker;
+     let sink:Sink|undefined;
+     if(file.size>128*chunk){
+       if(!picker)throw Error("For files over 128 MiB, open the dashboard in a desktop browser with Save As support, such as Chrome or Edge.");
+       sink=await (await picker.call(window,{suggestedName:file.name})).createWritable();
+     }
+     const parts:Blob[]=[];
+     try{
+     for(let start=0;start<file.size;start+=chunk){
+       if(stop.current){tell("Download canceled.");return}
+       tell("Downloading "+file.name);show(Math.floor(start*100/file.size));
+       const part=await (await request("drive/"+file.id+"/"+start/chunk)).blob();
+       if(part.size!==Math.min(chunk,file.size-start))throw Error("Incomplete download. Try again.");
+       if(sink)await sink.write(part);else parts.push(part);
+     }
+     if(sink){
+       if(stop.current)return;
+       await sink.close();sink=undefined;tell("Download saved.");return
+     }
+     }finally{if(sink)await sink.abort().catch(()=>{})}
+     const link=document.createElement("a");
+     link.href=URL.createObjectURL(new Blob(parts));link.download=file.name;link.click();
+     setTimeout(()=>URL.revokeObjectURL(link.href),30000);tell("Download sent to the browser.");
+   })
+ }
+ function picker(text:string,item?:Doc){
+   return <label className="pick">{text}<input aria-label={text} type="file" onChange={e=>{
+     const file=e.target.files?.[0];e.target.value="";if(file)upload(file,item)
+   }}/></label>
+ }
+ return <div className="drive">
+  <section><h3>Hostia Drive</h3><button disabled={busy} onClick={()=>run(async()=>{})}><RefreshCw size={15}/>Refresh Drive</button></section>
+  {data&&<><p>{fmt(data.used)} of {data.quota} MiB reserved across Files, Drive and Sites</p><progress value={data.used} max={data.quota*chunk}/></>}
+  {error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
+  {progress!=null&&<div className="group"><progress value={progress} max={100}/><button onClick={()=>{stop.current=true}}>Stop transfer</button></div>}
+  <fieldset disabled={busy}>
+   {!folder?<><p>New folders are private to your account. Sharing a folder gives access to all its completed files.</p>
+    {!viewer&&<form onSubmit={e=>{e.preventDefault();const name=new FormData(e.currentTarget).get("folderName");run(async()=>open(await change("create",{name})))}}>
+      <label>Folder name<input required maxLength={64} name="folderName" placeholder="Family photos"/></label><button className="primary">Create folder</button>
+    </form>}
+    {children.map(f=><button className="dir" key={f.id} onClick={()=>open(f.id)}><Folder size={20}/><span>{f.name}<small>{f.creator===user?(f.grants.length?"Shared by you":"Your folder"):"From "+f.creator} · {f.upload?"Can upload":"Read only"}</small></span></button>)}
+    {!data?.folders.length&&!busy&&<p>No folders yet.</p>}</>:
+    <div key={folder.id}>
+     <section><button onClick={()=>open(0)}>All folders</button>{folder.manage&&<button onClick={()=>{trash(!bin);ask(undefined)}}><Trash2 size={15}/>{bin?"Back to files":"Recycle bin"}</button>}</section>
+     {parent&&<button onClick={()=>open(parent.id)}>Up to {parent.name}</button>}
+     <h3>{folder.name}</h3>
+     {folder.manage&&<form onSubmit={e=>{e.preventDefault();const name=new FormData(e.currentTarget).get("child");run(async()=>open(await change("create",{name})))}}>
+      <label>Private subfolder<input required maxLength={64} name="child" placeholder="Folder name"/></label><button>Create subfolder</button>
+     </form>}
+     {children.map(f=><button className="dir" key={f.id} onClick={()=>open(f.id)}><Folder size={20}/><span>{f.name}<small>{f.manage?(f.grants.length?"Shared":"Private"):"From "+f.creator}</small></span></button>)}
+     {folder.manage&&<small>Sharing and limits apply only to this folder, excluding subfolders.</small>}
+     <p>{folder.manage?(folder.grants.length?"Shared with "+folder.grants.length:"Private")+" · "+fmt(reserved)+" reserved":"Created by "+folder.creator}{folder.cap?" · "+folder.cap+" MiB limit":""}</p>
+     {folder.manage&&!bin&&<details><summary>Sharing and storage</summary>
+      <p>Use an exact username. Viewers always have read-only access. Contributors can upload and read every completed file.</p>
+      <form onSubmit={e=>{e.preventDefault();const form=e.currentTarget,d=new FormData(form);run(async()=>{await change(String(d.get("permission")),{user:d.get("username")});form.reset();tell("Sharing updated.")})}}>
+       <label>Username<input name="username" required maxLength={32}/></label>
+       <label>Permission<select name="permission"><option value="read">Read only</option><option value="contribute">Read and upload</option></select></label>
+       <button>Save access</button>
+      </form>
+      {folder.grants.map(g=><section key={g.user}><span>{g.user} · {g.contribute?"Read and upload":"Read only"}</span><button onClick={()=>run(async()=>{await change("revoke",{user:g.user});tell("Access removed.")})}>Revoke</button></section>)}
+      <form onSubmit={e=>{e.preventDefault();const size=Number(new FormData(e.currentTarget).get("limit"));run(async()=>{await change("limit",{size});tell("Folder limit saved.")})}}>
+       <label>Folder limit in MiB (0 uses hub limit)<input key={folder.cap} name="limit" type="number" min={0} max={1048576} defaultValue={folder.cap} required/></label><button>Save limit</button>
+      </form>
+      {!children.length&&!folder.files.length&&<button onClick={()=>ask({action:"remove",label:"Delete this empty folder and its permissions?"})}>Delete folder</button>}
+     </details>}
+     {folder.upload&&!bin&&<section>{picker("Upload to Drive")}<small>Up to 8 GiB · Check download support first</small></section>}
+     {!("showSaveFilePicker" in window)&&<p>Use desktop Chrome or Edge to download files over 128 MiB.</p>}
+     {bin&&<p>Deleted files still count toward storage. Restore returns a file to everyone with folder access.</p>}
+     {pending&&<div className="confirm"><p>{pending.label}</p><div className="group"><button onClick={()=>ask(undefined)}>Cancel</button><button onClick={()=>run(async()=>{await change(pending.action,{id:pending.id});if(pending.action==="remove")open(parent?.id??0);tell("Permanently deleted.")})}>Delete permanently</button></div></div>}
+     {!rows.length&&<p>{bin?"Recycle bin is empty.":"No files here yet."}</p>}
+     {rows.map(d=><div className="row" key={d.id}><b>{d.name}</b><p>{d.author} · {fmt(d.size)}{d.size!==d.received?" · "+fmt(d.received)+" uploaded":""}</p>
+     <div className="group">{bin?<><button onClick={()=>run(async()=>{await change("restore",{id:d.id});tell("File restored.")})}>Restore</button><button onClick={()=>ask({id:d.id,action:"purge",label:"Permanently delete "+d.name+"?"})}>Delete forever</button></>:d.size===d.received?<><button onClick={()=>download(d)}><Download size={15}/>Download</button>
+     {folder.manage&&<button onClick={()=>run(async()=>{await change("trash",{id:d.id});tell("Moved to recycle bin.")})}>Move to bin</button>}</>:<>
+     {folder.upload&&d.author===user&&picker("Resume",d)}
+     {!viewer&&<button onClick={()=>ask({id:d.id,action:"discard",label:"Discard the unfinished upload of "+d.name+"?"})}>Discard upload</button>}</>}</div>
+     </div>)}
+    </div>}
+  </fieldset>
+ </div>
+}
