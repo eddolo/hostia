@@ -1,5 +1,10 @@
 # Release history
 
+## Hub 0.44.0 and TV 0.1.11
+
+- Cinema Home and Details now share the TV layout on desktop. Look for full episode names, the season row, matching artwork and progress, and a persistent underline on Home.
+- In Details, use Watchlist to save a title and Previous or Next to play a nearby video when available. The PC keeps mouse controls and host tools under More.
+
 ## Hub 0.43.0 and TV 0.1.10
 
 - TV adds season navigation, muted video previews, seek thumbnails, playback speed and compatible quality selection. LAN Cast offers opt-in tab audio.

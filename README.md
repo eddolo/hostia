@@ -29,7 +29,7 @@ Hostia Cast preview in Cinema shares one browser tab with optional audio from th
 | --- | --- |
 | Windows x64 | Extract the ZIP. For encryption, run `Protect Hostia.cmd` first. Use `Start Hardened.cmd` or `Start Hostia.cmd`. Keep the console open. The dashboard uses WebView2. |
 | Linux x86-64 or ARM64 | Extract the matching archive on a compatible Ubuntu 24.04 system. Run `./hostia-hub --protect` for encryption, then `./hostia-hub`. |
-| Docker on Linux amd64 | Run `docker load -i Hostia-0.43.0-Docker-amd64.tar.gz`. Save the supplied Compose file as `compose.yaml`. Run `docker compose run --rm hub --protect` for encryption and then `docker compose run --rm hub`. Preserve the named volume. |
+| Docker on Linux amd64 | Run `docker load -i Hostia-0.44.0-Docker-amd64.tar.gz`. Save the supplied Compose file as `compose.yaml`. Run `docker compose run --rm hub --protect` for encryption and then `docker compose run --rm hub`. Preserve the named volume. |
 | Android 7+ | Verify the APK, install it and create a storage phrase. Tap **Start hub** and **Open dashboard** on the phone. This is a separately signed preview. |
 
 1. Open http://127.0.0.1:47831 on the host. Use **Open dashboard** for first setup on Android. Choose a hub name and create the owner.
@@ -37,7 +37,9 @@ Hostia Cast preview in Cinema shares one browser tab with optional audio from th
 3. In **Security**, configure an authenticator and save your recovery codes. Make a snapshot in **Backups** and copy it off the host.
 4. To share, create a member or viewer under **People**. Use **Connect** and verify the HTTPS certificate fingerprint with the owner before signing in.
 
-## Hostia TV 0.1.10
+## Hostia TV 0.1.11
+
+Cinema Home and Details share a wide layout on desktop and TV. The mint underline marks Home even when you move to the videos. Open Details for Watchlist and nearby episodes. On a narrow screen, controls wrap to leave room for touch.
 
 [Download the Fire TV APK](https://eddolo.github.io/hostia/tv.apk) · [Installation and troubleshooting](https://eddolo.github.io/hostia/tv/)
 
@@ -45,7 +47,7 @@ Use Downloader by AFTVnews on an Android-based Fire TV Stick. Type https://eddol
 
 Cinema Home has a featured title and horizontal rows. Open Details for other videos in the folder. More includes optional silent motion previews, Cast, Updates and Sign out. Tap Left or Right to skip ten seconds, or hold and release to seek faster. Back hides the time bar before leaving playback. Back on Home backgrounds the app.
 
-On TV 0.1.10 with hub 0.43.0, Use phone opens a ten-minute sign-in request on a verified LAN hub. Scan the QR, enter the separate TV number and sign in from the phone. Existing pairing and authenticator checks still apply. The TV build includes SHA-256 pinned ZXing Core 3.5.3 for QR generation and its Apache 2.0 license.
+On TV 0.1.11 with hub 0.44.0, Use phone opens a ten-minute sign-in request on a verified LAN hub. Scan the QR, enter the separate TV number and sign in from the phone. Existing pairing and authenticator checks still apply. The TV build includes SHA-256 pinned ZXing Core 3.5.3 for QR generation and its Apache 2.0 license.
 
 Hub 0.41.0 watches linked directories for changes. TV Refresh asks for a scan, and the library checks for updates while browsing. Stay signed in optionally restores a valid session on the paired TV. The owner can select Remember for 30 days under Guest activity to let that LAN viewer reconnect after a hub restart. Manual Stop sharing ends this access.
 

@@ -48,7 +48,7 @@ export function Theater({children,back,playing}:{children:React.ReactNode,back:(
    }
    if(target){e.preventDefault();target.focus({preventScroll:true});target.scrollIntoView({block:"nearest",inline:"nearest"})}
  }
- return <dialog className="cinema theater" aria-label="Hostia Cinema" ref={dialog} onKeyDown={navigate}
+ return <dialog className="cinema theater" aria-label="Hostia Cinema" ref={dialog} onKeyDown={navigate} onScroll={e=>e.currentTarget.classList.toggle("scrolled",e.currentTarget.scrollTop>8)}
   onCancel={e=>{e.preventDefault();back()}} onClickCapture={e=>{
     const b=(e.target as HTMLElement).closest<HTMLElement>("[data-return]");
     if(b)last.current={id:b.dataset.return!,top:dialog.current!.scrollTop}
@@ -68,6 +68,12 @@ export function Fullscreen(){
 export function Shelf({title,children}:{title:string,children:React.ReactNode}){
  const strip=useRef<HTMLDivElement>(null);
  const [overflow,set]=useState(false);
+ const [position,point]=useState(0);
+ const count=React.Children.count(children);
+ function mark(e:React.SyntheticEvent<HTMLDivElement>){
+   const card=(e.target as Element).closest(".cineCard");
+   if(card)point(Array.from(e.currentTarget.children).indexOf(card))
+ }
  useEffect(()=>{
    const d=strip.current!;
    const measure=()=>set(d.scrollWidth>d.clientWidth+2);
@@ -76,11 +82,13 @@ export function Shelf({title,children}:{title:string,children:React.ReactNode}){
  },[children]);
  function slide(sign:number){const d=strip.current!;d.scrollBy({left:sign*d.clientWidth*.84,behavior:"smooth"})}
  return <div className="shelf">
-  <div className="cineBar"><h4>{title}</h4>{overflow&&<div className="cineBar">
+  <div className="cineBar"><h4>{title}</h4><div className="cineBar">
+    {count>0&&<span className="shelfCount">{Math.min(position+1,count)}  /  {count}</span>}
+    {overflow&&<>
     <button aria-label={"Previous in "+title} onClick={()=>slide(-1)}><ChevronLeft size={16}/></button>
     <button aria-label={"More in "+title} onClick={()=>slide(1)}><ChevronRight size={16}/></button>
-  </div>}</div>
-  <div className="filmstrip" ref={strip}>{children}</div>
+  </>}</div></div>
+  <div className="filmstrip" ref={strip} onFocus={mark} onPointerOver={mark}>{children}</div>
  </div>
 }
 

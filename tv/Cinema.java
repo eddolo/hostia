@@ -681,16 +681,20 @@ private Showcase lounge;
         void space(){body.addView(new View(Cinema.this),new LinearLayout.LayoutParams(1,0,1));}
         void spacer(LinearLayout r){r.addView(new View(Cinema.this),new LinearLayout.LayoutParams(0,1,1));}
         TextView nav(LinearLayout row,String label,Runnable click){
+            return nav(row,label,click,false);
+        }
+        TextView nav(LinearLayout row,String label,Runnable click,boolean activeTab){
             TextView t=button(row,label,click);
             t.setTextSize(wide<960?13:17);t.setSingleLine();t.setTypeface(Typeface.DEFAULT_BOLD);
             t.setPadding(dp(wide<960?7:12),dp(6),dp(wide<960?7:12),dp(6));
-            t.setBackgroundColor(Color.TRANSPARENT);
-            t.setOnFocusChangeListener((v,on)->{
-                t.setTextColor(on?MINT:TEXT);
-                t.setBackground(new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT),new android.graphics.drawable.ColorDrawable(on?MINT:0)}));
+            View.OnFocusChangeListener highlight=(v,on)->{
+                t.setTextColor(on?Color.WHITE:activeTab?MINT:TEXT);
+                t.setBackground(new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT),new android.graphics.drawable.ColorDrawable(on?Color.WHITE:activeTab?MINT:0)}));
                 ((android.graphics.drawable.LayerDrawable)t.getBackground()).setLayerHeight(1,dp(3));
                 ((android.graphics.drawable.LayerDrawable)t.getBackground()).setLayerGravity(1,Gravity.BOTTOM);
-            });
+            };
+            t.setOnFocusChangeListener(highlight);
+            highlight.onFocusChange(t,false);
             return t;
         }
         void shade(GradientDrawable.Orientation o,int... colors){
@@ -724,7 +728,7 @@ private Showcase lounge;
                 };top.addView(logo,new LinearLayout.LayoutParams(dp(24),dp(26)));
                 TextView word=text("  Hostia",wide<900?17:22,TEXT);word.setTypeface(Typeface.DEFAULT_BOLD);top.addView(word);
                 top.addView(text(" Cinema",wide<900?17:22,TEXT));spacer(top);
-                nav(top,"Home",()->filter(0));
+                nav(top,"Home",()->filter(0),true);
                 nav(top,"Movies",()->filter(4));
                 nav(top,"Series",Cinema.this::series);
                 nav(top,"Folders",Cinema.this::folders);

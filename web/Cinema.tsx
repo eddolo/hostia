@@ -2,7 +2,7 @@ import {Music, song} from "./Music";
 import {Together} from "./Together";
 import {Cast} from "./Cast";
 import React,{useEffect,useState,useRef} from "react";
-import {Ellipsis,Folder,Info,X,Play,RefreshCw,ArrowLeft,Search,SkipForward} from "lucide-react";
+import {Ellipsis,Folder,X,Play,RefreshCw,ArrowLeft,Search,SkipForward} from "lucide-react";
 import {fmt,type Props,type Listing} from "./Drive";
 import "./cinema.css";
 import {Bookmark,BookmarkCheck} from "lucide-react";
@@ -130,7 +130,7 @@ function Preview({src}:{src:Blob}){
  return url?<img src={url} alt=""/>:null
 }
 
-async function frame(file:Movie,request:Props["request"],signal:AbortSignal){
+async function frame(file:Movie,request:Props["request"],signal:AbortSignal,duration:(seconds:number)=>void){
  const response=await request("cinema/preview",{method:"POST",signal,headers:{"Content-Type":"application/json"},body:JSON.stringify({source:file.source,id:file.id})});
  const url=URL.createObjectURL(await response.blob());
  const v=document.createElement("video");
@@ -146,11 +146,12 @@ async function frame(file:Movie,request:Props["request"],signal:AbortSignal){
      v.src=url;
    });
    if(!v.videoWidth||!v.videoHeight||signal.aborted)return;
-   const c=document.createElement("canvas");c.width=420;c.height=236;
+   if(Number.isFinite(v.duration)&&v.duration>0)duration(v.duration);
+   const c=document.createElement("canvas");c.width=768;c.height=432;
    const scale=Math.max(c.width/v.videoWidth,c.height/v.videoHeight);
    const w=v.videoWidth*scale,h=v.videoHeight*scale;
-   c.getContext("2d")!.drawImage(v,(420-w)/2,(236-h)/2,w,h);
-   return await new Promise<Blob|null>(ok=>c.toBlob(ok,"image/jpeg",.8))
+   c.getContext("2d")!.drawImage(v,(c.width-w)/2,(c.height-h)/2,w,h);
+   return await new Promise<Blob|null>(ok=>c.toBlob(ok,"image/jpeg",.85))
  }finally{v.removeAttribute("src");v.load();URL.revokeObjectURL(url)}
 }
 
@@ -162,7 +163,7 @@ function Tile({item,position,play,poster}:{poster?:Blob,item:Movie,position?:Pos
      {poster&&<Preview src={poster}/>}{!poster&&<strong>{item.title}</strong>}<Play size={17} fill="currentColor"/><small>{position?clock(position.seconds):item.name.split(".").pop()?.toUpperCase()}</small>
      {position&&<progress aria-label="Watched" max={position.length} value={position.seconds}/>}
    </span>
-   <b>{item.ep?"S"+item.ep.season+" · E"+item.ep.number+" · "+(item.ep.name||item.ep.series):item.title}</b><span>{item.folder} · {fmt(item.size)}</span>
+   <b>{item.title}</b><span>{item.folder} · {fmt(item.size)}</span>
  </button>
 }
 
@@ -176,7 +177,7 @@ function TitleSheet({title,close,children}:{title:string,close:()=>void,children
  React.useLayoutEffect(()=>{ref.current!.scrollTop=0},[title]);
  return <dialog className="titleSheet" ref={ref} aria-label={title} onCancel={e=>{e.stopPropagation();e.preventDefault();close()}}
    onClick={e=>{if(e.target===ref.current)close()}}>
-   <div><button className="closeSheet" aria-label="Close details" onClick={close}><X size={21}/></button>{children}</div>
+   <div><button className="closeSheet" aria-label="Close details" onClick={close}><ArrowLeft size={18}/> Back</button>{children}</div>
  </dialog>
 }
 
@@ -295,6 +296,7 @@ export function Cinema({exit,queue,request,url,history,drive,owner,viewer}:Optio
    finally{pending("")}
  }
  const [panel,panelTo]=useState(""),[detail,inspect]=useState(""),[hover,highlight]=useState("");
+ const durations=useRef(new Map<string,number>());
  const [previews,toggle]=useState(()=>{try{return localStorage.getItem("cinema.stills")!=="off"}catch{return true}}),[frames,paint]=useState<Map<string,Blob>>(new Map());
  const [items,set]=useState<Movie[]>([]),[active,open]=useState<Movie>(),[filter,choose]=useState("");
  const [query,search]=useState(""),[busy,wait]=useState(true),[error,fail]=useState(false),[limit,show]=useState(24);
@@ -344,11 +346,11 @@ export function Cinema({exit,queue,request,url,history,drive,owner,viewer}:Optio
  const list=scope.filter(f=>(!filter||f.location===filter)&&[f.title,f.name,f.folder,f.author,f.description].join(" ").toLowerCase().includes(query.trim().toLowerCase()));
  const watching=Array.from(history.keys()).reverse().map(k=>list.find(i=>i.key===k)).filter((f):f is Movie=>!!f);
  const saved=watchlist.flatMap(k=>byKey.get(k)??[]);
- const films=items.filter(f=>!f.ep);
  const selected=byKey.get(detail);
- const feature=byKey.get(hover)||watching[0]||saved[0]||films[0]||ordered[0];
+ const feature=byKey.get(hover)||watching[0]||items[0];
  const home=view==="Home"&&!query&&!filter&&!panel;
  const episodes=selected?.ep?ordered.filter(f=>f.ep!.series===selected.ep!.series):[];
+ const seasonPeers=episodes.filter(f=>f.key!==selected?.key&&f.ep!.season===selected?.ep?.season);
  const related=selected?items.filter(f=>f.key!==selected.key&&f.location===selected.location&&(!selected.ep||f.ep?.series!==selected.ep.series)):[];
  function top(){document.querySelector("dialog.theater")?.scrollTo(0,0)}
  function go(t:string,p=""){
@@ -375,13 +377,13 @@ export function Cinema({exit,queue,request,url,history,drive,owner,viewer}:Optio
    const controller=new AbortController();
    const {signal}=controller;
    const timer=setTimeout(async()=>{
-     const visible=selected?[selected,...episodes.slice(0,10),...related.slice(0,12)]:home?Array.from(new Set([feature,...watching.slice(0,12),...saved.slice(0,12),...films.slice(0,12),...ordered.slice(0,12)])):list.slice(0,limit);
+     const visible=selected?[selected,...seasonPeers.slice(0,12),...related.slice(0,12)]:home?Array.from(new Set([feature,...watching.slice(0,12),...saved.slice(0,12),...items.slice(0,12),...ordered.slice(0,12)])):list.slice(0,limit);
      for(const [i,f] of visible.entries()){
        if(!f)continue;
        if(signal.aborted)return;
        if(frames.has(f.key))continue;
        if(!f.cover&&(!previews||i>=24))continue;
-       const result=f.cover?await request(coverPath(f),{signal}).then(r=>r.blob()).catch(()=>null):await frame(f,request,signal).catch(()=>null);
+       const result=f.cover?await request(coverPath(f),{signal}).then(r=>r.blob()).catch(()=>null):await frame(f,request,signal,n=>durations.current.set(f.key,n)).catch(()=>null);
        if(result&&!signal.aborted)paint(prev=>new Map(prev).set(f.key,result))
      }
    },250);
@@ -400,6 +402,31 @@ export function Cinema({exit,queue,request,url,history,drive,owner,viewer}:Optio
    if(selected){inspect("");return}
    if(panel||view!=="Home"||query||filter){go("Home");return}
    exit()
+ }
+ function hero(f:Movie,isDetail:boolean){
+   const progress=history.get(f.key);
+   const length=progress?.length||durations.current.get(f.key);
+   const poster=(f.cover||previews)&&frames.get(f.key);
+   const row=!isDetail?[]:f.ep?episodes:items.filter(i=>i.location===f.location);
+   const pos=row.findIndex(i=>i.key===f.key);
+   const unit=Math.min(4,Math.max(0,Math.floor(Math.log10(Math.max(1,f.size))/3)));
+   const size=new Intl.NumberFormat("en",{maximumSignificantDigits:3}).format(f.size/1000**unit)+" "+["B","kB","MB","GB","TB"][unit];
+   return <div className="feature">
+    {poster&&<Preview src={poster}/>}
+    <div className="featureCopy">
+     <small>{f.folder}</small>
+     <h2 title={f.title}>{f.title}</h2>
+     <span>{[length?clock(length):"",f.name.split(".").pop()?.toUpperCase(),size,progress?clock(Math.max(0,progress.length-progress.seconds))+" left":""].filter(Boolean).join("    ·    ")}</span>
+     {isDetail&&f.description&&<p>{f.description}</p>}
+     <div className="cineBar">
+      <button className="playFeature" data-return="featured" onClick={()=>play(f)}><Play size={15} fill="currentColor"/>{progress?"Resume":"Play"}</button>
+      {isDetail?<><button disabled={!!changing} onClick={()=>bookmark(f)}>{watchlist.includes(f.key)?"★  Saved":"＋ Watchlist"}</button>
+       {pos>0&&<button onClick={()=>play(row[pos-1])}>Previous</button>}
+       {pos>=0&&pos+1<row.length&&<button onClick={()=>play(row[pos+1])}>Next</button>}</>:
+       !selected&&<button data-return="details" onClick={()=>details(f)}>Details</button>}
+     </div>
+    </div>
+   </div>
  }
  return <Theater playing={!!active} back={back}>
  <div className="theaterNav">
@@ -480,23 +507,11 @@ export function Cinema({exit,queue,request,url,history,drive,owner,viewer}:Optio
    <select aria-label="Video folder" value={filter} onChange={e=>{choose(e.target.value);show(24)}}><option value="">All folders</option>{Array.from(folders,([key,label])=><option key={key} value={key}>{label}</option>)}</select></div>
    </>}
    {panel==="more"?null:home&&feature?<div className="cineHome">
-     <div className="feature">
-      {(feature.cover||previews)&&frames.get(feature.key)?<Preview src={frames.get(feature.key)!}/>:<Horizon/>}
-      <div className="featureCopy">
-       <small>{feature.folder}</small>
-       <h2>{feature.ep?.series||feature.title}</h2>
-       <span>{feature.ep?"Season "+feature.ep.season+" · Episode "+feature.ep.number+(feature.ep.name?" · "+feature.ep.name:""):feature.name.split(".").pop()?.toUpperCase()+" · "+fmt(feature.size)}</span>
-       {history.has(feature.key)&&<span> · {clock(history.get(feature.key)!.length-history.get(feature.key)!.seconds)} left</span>}
-       {feature.description&&<p>{feature.description}</p>}
-       <div className="cineBar"><button className="playFeature" data-return="featured" onClick={()=>play(feature)}><Play size={16} fill="currentColor"/>{history.has(feature.key)?"Resume":"Play"}</button>
-        {!selected&&<button data-return="details" onClick={()=>details(feature)}><Info size={17}/>Details</button>}
-        <button disabled={!!changing} onClick={()=>bookmark(feature)}>{watchlist.includes(feature.key)?"✓ Watchlist":"＋ Watchlist"}</button></div>
-      </div>
-     </div>
+     {hero(feature,false)}
      {!!watching.length&&<Shelf title="Continue watching">{cards(watching.slice(0,12))}</Shelf>}
-     {!!saved.length&&<Shelf title="Your watchlist">{cards(saved.slice(0,12))}</Shelf>}
-     {!!films.length&&<Shelf title="Films and videos">{cards(films.slice(0,12))}</Shelf>}
-     {!!ordered.length&&<Shelf title="Episodes">{cards(ordered.slice(0,12))}</Shelf>}
+     <Shelf title="All videos">{cards(items.slice(0,12))}</Shelf>
+     {!!saved.length&&<Shelf title="Watchlist">{cards(saved.slice(0,12))}</Shelf>}
+     {!!ordered.length&&<Shelf title="Series">{cards(ordered.slice(0,12))}</Shelf>}
      {!!history.size&&<button disabled={clearing} onClick={clear}>Clear progress</button>}
    </div>:<>
    {!!history.size&&<><div className="cineBar"><h4>Continue watching</h4><button disabled={clearing} onClick={clear}>Clear progress</button></div>
@@ -505,20 +520,9 @@ export function Cinema({exit,queue,request,url,history,drive,owner,viewer}:Optio
    {list.length?<div className="cineGrid">{cards(list.slice(0,limit))}</div>:<p>{view==="Watchlist"&&!saved.length?"Use the bookmark on a video to save it here.":view==="Series"&&!shows.length?"Use a name like Coast.S01E02.Tides.mp4 for automatic episode detection.":"No matching videos. Try a different folder or title."}</p>}
    {list.length>limit&&<button onClick={()=>show(limit+24)}>Show more</button>}</>}
    {selected&&<TitleSheet title={selected.title} close={back}>
-     <div className="feature">
-       {(selected.cover||previews)&&frames.has(selected.key)?<Preview src={frames.get(selected.key)!}/>:<Horizon/>}
-       <div className="featureCopy">
-        <small>{selected.folder}</small><h2>{selected.title}</h2>
-        <span>{selected.name.split(".").pop()?.toUpperCase()} · {fmt(selected.size)}</span>
-        {history.has(selected.key)&&<span> · {clock(history.get(selected.key)!.length-history.get(selected.key)!.seconds)} left</span>}
-        <div className="cineBar">
-         <button className="playFeature" onClick={()=>play(selected)}><Play size={17} fill="currentColor"/>{history.has(selected.key)?"Resume":"Play"}</button>
-         <button disabled={!!changing} onClick={()=>bookmark(selected)}>{watchlist.includes(selected.key)?"✓ Watchlist":"＋ Watchlist"}</button>
-        </div>
-       </div>
-     </div>
+     {hero(selected,true)}
      <div className="titleBody">
-      {selected.description&&<p>{selected.description}</p>}
+      {!!seasonPeers.length&&<Shelf title={selected.ep!.series+"   ·   Season "+selected.ep!.season}>{cards(seasonPeers.slice(0,12))}</Shelf>}
       {syncError&&<p role="alert">{syncError}</p>}
       {!!episodes.length&&<><h4>Episodes</h4>{episodes.map((f,i)=><React.Fragment key={f.key}>
         {episodes[i-1]?.ep?.season!==f.ep!.season&&<h5>Season {f.ep!.season}</h5>}
