@@ -1,6 +1,7 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="local.hostia.tv" android:versionCode="1" android:versionName="0.1.0">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="local.hostia.tv" android:versionCode="3" android:versionName="0.1.2">
  <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="35"/>
  <uses-permission android:name="android.permission.INTERNET"/>
+ <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
  <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>
  <uses-feature android:name="android.software.leanback" android:required="false"/>
  <application android:label="Hostia TV" android:allowBackup="false" android:usesCleartextTraffic="false" android:icon="@drawable/hostia" android:banner="@drawable/banner" android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen">
@@ -8,5 +9,6 @@
  <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/><category android:name="android.intent.category.LEANBACK_LAUNCHER"/></intent-filter>
  </activity>
  <activity android:name=".Guide" android:screenOrientation="landscape" android:exported="false"/>
+ <provider android:name=".Updates" android:authorities="local.hostia.tv.updates" android:exported="false" android:grantUriPermissions="true"/>
  </application>
 </manifest>

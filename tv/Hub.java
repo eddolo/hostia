@@ -15,15 +15,31 @@ final class Hub {
     final SSLSocketFactory tls;
     final String fingerprint;
     volatile String token="", cookie="";
-    static String address(String raw) throws IOException {
-        String s=raw.trim();
-        if(!s.startsWith("https://")) s="https://"+s;
-        if(!s.matches("https://(?:[0-9.]+|\\[[0-9a-fA-F:]+\\]):4783[24]/?"))
-            throw new Rejected("Enter the IP address and port 47832 or 47834. Leave out any invitation code.");
+    static String normalize(String raw) throws IOException {
+        String s=raw.replace('\u00a0',' ').replace('\uff1a',':').replace('\uff0e','.').trim();
+        if(s.isEmpty())throw new Rejected("Enter the IP address shown on your hub first.");
+        if(s.contains("#")||s.contains("?")||s.contains("@"))
+            throw new Rejected("Use the hub IP only. Leave out invitations, usernames and passwords.");
+        s=s.replaceFirst("(?i)^https://","").replaceFirst("/$","").trim();
+        s=s.replaceAll(" *([.:]) *","$1");
+        String address="(?:[0-9]{1,3}(?:\\.[0-9]{1,3}){3}|\\[[0-9a-fA-F:]+\\])";
+        if(s.matches(address))s+=":47832";
+        if(!s.matches(address+":4783[24]"))
+            throw new Rejected("Check the IP. Use dots between numbers and a colon before port 47832 or 47834.");
+        s="https://"+s;
         URL u=new URL(s);
         String host=u.getHost();
         if(!host.contains(":") && !host.matches("[0-9]{1,3}(\\.[0-9]{1,3}){3}")) throw new Rejected("Check the IP address.");
-        InetAddress ip=InetAddress.getByName(host);
+        if(!host.contains(":")){
+            for(String part:host.split("\\."))
+                if((part.length()>1 && part.startsWith("0")) || Integer.parseInt(part)>255)
+                    throw new Rejected("Check each IP number. Use 0 to 255 without extra leading zeros.");
+        }
+        return "https://"+u.getAuthority();
+    }
+    static String address(String raw) throws IOException {
+        URL u=new URL(normalize(raw));
+        InetAddress ip=InetAddress.getByName(u.getHost());
         if(ip.isAnyLocalAddress()||ip.isMulticastAddress()) throw new Rejected("Check the IP address.");
         return "https://"+u.getAuthority();
     }
@@ -37,10 +53,19 @@ final class Hub {
         public void checkClientTrusted(X509Certificate[] c,String a)throws CertificateException{throw new CertificateException();}
         public X509Certificate[] getAcceptedIssuers(){return new X509Certificate[0];}
     }
+    // Fire OS 7 uses Android 9. Keep the hub on TLS 1.3 even there.
+    private static SSLContext hubTLS()throws Exception{
+        if(android.os.Build.VERSION.SDK_INT>=29)return SSLContext.getInstance("TLSv1.3");
+        try{
+            return SSLContext.getInstance("TLSv1.3",org.conscrypt.Conscrypt.newProvider());
+        }catch(LinkageError|RuntimeException e){
+            throw new Rejected("Could not load TLS 1.3. Check the TV app version and reinstall the signed update.");
+        }
+    }
     Hub(String input)throws Exception {
         origin=address(input);
         Probe probe=new Probe();
-        SSLContext preview=SSLContext.getInstance("TLS");
+        SSLContext preview=hubTLS();
         preview.init(null,new TrustManager[]{probe},null);
         HttpsURLConnection c=(HttpsURLConnection)new URL(origin+"/api/status").openConnection();
         c.setSSLSocketFactory(preview.getSocketFactory());
@@ -59,7 +84,7 @@ final class Hub {
         store.load(null,null);store.setCertificateEntry("hub",cert);
         TrustManagerFactory factory=TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
         factory.init(store);
-        SSLContext context=SSLContext.getInstance("TLS");
+        SSLContext context=hubTLS();
         context.init(null,factory.getTrustManagers(),null);
         tls=context.getSocketFactory();
     }

@@ -23,7 +23,11 @@
 3. In **Security**, configure an authenticator and save your recovery codes. Make a snapshot in **Backups** and copy it off the host.
 4. To share, create a member or viewer under **People**. Use **Connect** and verify the HTTPS certificate fingerprint with the owner before signing in.
 
-## Hostia TV 0.1.0
+## Hostia TV 0.1.2
+
+Fire OS 7 and Android 7–9 use bundled Conscrypt for hub TLS 1.3. The build downloads a SHA-256 pinned Conscrypt Android 2.10.0 AAR from Maven Central. Its license is included in the APK.
+
+On launch, TV checks the GitHub Pages APK once per day after a successful check. Check for updates on Connect or Sign in checks immediately. Update Hostia TV opens the system installer for a newer build signed with the same key. Upgrade 0.1.0 in place with Downloader first. Keep the signing key and increment versionCode for each release.
 
 The separate native Android TV / Fire OS client in tv connects to a shared Hostia hub. Verify the fingerprint, then sign in with a Viewer or Member account. See Help → Hostia TV for remote controls and troubleshooting. This is a local preview. Vega OS requires a different build.
 

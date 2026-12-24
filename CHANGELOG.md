@@ -1,5 +1,15 @@
 # Release history
 
+## Hostia TV 0.1.2
+
+- Add TLS 1.3 for older Android and Fire OS 7 clients and distinguish connection errors.
+
+## Hostia TV 0.1.1
+
+- Check for signed TV updates at launch and on demand, then let the viewer confirm installation in place.
+
+- Keep the entered address on connection failures, remove the misleading sample IP and default to port 47832 for home connections.
+
 ## Hostia TV 0.1.0 · Companion preview for hub 0.37.0
 
 - Native Android TV and Fire OS Cinema player with certificate verification, account pairing, remote navigation, watchlist and progress.

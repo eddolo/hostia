@@ -31,12 +31,18 @@ public final class Cinema extends Activity {
     private LinearLayout panel;
     private TextView message;
     private boolean paused;
+    private Updates.Check updates;
+    private void updateButton(LinearLayout row){
+        updates.attach(button(row,"Check for updates",()->updates.click()));
+    }
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
     protected void onCreate(Bundle state){
         super.onCreate(state);
         prefs=getSharedPreferences("hostia",MODE_PRIVATE);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        updates=new Updates.Check(this);
         connect();
+        updates.start(false);
     }
     private GradientDrawable box(int color){
         GradientDrawable bg=new GradientDrawable();bg.setColor(color);bg.setCornerRadius(dp(10));return bg;
@@ -111,24 +117,35 @@ public final class Cinema extends Activity {
     private void warn(String s){message.setText(s);message.setVisibility(View.VISIBLE);}
     private void help(){startActivity(new Intent(this,Guide.class));}
     private void connect(){
+        connect(prefs.getString("address",""),false);
+    }
+    private void connect(String draft,boolean retry){
         layout(CONNECT,"Watch your own library");
         line("Enter the address shown in the owner’s Network or Internet screen.",16,MUTED);
         line("HUB ADDRESS",13,MINT);
-        EditText input=field("192.168.1.20:47832",prefs.getString("address",""),false);
+        EditText input=field("Enter hub IP",draft,false);
+        input.setSelectAllOnFocus(!retry);
+        input.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        if(retry)input.setSelection(input.length());
+        line("On home Wi-Fi, enter just the IP. Port 47832 is automatic. For Internet sharing, include :47834.",15,MUTED);
         LinearLayout actions=row();
         TextView next=button(actions,"Connect",()->{
             String address=input.getText().toString();
+            try{Hub.normalize(address);}catch(java.io.IOException invalid){
+                warn(invalid instanceof Hub.Rejected?invalid.getMessage():"Check the IP address.");
+                input.setSelectAllOnFocus(false);input.requestFocus();input.setSelection(input.length());return;
+            }
             run("Checking the hub…",()->new Hub(address),result->{
                 hub=result;
                 if(hub.origin.equals(prefs.getString("address",""))&&hub.fingerprint.equals(prefs.getString("pin","")))login();
                 else verify();
-            },this::connect);
+            },()->connect(address,true));
         });
         fields(next,input);
-        button(actions,"Help",this::help);
+        button(actions,"Help",this::help);updateButton(actions);
         if(prefs.contains("address")){
             button(actions,"Forget TV pairing",()->{prefs.edit().clear().apply();connect();});
-            next.setFocusableInTouchMode(true);next.requestFocus();
+            if(retry)input.requestFocus();else{next.setFocusableInTouchMode(true);next.requestFocus();}
         }else input.requestFocus();
         line("Use a member or viewer account. For a shared TV, ask the owner for a dedicated viewer.",15,MUTED);
     }
@@ -171,7 +188,7 @@ public final class Cinema extends Activity {
             },this::login);
         });
         fields(signIn,user,pass,code,factor);
-        button(r,"Change hub",this::connect);button(r,"Help",this::help);
+        button(r,"Change hub",this::connect);button(r,"Help",this::help);updateButton(r);
         line("Use the owner’s five-minute pairing code on first sign-in. Passwords are never saved.",14,MUTED);
         if(user.length()>0)pass.requestFocus();else user.requestFocus();
     }
@@ -185,7 +202,12 @@ public final class Cinema extends Activity {
                 T value=job.call();
                 runOnUiThread(()->{if(id==revision)done.accept(value);});
             }catch(Exception e){
-                String error=e instanceof Hub.Rejected?e.getMessage():"Check the hub address, sharing and network. Reconnect if the certificate changed.";
+                String error=e instanceof Hub.Rejected?e.getMessage():
+                    e instanceof java.net.SocketTimeoutException?"Hub timed out. Check the same home network and allow Hostia in the PC firewall.":
+                    e instanceof java.net.ConnectException?"Cannot reach the hub. Check the address and start Network sharing.":
+                    e instanceof javax.net.ssl.SSLException?"Secure connection failed. Check TV updates and reconnect to verify the hub certificate.":
+                    e instanceof java.security.GeneralSecurityException?"Certificate check failed. Check the TV date and time and reconnect.":
+                    "Check the hub address, sharing and network. ("+e.getClass().getSimpleName()+")";
                 runOnUiThread(()->{if(id==revision){recover.run();warn(error);}});
             }
         });
@@ -325,6 +347,6 @@ public final class Cinema extends Activity {
         return super.dispatchKeyEvent(e);
     }
     protected void onPause(){paused=true;if(player!=null)player.finish(false);super.onPause();}
-    protected void onResume(){super.onResume();paused=false;}
+    protected void onResume(){super.onResume();paused=false;if(updates!=null)updates.resume();}
     protected void onDestroy(){revision++;tasks.shutdown();images.shutdownNow();super.onDestroy();}
 }
