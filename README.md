@@ -1,12 +1,14 @@
 # Hostia
 
+Control Centre → Settings lets the local owner set independent timers for sign-in and sharing. Both default to Never. Temporary internet windows and guest sign-in rules still apply.
+
 Cinema now includes Music on TV and web. Add songs to Drive, use folders for albums, and take your favorites between devices. Music continues during browsing and pauses for a movie. The linked video folder is unchanged.
 
 An owner may explicitly extend a single paired LAN viewer session until it ends. Revoke it from Guest activity.
 
 Hostia Together adds synchronized watch parties, private room codes, TV chat, reactions, QR phone controls and optional direct browser calls. TV gains a featured backdrop and folder browsing.
 
-TV 0.1.6 adds per-video picture shape, automatic folder subtitles, track selection and one-time HTTPS captions. It loads stills while browsing and adds Playback settings, Previous, Next and optional eight-second autoplay.
+TV 0.1.7 adds per-video picture shape, automatic folder subtitles, track selection and one-time HTTPS captions. It loads stills while browsing and adds Playback settings, Previous, Next and optional eight-second autoplay.
 
 Hostia Cast preview in Cinema shares one browser tab silently from the owner’s local Chrome or Edge browser to a signed-in LAN TV with an eight-digit code. Press Back or Stop casting to end.
 
@@ -25,7 +27,7 @@ Hostia Cast preview in Cinema shares one browser tab silently from the owner’s
 | --- | --- |
 | Windows x64 | Extract the ZIP. For encryption, run `Protect Hostia.cmd` first. Use `Start Hardened.cmd` or `Start Hostia.cmd`. Keep the console open. The dashboard uses WebView2. |
 | Linux x86-64 or ARM64 | Extract the matching archive on a compatible Ubuntu 24.04 system. Run `./hostia-hub --protect` for encryption, then `./hostia-hub`. |
-| Docker on Linux amd64 | Run `docker load -i Hostia-0.39.0-Docker-amd64.tar.gz`. Save the supplied Compose file as `compose.yaml`. Run `docker compose run --rm hub --protect` for encryption and then `docker compose run --rm hub`. Preserve the named volume. |
+| Docker on Linux amd64 | Run `docker load -i Hostia-0.40.0-Docker-amd64.tar.gz`. Save the supplied Compose file as `compose.yaml`. Run `docker compose run --rm hub --protect` for encryption and then `docker compose run --rm hub`. Preserve the named volume. |
 | Android 7+ | Verify the APK, install it and create a storage phrase. Tap **Start hub** and **Open dashboard** on the phone. This is a separately signed preview. |
 
 1. Open http://127.0.0.1:47831 on the host. Use **Open dashboard** for first setup on Android. Choose a hub name and create the owner.
@@ -33,11 +35,11 @@ Hostia Cast preview in Cinema shares one browser tab silently from the owner’s
 3. In **Security**, configure an authenticator and save your recovery codes. Make a snapshot in **Backups** and copy it off the host.
 4. To share, create a member or viewer under **People**. Use **Connect** and verify the HTTPS certificate fingerprint with the owner before signing in.
 
-## Hostia TV 0.1.6
+## Hostia TV 0.1.7
 
 Use phone opens a three-minute sign-in request on a verified LAN hub. Scan the QR, enter the separate TV number and sign in from the phone. Existing pairing and authenticator checks still apply. The TV build includes SHA-256 pinned ZXing Core 3.5.3 for QR generation and its Apache 2.0 license.
 
-Hub 0.39.0 watches linked directories for changes. TV Refresh asks for a scan, and the library checks for updates while browsing. Stay signed in optionally restores a valid session on the paired TV.
+Hub 0.40.0 watches linked directories for changes. TV Refresh asks for a scan, and the library checks for updates while browsing. Stay signed in optionally restores a valid session on the paired TV.
 
 TV adapts its in-memory buffer to the bitrate, transfer speed and app heap, shows a live timeline with Up and opens a cover and details page for each title. On supported files the TV can generate a temporary still when no artwork was assigned.
 

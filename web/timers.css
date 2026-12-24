@@ -1,0 +1,11 @@
+.manage form.hubTimers{display:block;width:100%;max-width:850px;text-align:left;background:white;padding:clamp(14px,3vw,30px);border:1px solid #d8e4df;border-radius:18px;margin:18px auto;color:#123632}
+.hubTimers h2{margin:0 0 6px}
+.hubTimers p{font-size:14px;line-height:1.55;color:#45635e;margin:6px 0 14px}
+.hubTimers fieldset{min-width:0;border:1px solid #c7ddd5;border-radius:14px;padding:16px;margin:0}
+.hubTimers .timerChoices{display:grid;gap:15px;margin:20px 0;padding:0;border:0}
+.hubTimers legend{font-weight:700;padding:0 6px}
+.hubTimers .timerChoice{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.manage .hubTimers .timerChoice select,.manage .hubTimers .timerChoice input{width:auto;min-width:0;max-width:100%;padding:10px;border-radius:8px;border:1px solid #b8cfc7;background:white;color:#183831;font:inherit}
+.manage .hubTimers .timerChoice input{width:100px}
+.manage .hubTimers button{background:#047767;color:white;border-radius:10px;padding:12px 20px}
+.hubTimers [role=status]{display:inline-block;padding:10px;font-size:14px}

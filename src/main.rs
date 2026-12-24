@@ -1,3 +1,4 @@
+mod timeouts;
 mod paths;
 mod beacon;
 mod discovery;
@@ -56,10 +57,11 @@ struct Status {
 #[derive(Serialize)]
 struct Profile { name:String, user:String, storage:String,role:String }
 #[derive(Clone)]
-struct Principal {trusted:bool,audio:Option<cinema::Playback>,playback:Option<cinema::Playback>,seen:Instant,ip:Option<std::net::IpAddr>,user:String,role:String,created:Instant,browser:Option<String>,remote:bool}
+struct Principal {timer:timeouts::Timer,trusted:bool,audio:Option<cinema::Playback>,playback:Option<cinema::Playback>,seen:Instant,ip:Option<std::net::IpAddr>,user:String,role:String,created:Instant,browser:Option<String>,remote:bool}
 const FORBIDDEN:Failure=(StatusCode::FORBIDDEN,"Access denied.");
 impl Principal{
     fn live(&self)->bool{
+        if !self.remote&&self.role=="owner"{return self.timer.live()}
         self.created.elapsed()<Duration::from_secs(3600)||
         (self.trusted&&self.remote&&self.role=="viewer"&&self.ip.is_none()&&self.browser.is_some())
     }
@@ -148,6 +150,8 @@ async fn authenticate(h:Shared,input:Credentials,setup:bool,headers:HeaderMap)->
             let db=h.db.lock().map_err(|_|INTERNAL)?;
             factor::login(&db,user,input.factor.as_deref().unwrap_or(""))?;
         }
+        let db=h.db.lock().map_err(|_|INTERNAL)?;
+        let limit=timeouts::load(&db)?.owner;
         // Keep registration and session creation atomic with revoke and stop-sharing.
         let mut net=h.network.lock().map_err(|_|INTERNAL)?;
         if h.security.locked() && (remote||role!="owner"){return Err(security::BLOCKED)}
@@ -172,7 +176,10 @@ async fn authenticate(h:Shared,input:Credentials,setup:bool,headers:HeaderMap)->
         }
         h.attempts.lock().map_err(|_|INTERNAL)?.retain(|e|e.1!=remote);
         let token=pairing::random(32);
-        h.sessions.lock().map_err(|_|INTERNAL)?.insert(token.clone(),Principal{trusted:false,audio:None,playback:None,seen:Instant::now(),ip,created:Instant::now(),role,user:user.into(),remote,browser});
+        if let Some(n)=net.as_mut(){n.timer.touch()}
+        let mut sessions=h.sessions.lock().map_err(|_|INTERNAL)?;
+        sessions.retain(|_,p|p.live());
+        sessions.insert(token.clone(),Principal{timer:timeouts::Timer::new(limit),trusted:false,audio:None,playback:None,seen:Instant::now(),ip,created:Instant::now(),role,user:user.into(),remote,browser});
         Ok((response,Json(Session{token})))
     }).await.map_err(|_|INTERNAL)?;
     if remote && matches!(&result,Err((StatusCode::UNAUTHORIZED,_))){
@@ -310,6 +317,7 @@ fn router(h:Shared,lan:Option<(String,internet::Gate,String)>)->Router{
             .route("/api/internet/adapter",post(internet::adapter))
             .route("/api/internet/guests",post(internet::change))
             .route("/api/internet/forward",post(pcp::create))
+            .route("/api/timeouts",get(timeouts::read).post(timeouts::save))
             .route("/api/network",post(network::switch))
             .route("/api/discovery",get(discovery::status).post(discovery::change))
             .route("/api/devices",get(pairing::list).post(pairing::issue))
@@ -323,6 +331,7 @@ fn router(h:Shared,lan:Option<(String,internet::Gate,String)>)->Router{
             discard_small(req).await;
             StatusCode::NOT_FOUND
         })
+        .route("/api/activity",post(timeouts::activity))
         .route("/",get(||async{Html(include_str!("../dist/index.html"))}))
         .route("/app.js",get(||async{([("content-type","text/javascript")],include_str!("../dist/app.js"))}))
         .route("/app.css",get(||async{([("content-type","text/css")],include_str!("../dist/app.css"))}))

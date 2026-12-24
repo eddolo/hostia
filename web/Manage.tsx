@@ -1,3 +1,4 @@
+import {Timers,useActivity} from "./Timers";
 import {Photos} from "./Photos";
 import {Cinema,History} from "./Cinema";
 import "./home.css";
@@ -22,14 +23,14 @@ type Guest={ip:string,viewer:boolean};
 type Library={locked:boolean,files:Item[],users:Person[],used:number,quota:number,adapters:string[],network:null|{guests:Guest[],persistent:boolean,behind_router:boolean,forwarding:null|{router:string,seconds:number,failed:boolean,renewals:number},guest:string|null,bind:string,remaining:number|null,pairing:boolean,url:string,fingerprint:string}};
 const size=(n:number)=>n<1024?n+" B":n<1048576?(n/1024).toFixed(1)+" KiB":(n/1048576).toFixed(2)+" MiB";
 const apps=[
- {title:"Cinema",icon:Clapperboard,caption:"Movies & series",color:"plum"},
+ {title:"Cinema",icon:Clapperboard,caption:"Movies, series & music",color:"plum"},
  {title:"Drive",icon:FolderOpen,caption:"Your folders",color:"ocean"},
  {title:"Photos",icon:Images,caption:"Photo library",color:"coral"},
  {title:"Chat",icon:MessagesSquare,caption:"Conversations",color:"mint"},
  {title:"Sites",icon:PanelsTopLeft,caption:"Published pages",color:"indigo"},
  {title:"Files",icon:Files,caption:"Shared with everyone",color:"amber"}
 ];
-const controls=["People","Connect","Network","Internet","Backups"];
+const controls=["People","Connect","Network","Internet","Backups","Settings"];
 export function Manage({logout,name,overview,url,user,role,auth,onNetwork,windows,android}:{logout:()=>void,name:string,overview:React.ReactNode,android:boolean,windows:boolean,user:string,url:string,role:string,auth:()=>Record<string,string>,onNetwork:(x:boolean)=>void}){
  const cinemaQueue=React.useRef(Promise.resolve());
  const history=React.useRef<History>(new Map());
@@ -48,6 +49,7 @@ export function Manage({logout,name,overview,url,user,role,auth,onNetwork,window
    if(!r.ok)throw Error(r.status===413?"This file exceeds 8 MiB.":await r.text()||"Unable to complete request.");
    return r;
  }
+ useActivity(request);
  async function load(){
    const data:Library=await (await request("library")).json();
    set(data);if(owner)onNetwork(!!data.network);
@@ -124,9 +126,10 @@ export function Manage({logout,name,overview,url,user,role,auth,onNetwork,window
  {lib.files.slice(0,3).map(item=><button key={item.id} disabled={busy} onClick={()=>download(item)} aria-label={"Download "+item.name}><Files size={18}/><div>{item.name}<p>{item.author} · {size(item.size)}</p></div><Download size={16}/></button>)}</div>}
  </>}
  {admin&&<nav className="centre" aria-label="Control Centre">{controls.map((t,i)=>{
-   const Icon=[Users,Route,Wifi,Globe,Database][i];
+   const Icon=[Users,Route,Wifi,Globe,Database,SlidersHorizontal][i];
    return <button key={t} aria-pressed={page===t} disabled={busy||!!locked&&["Connect","Network","Internet"].includes(t)} onClick={()=>go(t)}><Icon size={17}/>{t}</button>
  })}</nav>}
+ {owner&&page==="Settings"&&<Timers request={request}/>}
  {page==="Control Centre"&&overview}
  {owner&&lib&&page==="Control Centre"&&<details className="firstSteps" open={!lib.files.length&&!lib.users.length}>
  <summary>Get started with Hostia</summary>

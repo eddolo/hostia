@@ -5,7 +5,7 @@ use axum_server::{Handle,tls_rustls::RustlsConfig};
 use sha2::{Digest,Sha256};
 #[derive(Clone,Serialize)]
 pub struct Info {pub guests:Vec<internet::Guest>,pub persistent:bool,pub forwarding:Option<pcp::Status>,pub behind_router:bool,pub url:String,pub fingerprint:String,pub pairing:bool,pub guest:Option<IpAddr>,pub bind:IpAddr,pub remaining:Option<u64>}
-pub struct Network {pub public:IpAddr,pub lease:Option<pcp::Forwarding>,pub scope:Scope,pub announcement:Option<discovery::Announcement>,pub info:Info,pub registry:pairing::Registry,pub cast:cast::Rooms,pub tv:tv_login::Requests,stop:Handle<SocketAddr>}
+pub struct Network {pub timer:timeouts::Timer,pub public:IpAddr,pub lease:Option<pcp::Forwarding>,pub scope:Scope,pub announcement:Option<discovery::Announcement>,pub info:Info,pub registry:pairing::Registry,pub cast:cast::Rooms,pub tv:tv_login::Requests,stop:Handle<SocketAddr>}
 #[derive(Deserialize)]
 pub struct Switch {ip:Option<Ipv4Addr>,pairing:Option<bool>}
 pub fn adapters()->Vec<if_addrs::Ifv4Addr>{
@@ -51,6 +51,8 @@ pub async fn listen(h:Shared,ip:IpAddr,public:IpAddr,scope:Scope,port:u16,pairin
     let der=key.cert.der().to_vec();
     let fingerprint=Sha256::digest(&der).iter().map(|v|format!("{v:02X}")).collect::<Vec<_>>().join(":");
     let config=RustlsConfig::from_der(vec![der],key.signing_key.serialize_der()).await.map_err(|_|INTERNAL)?;
+    let db=h.db.lock().map_err(|_|INTERNAL)?;
+    let limit=timeouts::load(&db)?.sharing;
     let mut guard=h.network.lock().map_err(|_|INTERNAL)?;
     if h.security.locked(){return Err(security::BLOCKED)}
     if guard.is_some(){return Err((StatusCode::CONFLICT,"Stop sharing before changing adapters."))}
@@ -77,7 +79,8 @@ pub async fn listen(h:Shared,ip:IpAddr,public:IpAddr,scope:Scope,port:u16,pairin
             timer.shutdown();
         });
     }
-    *guard=Some(Network{public,lease:None,scope,announcement:None,info,stop,registry:pairing::Registry::default(),cast:Default::default(),tv:Default::default()});
+    timeouts::monitor(&h,fingerprint.clone());
+    *guard=Some(Network{timer:timeouts::Timer::new(limit),public,lease:None,scope,announcement:None,info,stop,registry:pairing::Registry::default(),cast:Default::default(),tv:Default::default()});
     let state=h.clone();
     tokio::spawn(async move{
         let _=server.serve(app.into_make_service_with_connect_info::<SocketAddr>()).await;

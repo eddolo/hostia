@@ -1,5 +1,10 @@
 # Release history
 
+## Hostia 0.40.0 and Hostia TV 0.1.7
+
+- Local owners can set independent sign-in and sharing timers in Control Centre → Settings. Neither ends automatically by default. Guest and temporary internet limits still apply.
+- Browser and TV input and playback count toward idle timers. Background checks do not.
+
 ## 0.39.0 · Music and TV 0.1.6
 
 - Browse your own Drive and Shared Files audio inside Cinema. Search, filter folders, like songs across devices, shuffle, repeat, seek and play a queue.

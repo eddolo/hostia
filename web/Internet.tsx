@@ -75,7 +75,7 @@ export function Internet({request,reload,accounts}:Props){
     <label>Access duration<select value={persistent?"continuous":"hour"} onChange={e=>{keep(e.target.value==="continuous");agree(false)}}>
       <option value="hour">One hour</option><option value="continuous">Until stopped</option>
     </select></label>
-    {persistent&&<p>Sharing continues after sign-out and closing the dashboard. Stop it here before changing networks. A hub restart turns sharing off. Account sessions still expire after one hour.</p>}
+    {persistent&&<p>Sharing continues after sign-out and closing the dashboard. Stop it here before changing networks. A hub restart turns sharing off. Guest sessions still expire after one hour. An automatic sharing timer in Settings can stop access sooner.</p>}
     <label className="consent"><input type="checkbox" disabled={busy||!guest.trim()} checked={ok} onChange={e=>agree(e.target.checked)}/>I want to open the HTTPS listener {persistent?"until I stop sharing or the hub exits":"for one hour"}. I will remove any router or firewall rule afterwards.</label>
     <button type="button" className="primary" disabled={busy||!guest.trim()||!ok} onClick={()=>check(true)}>Start direct access</button></>:<p>First create an enabled Member or Viewer under People.</p>}
    </div>}

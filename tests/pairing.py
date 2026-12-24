@@ -61,6 +61,19 @@ grant,tv_cookie=call('tv/poll',proof,remote=True)
 assert grant['user']=='reader' and tv_cookie.startswith('__Host-hostia-')
 assert call('status',token=grant['token'],remote=True)[0]['profile']['role']=='viewer'
 viewer=grant['token']
+# Automatic timers belong to the local owner. Guests can only signal their own activity.
+limits=call("timeouts",token=admin)[0]
+assert limits["owner"]["mode"]==limits["sharing"]["mode"]=="never"
+call("timeouts",status=403)
+call("timeouts",token=viewer,status=404,remote=True)
+call("timeouts",limits,viewer,404,remote=True)
+call("activity",{},status=403,remote=True)
+call("activity",{},viewer,204,remote=True)
+call("timeouts",dict(limits,sharing=dict(mode="fixed",minutes=0)),admin,400)
+updated=dict(limits,owner=dict(mode="idle",minutes=10))
+call("timeouts",updated,admin,204)
+assert call("timeouts",token=admin)[0]==updated
+call("timeouts",limits,admin,204)
 approval_id=next(d["id"] for d in call("devices",token=admin)[0] if d["user"]=="reader" and d["sessions"]==1)
 call("trust-viewer",dict(id=approval_id),viewer,404,remote=True)
 call("trust-viewer",dict(id=approval_id),admin,204)

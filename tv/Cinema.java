@@ -1112,7 +1112,20 @@ public final class Cinema extends Activity {
         if(player!=null&&player.key(e))return true;
         return super.dispatchKeyEvent(e);
     }
-    protected void onPause(){paused=true;pauseAudio();if(page==NEXT)details();if(page==CAST)endCast();if(pending!=null)cancelPhone();browser.removeCallbacks(poll);if(player!=null)player.finish(false);super.onPause();}
-    protected void onResume(){super.onResume();paused=false;if(updates!=null)updates.resume();schedulePoll();browser.postDelayed(fillPosters,300);}
+    private long lastInput;
+    private final Runnable activityPulse=new Runnable(){
+        public void run(){
+            if(paused)return;
+            Hub h=hub;
+            if(h!=null&&!h.token.isEmpty()&&(lastInput!=0||player!=null&&player.running()||readySong&&radio.isPlaying())){
+                lastInput=0;
+                tasks.execute(()->{try{h.api("activity",new JSONObject());}catch(Exception ignored){}});
+            }
+            browser.postDelayed(this,10000);
+        }
+    };
+    public void onUserInteraction(){super.onUserInteraction();lastInput=SystemClock.elapsedRealtime();}
+    protected void onPause(){browser.removeCallbacks(activityPulse);paused=true;pauseAudio();if(page==NEXT)details();if(page==CAST)endCast();if(pending!=null)cancelPhone();browser.removeCallbacks(poll);if(player!=null)player.finish(false);super.onPause();}
+    protected void onResume(){super.onResume();paused=false;browser.postDelayed(activityPulse,10000);if(updates!=null)updates.resume();schedulePoll();browser.postDelayed(fillPosters,300);}
     protected void onDestroy(){stopAudio();if(preview!=null)preview.close();revision++;tasks.shutdown();images.shutdownNow();super.onDestroy();}
 }
