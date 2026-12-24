@@ -28,12 +28,12 @@ run("python","tools/notices.py")
 for folder in [portable,output]:
     shutil.copyfile(Path("dist")/guide,folder/guide)
 shutil.copyfile("README.md",portable/"README.txt")
-for name in ["Start Hostia.cmd","Start Hardened.cmd","Protect Hostia.cmd","Check backup.cmd","LICENSE","STORAGE-NOTICES.txt"]:
+for name in ["Start Hostia.cmd","Start Hardened.cmd","Start Cinema.cmd","Protect Hostia.cmd","Check backup.cmd","LICENSE","STORAGE-NOTICES.txt"]:
     shutil.copyfile(root/name,portable/name)
 package=output/f"Hostia-{version}-Windows.zip"
 prefix=f"Hostia-{version}/"
 with zipfile.ZipFile(package,"w",zipfile.ZIP_DEFLATED) as z:
-    for n in ["hostia-hub.exe","hostia-desktop.exe","README.txt","Start Hostia.cmd","Start Hardened.cmd","Protect Hostia.cmd","Check backup.cmd","LICENSE","STORAGE-NOTICES.txt","QR-NOTICES.txt",guide]:
+    for n in ["hostia-hub.exe","hostia-desktop.exe","README.txt","Start Hostia.cmd","Start Hardened.cmd","Start Cinema.cmd","Protect Hostia.cmd","Check backup.cmd","LICENSE","STORAGE-NOTICES.txt","QR-NOTICES.txt",guide]:
         z.write(portable/n,prefix+n)
 with zipfile.ZipFile(package) as z:
     assert z.testzip() is None

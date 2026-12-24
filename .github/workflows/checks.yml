@@ -25,6 +25,7 @@ jobs:
       - run: cargo build --locked
       - run: python3 tests/backups.py
       - run: python3 tests/drive.py
+      - run: python3 tests/media.py
       - run: python3 tools/notices.py
       - uses: actions/upload-artifact@v4
         with:
@@ -51,6 +52,7 @@ jobs:
       - run: npm ci
       - run: npm run release
       - run: python tests/drive.py
+      - run: python tests/media.py
       - uses: actions/upload-artifact@v4
         with:
           name: windows-preview

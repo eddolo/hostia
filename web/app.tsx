@@ -1,3 +1,4 @@
+import {Hubs} from "./Hubs";
 import {useInvitation,Invitation} from "./Invitation";
 import {Nearby} from "./Nearby";
 import {Help} from "./Help";
@@ -5,7 +6,7 @@ import {Manage} from "./Manage";
 import "./setup.css";
 import React,{useState,useEffect,useRef} from "react";
 import {createRoot} from "react-dom/client";
-import {Server, LockKeyhole, Copy, Activity, RefreshCw, Clock3, Monitor, ArrowRight, ShieldCheck, LogOut} from "lucide-react";
+import {Server, LockKeyhole, Copy, Activity, RefreshCw, Clock3, Monitor, ArrowRight} from "lucide-react";
 import "./app.css";
 import "./alpha.css";
 
@@ -37,15 +38,15 @@ function App(){
      const info:Hub=await res.json();
      if(!res.ok||info.service!=="hostia-hub"||info.address!=="127.0.0.1:47831")throw Error();
      if(pending.current!==controller)return;
-     if(info.version!=="0.30.0"){
-       setOffline("An older hub is running. Stop it and start Hostia 0.30.");return;
+     if(info.version!=="0.37.0"){
+       setOffline("An older hub is running. Stop it and start Hostia 0.37.");return;
      }
      if(!info.profile&&session.current){
        session.current="";setError("Your session ended. Sign in again.");
      }
      network(info.sharing);setHub(info);setMs(Math.max(1,Math.round(performance.now()-start)));setOffline("");
    }catch{
-     if(pending.current===controller)setOffline("Check the hub console on the host PC. If protection is on, unlock it there. This window reconnects automatically.");
+     if(pending.current===controller)setOffline(remote?"The hub is not responding. Check your connection or contact the owner. This page will retry.":"Check the hub console on the host PC. If protection is on, unlock it there. This window reconnects automatically.");
    }finally{
      clearTimeout(timeout);
      if(pending.current===controller)pending.current=null;
@@ -101,10 +102,10 @@ function App(){
  }
  const profile=hub?.profile;
  const first=hub&&!hub.configured&&step===1;
- return <><header><div><b><Server/> Hostia <small className="alpha">ALPHA</small></b><span><LockKeyhole size={15}/> {remote?"HTTPS guest":offline?"Disconnected":sharing?"Sharing on":"Local dashboard"}</span><Help/></div></header>
- <main><section><div><small>{profile?"SERVER OVERVIEW":hub?.configured?"ACCOUNT":"LOCAL SETUP"}</small>
+ return <><header><div><b><Server/> Hostia <small className="alpha">ALPHA</small></b><span><LockKeyhole size={15}/> {remote?"HTTPS guest":offline?"Disconnected":sharing?"Sharing on":"Local dashboard"}</span><Hubs/><Help/></div></header>
+ <main className={profile?"inside":""}>{(!profile||offline)&&<section><div><small>{hub?.configured?"ACCOUNT":"LOCAL SETUP"}</small>
  <h1>{profile?.name||"Local hub"}</h1></div>
- <div className="control"><Nearby/><span role="status">{receipt}</span><button type="button" disabled={checking} onClick={check}><RefreshCw size={15}/> {checking?"Checking…":"Check now"}</button></div></section>
+ <div className="control"><Nearby/><span role="status">{receipt}</span><button type="button" disabled={checking} onClick={check}><RefreshCw size={15}/> {checking?"Checking…":"Check now"}</button></div></section>}
  {offline||!hub?<article className="waiting"><div><h2>{offline?"Hub unavailable":"Checking the hub…"}</h2><p>{offline||"Connecting to this PC."}</p></div></article>:
  !profile?<div className="setup"><article><div><span className="badge"><i/>Online</span>
  <h2>{hub.configured?"Welcome back":"Your own server"}</h2><p>{hub.configured?(remote?"Use a member or viewer account.":"Sign in to your hub."):"Start locally. You decide when to share and who can connect."}</p></div>
@@ -127,17 +128,17 @@ function App(){
  {error&&<p role="alert">{error}</p>}
  <section>{!first&&!hub.configured&&<button type="button" onClick={()=>{setStep(1);setError("")}}>Back</button>}
  <button className="primary" type="submit" disabled={saving||!!invite.link&&!!invite.message}>{saving?"Please wait…":first?"Continue":hub.configured?"Sign in":"Create hub"}<ArrowRight size={17}/></button></section></form></div>:
- <><article><div><span className="badge"><i/>Online</span><h2>Hostia is running</h2><p>Closing this dashboard leaves the server running.</p></div>
+ <> <Manage logout={logout} name={profile.name} overview={profile.role==="owner"? <> <section><h3>Server overview</h3><div className="control"><Nearby/><button disabled={checking} onClick={check}>Check now</button>{receipt}</div></section><article><div><span className="badge"><i/>Online</span><h2>Hostia is running</h2><p>Closing this dashboard leaves the server running.</p></div>
  <div className="rack" aria-hidden="true"><div/><div/><div/></div></article>
  <div className="cards"><aside><label><Clock3/> Server uptime</label><strong>{duration(hub.uptime)}</strong></aside>
  <aside><label><Activity/> Response time</label><strong>{ms} ms</strong></aside>
  <aside><label><Monitor/> Server process · {hub.platform}</label><strong>PID {hub.pid}</strong></aside></div>
- <Manage android={hub.platform==="android"} windows={hub.platform==="windows"} user={profile.user} url={url} role={profile.role} auth={headers} onNetwork={network}/>
  <footer><section><div><h3>Dashboard address</h3><code>{url}</code></div><button onClick={copy}><Copy size={15}/>{copied||"Copy address"}</button></section>
  {profile.storage&&<p>Database location<br/><code>{profile.storage}</code></p>}
+</footer></>:null} android={hub.platform==="android"} windows={hub.platform==="windows"} user={profile.user} url={url} role={profile.role} auth={headers} onNetwork={network}/>
  {remote&&hub.pairing&&<p>This browser stays paired after sign-out. Ask the owner to revoke access on a shared device.</p>}
- <section className="admin"><span><ShieldCheck size={20}/>{profile.user} · {profile.role}</span><button onClick={logout}><LogOut size={15}/>Sign out</button></section></footer></>}
- <section className="meta"><span>Hostia {hub?"v"+hub.version:""}</span>Checks every 3 seconds</section>
+</>}
+ <section className="meta"><span>Hostia {hub?"v"+hub.version:""}</span>{(!profile||profile.role==="owner")&&"Checks every 3 seconds"}</section>
  </main></>
 }
 createRoot(document.getElementById("root")!).render(<App/>);

@@ -18,7 +18,7 @@ fn store(db:&mut Connection,name:&str,bytes:&[u8])->Result<&'static str,Failure>
     };
     if tx.query_row("SELECT EXISTS(SELECT 1 FROM grants WHERE folder=?1)",[folder],|r|r.get::<_,bool>(0)).map_err(|_|INTERNAL)?{return Ok("SHARED")}
     if tx.query_row("SELECT EXISTS(SELECT 1 FROM photo_hashes JOIN documents ON doc=id WHERE folder=?1 AND digest=?2)",params![folder,digest],|r|r.get::<_,bool>(0)).map_err(|_|INTERNAL)?{return Ok("DUPLICATE")}
-    let (cap,used,count):(i64,i64,i64)=tx.query_row("SELECT cap,(SELECT coalesce(sum(size),0) FROM documents WHERE folder=?1),(SELECT count(*) FROM documents) FROM folders WHERE id=?1",[folder],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?))).map_err(|_|INTERNAL)?;
+    let (cap,used,count):(i64,i64,i64)=tx.query_row("SELECT cap,(SELECT coalesce(sum(size+coalesce(length(image),0)),0) FROM documents LEFT JOIN cinema_covers ON drive=1 AND video=documents.id WHERE folder=?1),(SELECT count(*) FROM documents) FROM folders WHERE id=?1",[folder],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?))).map_err(|_|INTERNAL)?;
     let len=bytes.len() as i64;
     if count>=4096 || (cap>0 && used+len>cap*1048576) || storage::used(&tx)?+len>storage::quota(&tx)?*1048576{return Ok("FULL")}
     tx.execute("INSERT INTO documents(folder,name,author,size,received) VALUES(?1,?2,?3,?4,?4)",params![folder,name,owner,len]).map_err(|_|INTERNAL)?;

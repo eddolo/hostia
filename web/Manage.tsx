@@ -1,5 +1,7 @@
 import {Photos} from "./Photos";
-import {Images} from "lucide-react";
+import {Cinema,History} from "./Cinema";
+import "./home.css";
+import {Clapperboard,Images,House,LogOut,LayoutGrid,SlidersHorizontal,ChevronRight,PlayCircle,Files} from "lucide-react";
 import {Drive} from "./Drive";
 import {Factor} from "./Factor";
 import {Security} from "./Security";
@@ -19,11 +21,22 @@ type Item={id:number,name:string,author:string,size:number};
 type Guest={ip:string,viewer:boolean};
 type Library={locked:boolean,files:Item[],users:Person[],used:number,quota:number,adapters:string[],network:null|{guests:Guest[],persistent:boolean,behind_router:boolean,forwarding:null|{router:string,seconds:number,failed:boolean,renewals:number},guest:string|null,bind:string,remaining:number|null,pairing:boolean,url:string,fingerprint:string}};
 const size=(n:number)=>n<1024?n+" B":n<1048576?(n/1024).toFixed(1)+" KiB":(n/1048576).toFixed(2)+" MiB";
-export function Manage({url,user,role,auth,onNetwork,windows,android}:{android:boolean,windows:boolean,user:string,url:string,role:string,auth:()=>Record<string,string>,onNetwork:(x:boolean)=>void}){
+const apps=[
+ {title:"Cinema",icon:Clapperboard,caption:"Movies & series",color:"plum"},
+ {title:"Drive",icon:FolderOpen,caption:"Your folders",color:"ocean"},
+ {title:"Photos",icon:Images,caption:"Photo library",color:"coral"},
+ {title:"Chat",icon:MessagesSquare,caption:"Conversations",color:"mint"},
+ {title:"Sites",icon:PanelsTopLeft,caption:"Published pages",color:"indigo"},
+ {title:"Files",icon:Files,caption:"Shared with everyone",color:"amber"}
+];
+const controls=["People","Connect","Network","Internet","Backups"];
+export function Manage({logout,name,overview,url,user,role,auth,onNetwork,windows,android}:{logout:()=>void,name:string,overview:React.ReactNode,android:boolean,windows:boolean,user:string,url:string,role:string,auth:()=>Record<string,string>,onNetwork:(x:boolean)=>void}){
+ const cinemaQueue=React.useRef(Promise.resolve());
+ const history=React.useRef<History>(new Map());
  const owner=role==="owner";
  const [deleting,ask]=useState<number|null>(null);
  const [path,choose]=useState(""),[ready,advance]=useState(false);
- const [page,select]=useState("Files"),[lib,set]=useState<Library>(),[busy,wait]=useState(false);
+ const [page,select]=useState("Home"),[lib,set]=useState<Library>(),[busy,wait]=useState(false);
  const [error,fail]=useState(""),[notice,tell]=useState(""),[ip,address]=useState("");
  const locked=owner&&lib?.locked;
  const wizard=page==="Connect"&&!locked;
@@ -31,7 +44,7 @@ export function Manage({url,user,role,auth,onNetwork,windows,android}:{android:b
  const step=lib?.network?4:!path?1:!ready||!count?2:3;
  const tab=locked&&["Connect","Network","Internet"].includes(page)?"Security":!wizard?page:step===4?"Network":step===3?path:step===2?"People":"Connect";
  async function request(path:string,init:RequestInit={}){
-   const r=await fetch(url+"/api/"+path,{...init,headers:{...auth(),...init.headers},signal:init.signal?AbortSignal.any([init.signal,AbortSignal.timeout(10000)]):AbortSignal.timeout(30000)});
+   const r=await fetch(url+"/api/"+path,{...init,headers:{...auth(),...init.headers},signal:path==="cinema/folder"?init.signal:init.signal?AbortSignal.any([init.signal,AbortSignal.timeout(10000)]):AbortSignal.timeout(30000)});
    if(!r.ok)throw Error(r.status===413?"This file exceeds 8 MiB.":await r.text()||"Unable to complete request.");
    return r;
  }
@@ -76,19 +89,54 @@ export function Manage({url,user,role,auth,onNetwork,windows,android}:{android:b
      setTimeout(()=>URL.revokeObjectURL(link.href),30000)
    });
  }
- return <div className="manage">
- {owner&&lib&&<details className="firstSteps" open={!lib.files.length&&!lib.users.length&&page==="Files"}>
+ const [menu,expand]=useState(false);
+ const [unfinished,countFilms]=useState(0);
+ useEffect(()=>{
+   if(page!=="Home")return;
+   let alive=true;
+   countFilms(0);
+   cinemaQueue.current.then(()=>request("cinema/progress")).then(r=>r.json()).then(rows=>{if(alive)countFilms(rows.length)}).catch(()=>{});
+   return ()=>{alive=false}
+ },[page]);
+ function go(t:string){
+   if(busy)return;
+   ask(null);choose("");advance(false);expand(false);select(t);run(load);
+   window.scrollTo(0,0)
+ }
+ const home=page==="Home",admin=owner&&(controls.includes(page)||page==="Control Centre");
+ return <div className={"manage shell"+(home?" landing":"")} onKeyDown={e=>{if(e.key==="Escape"&&menu)expand(false)}}>
+ <div className="identity"><div><small>{home?(owner?"YOUR HUB":"CONNECTED TO"):name}</small><h1>{home?name:page}</h1></div><div className="userBadge"><span>{user} · {role}</span><button onClick={logout}><LogOut size={15}/>Sign out</button></div></div>
+ <div className="switcher">
+ <nav aria-label="Hub navigation">
+ <button disabled={busy} aria-pressed={home&&!menu} onClick={()=>go("Home")}><House size={18}/>Home</button>
+ <button aria-expanded={menu} aria-controls="appMenu" onClick={()=>expand(!menu)}><LayoutGrid size={18}/>Apps</button>
+ <button disabled={busy} aria-pressed={page==="Security"} onClick={()=>go("Security")}><ShieldCheck size={18}/>Security</button>
+ {owner&&<button disabled={busy} aria-pressed={admin} onClick={()=>go("Control Centre")}><SlidersHorizontal size={18}/>Control Centre</button>}
+ </nav>
+ <div hidden={!menu} id="appMenu">{menu&&<div className="quickApps">{apps.map(({title,icon:Icon})=><button disabled={busy} key={title} onClick={()=>go(title)} aria-pressed={page===title}><Icon size={17}/>{title}</button>)}</div>}</div>
+ </div>
+ {home&&!menu&&<>
+ <div className="homeIntro"><h2>Welcome, {user}</h2><p>{role==="viewer"?"Browse what’s shared with you.":"Choose an app to get started."}</p></div>
+ <div className="launchGrid">{apps.map(({title,icon:Icon,caption,color})=><button key={title} className={color} aria-label={title} disabled={busy} onClick={()=>go(title)}>
+ <span><Icon size={27}/></span><div>{title}<p>{caption}</p></div><ChevronRight size={16}/></button>)}</div>
+ {unfinished>0&&<button className="continueRow" disabled={busy} onClick={()=>go("Cinema")}><PlayCircle size={20}/>Continue watching · {unfinished} in progress<ChevronRight size={16}/></button>}
+ {lib&&lib.files.length>0&&<div className="latest"><section><h3>Recently shared</h3><button disabled={busy} onClick={()=>go("Files")}>View all</button></section>
+ {lib.files.slice(0,3).map(item=><button key={item.id} disabled={busy} onClick={()=>download(item)} aria-label={"Download "+item.name}><Files size={18}/><div>{item.name}<p>{item.author} · {size(item.size)}</p></div><Download size={16}/></button>)}</div>}
+ </>}
+ {admin&&<nav className="centre" aria-label="Control Centre">{controls.map((t,i)=>{
+   const Icon=[Users,Route,Wifi,Globe,Database][i];
+   return <button key={t} aria-pressed={page===t} disabled={busy||!!locked&&["Connect","Network","Internet"].includes(t)} onClick={()=>go(t)}><Icon size={17}/>{t}</button>
+ })}</nav>}
+ {page==="Control Centre"&&overview}
+ {owner&&lib&&page==="Control Centre"&&<details className="firstSteps" open={!lib.files.length&&!lib.users.length}>
  <summary>Get started with Hostia</summary>
  <p>Try the alpha with test data. Keep originals and a separate backup. Sharing starts off.</p>
  <div>{[["Drive","01","Store a private file"],["Security","02","Protect your account"],["Backups","03","Make a backup"],["Connect","04","Invite someone"]].map(([t,n,title])=><button key={t} type="button" disabled={busy||!!locked&&t==="Connect"} onClick={()=>{ask(null);choose("");advance(false);select(t);run(load)}}><small>{n}</small>{title}</button>)}</div>
  </details>}
- <nav>{(owner?["Files","Chat","People","Network","Backups","Internet","Connect","Sites","Security","Drive","Photos"]:["Files","Chat","Sites","Security","Drive","Photos"]).map((t,i)=>{
-   const Icon=t==="Photos"?Images:t==="Drive"?FolderOpen:t==="Security"?ShieldCheck:t==="Sites"?PanelsTopLeft:[FolderOpen,MessagesSquare,Users,Wifi,Database,Globe,Route][i];
-   return <button key={t} type="button" aria-pressed={page===t} disabled={busy||!!locked&&["Connect","Network","Internet"].includes(t)} onClick={()=>{ask(null);choose("");advance(false);select(t);run(load)}}><Icon size={17}/>{t}</button>
- })}{tab!=="Photos"&&tab!=="Drive"&&tab!=="Security"&&tab!=="Backups"&&tab!=="Chat"&&tab!=="Sites"&&<button className="reload" aria-label="Refresh list" disabled={busy} onClick={()=>run(load,"Updated")}><RefreshCw size={16}/></button>}</nav>
+ {!home&&["Files","People","Network","Internet","Connect"].includes(page)&&<button className="reload" aria-label="Refresh list" disabled={busy} onClick={()=>run(load,"Updated")}><RefreshCw size={16}/></button>}
  {error&&<p role="alert">{error}</p>}{(busy||notice)&&<p role="status">{busy?"Working…":notice}</p>}
  {locked&&<p className="lockBanner">Lockdown is on. Guest sign-ins and sharing are blocked. Open Security to unlock.</p>}
- {lib&&<fieldset disabled={busy}>
+ {lib&&!home&&<fieldset disabled={busy}>
  {tab==="Security"&&<Factor request={request} user={user}/>}
  {owner&&tab==="Security"&&<Security request={request} reload={load}/>}
  {wizard&&<div className="wizard">
@@ -117,6 +165,7 @@ export function Manage({url,user,role,auth,onNetwork,windows,android}:{android:b
      <p>Stopping sharing disconnects all guests and clears approvals.</p>
    </>}
  </div>}
+ {tab==="Cinema"&&<Cinema exit={()=>go("Home")} queue={cinemaQueue} owner={owner} request={request} url={url} history={history.current} drive={()=>go("Drive")} viewer={role==="viewer"}/>}
  {tab==="Photos"&&<Photos request={request} user={user} viewer={role==="viewer"}/>}
  {tab==="Drive"&&<Drive request={request} user={user} viewer={role==="viewer"}/>}
  {tab==="Sites"&&<Sites url={url} owner={owner} request={request}/>}

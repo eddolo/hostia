@@ -1,0 +1,58 @@
+.cinema{background:linear-gradient(140deg,#162f36,#111c28 62%);border-radius:16px;color:#f5faf8;padding:clamp(14px,3vw,26px);overflow-wrap:anywhere}
+.cineBar,.cineFilters,.cinema h3,.cineFilters label{display:flex;align-items:center;gap:10px}
+.cineBar,.cineFilters{justify-content:space-between;flex-wrap:wrap}
+.cinema h3{margin:0;font-size:23px;letter-spacing:-.6px}
+.cinema h3 svg{color:#75e2be}
+.cinema h4{font-size:16px;margin:22px 0 12px}
+.cinema p,.cinema .cineTile>span:last-child{color:#b1c6cc;font-size:13px;line-height:1.55}
+.cinema p{margin:15px 0 0}
+.cinema p[role]{color:#fcdeb7}
+.cinema button,.cinema .cineFilters select,.cinema .cineFilters label{background:#ffffff0c;border:1px solid #ffffff29;color:#f7ffff;border-radius:9px}
+.cinema button:hover{background:#ffffff1a}
+.cinema button:focus-visible,.cinema label:focus-within{outline:2px solid #82ebcd}
+.cineFilters{margin:18px 0 10px}
+.cineFilters label{flex:2 1 185px;min-width:0;padding-left:12px}
+.cineFilters select{flex:1 1 130px;max-width:100%}
+.cineFilters option{color:#183338;background:#fff}
+.cinema .cineFilters input{width:100%;background:transparent;border:0;padding-left:0;outline:none}
+.cineFilters input::placeholder{color:#adc2c9}
+.cineGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(208px,100%),1fr));gap:18px 14px;margin-bottom:18px}
+.cinema button.cineTile{min-width:0;background:none;text-align:left;padding:0;border:0;display:block}
+.cineTile b,.cineTile>span:last-child{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.cineTile b{font-size:16px;letter-spacing:0;margin:9px 0 2px}
+.cineArt{display:grid;place-items:center;position:relative;isolation:isolate;aspect-ratio:16/9;overflow:hidden;border-radius:10px;background:linear-gradient(165deg,hsl(var(--tone) 45% 30%),hsl(calc(var(--tone) + 42) 62% 74%))}
+.cineTile:hover .cineArt{box-shadow:0 0 0 2px #80e6c1}
+.cineSun,.cineRidge{position:absolute;z-index:-1}
+.cineSun{width:31%;aspect-ratio:1;top:12%;right:12%;border-radius:50%;background:#fff8dbb5}
+.cineRidge{inset:0;background:hsl(var(--tone) 47% 22%);clip-path:polygon(0 45%,14% 58%,26% 42%,46% 68%,60% 60%,71% 73%,100% 42%,100% 100%,0 100%)}
+.cineRidge.near{transform:scaleX(-1) translateY(20%);background:hsl(var(--tone) 45% 12%)}
+.cineArt img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1}
+.cineArt svg{position:absolute;bottom:9px;left:10px;filter:drop-shadow(0 2px 5px #0009)}
+.cineArt strong{font-size:19px;line-height:1.14;padding:0 11px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;text-align:center;text-shadow:0 1px 8px #000,0 1px 2px #0008}
+.cineArt:has(strong):after{content:"";position:absolute;inset:0;background:linear-gradient(#07151c22,#07151c77);z-index:-1}
+.coverEdit{margin:16px 0}
+.coverEdit .cineBar{justify-content:flex-start}
+.coverEdit canvas{display:block;width:min(100%,480px);margin:15px 0;border-radius:10px}
+.coverEdit>label{display:flex;align-items:center;color:white;gap:6px}
+.coverEdit>input{width:min(100%,480px);margin-top:10px;color:#142b36}
+.coverEdit p{margin:10px 0}
+.coverEdit .pick{color:white}
+.cineArt small{position:absolute;bottom:9px;right:9px;font-size:10px;letter-spacing:1px;color:white}
+.cinema .cineArt progress{position:absolute;bottom:0;left:0;height:5px;margin:0;accent-color:#83f8d2}
+.cineWelcome{margin:28px auto;text-align:center;max-width:380px}
+.cineWelcome h3{justify-content:center}
+.cineWelcome button,.screening>button{margin-top:18px}
+.screening video{display:block;width:100%;max-height:68vh;aspect-ratio:16/9;background:#050809;border-radius:10px;margin:18px 0}
+.screening h3{display:block}
+.screening p{margin-top:5px}
+
+.cineTabs,.captions{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:16px 0}
+.cineTabs button{padding:8px 12px}
+.cineCard{position:relative;min-width:0}
+.cineCard .cineTile{width:100%}
+.cineCard .bookmark{position:absolute;top:7px;right:7px;display:flex;align-items:center;justify-content:center;padding:6px;background:#0b1a28bb;border:1px solid #ffffff38}
+.cineCard .bookmark:hover{color:#112d33;background:#bcefe2}
+.captions label{display:flex;flex-wrap:wrap;align-items:center;gap:9px;min-width:0;color:white;max-width:100%}
+.cinema .captions select{max-width:100%;background:#142833;color:white}
+.convertHelp{margin:18px 0 4px;color:#b5dad6;font-size:14px}
+.convertHelp summary{cursor:pointer}

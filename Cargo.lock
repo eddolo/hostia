@@ -448,13 +448,15 @@ dependencies = [
 
 [[package]]
 name = "hostia-hub"
-version = "0.30.0"
+version = "0.37.0"
 dependencies = [
  "argon2",
  "axum",
  "axum-server",
  "data-encoding",
+ "futures-util",
  "if-addrs",
+ "libc",
  "rand",
  "rcgen",
  "ring",

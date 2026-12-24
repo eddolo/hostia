@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Hostia · Your own private cloud</title>
-<meta name="description" content="Turn a spare PC, Linux machine or Android phone into a private hub for photos, files and backups. Free for personal, noncommercial use.">
+<meta name="description" content="Turn a spare PC, Linux machine or Android phone into a private hub for videos, photos, files and backups. Free for personal, noncommercial use.">
 <meta name="theme-color" content="#f8f9f3">
 <link rel="icon" href="mark.svg">
 <link rel="stylesheet" href="site.css">
@@ -15,9 +15,9 @@
 <a class="btn" href="#download">Download <span>↓</span></a></nav></header>
 <main>
 <section class="hero wrap">
- <div><a class="tag" href="https://github.com/eddolo/hostia/releases/tag/v0.30.0-personal.1"><i></i> Public alpha · v0.30.0 <span>↗</span></a>
+ <div><a class="tag" href="https://github.com/eddolo/hostia/releases/tag/v0.37.0"><i></i> Public alpha · v0.37.0 <span>↗</span></a>
  <h1>Bring your<br>cloud <em>home.</em></h1>
- <p>Turn a spare computer or Android phone into a private hub for photos, files and backups. You choose where it lives and who gets in.</p>
+ <p>Turn a spare computer or Android phone into a private hub for videos, photos, files and backups. You choose where it lives and who gets in.</p>
  <div class="buttons"><a class="btn" href="#download">Get Hostia <span>↓</span></a><a class="btn light" href="guide.html">Read the guide <span>→</span></a></div>
  <small>Free for personal use · <a href="https://github.com/eddolo/hostia/blob/main/LICENSE">License terms</a></small></div>
  <img src="hub.svg" alt="A personal server connected to a phone, photo library and private folder" width="620" height="500">
@@ -34,28 +34,29 @@
  </div><a class="screen" href="dashboard.png" aria-label="View full dashboard screenshot"><img loading="lazy" src="dashboard.png" alt="Hostia dashboard in a demo household"><img loading="lazy" class="phone" src="drive.png" alt="Mobile view of folders in Drive"></a></div>
 </section>
 <section id="download"><div class="wrap block">
- <small>Public alpha · v0.30.0</small><h2>Pick your host.</h2><p>Personal edition · Free for personal, noncommercial use. Commercial use requires a separate written license.</p>
+ <small>Public alpha · v0.37.0</small><h2>Pick your host.</h2><p>Personal edition · Free for personal, noncommercial use. Commercial use requires a separate written license.</p>
  <p>Install on the device that will stay on. Visitors only need a browser.</p>
+ <p><a class="btn light" href="tv/">Watch on TV →</a> &nbsp; <a href="tv.apk" download>Hostia TV 0.1.0 · Fire OS and Android TV APK ↓</a></p>
  <div class="downloads">
- <a href="https://github.com/eddolo/hostia/releases/download/v0.30.0-personal.1/Hostia-0.30.0-Windows.zip"><b>Windows</b><small>x64 · ZIP</small></a>
- <a href="https://github.com/eddolo/hostia/releases/download/v0.30.0-personal.1/Hostia-0.30.0-Linux-x86_64.tar.gz"><b>Linux</b><small>x86-64 · TAR.GZ</small></a>
- <a href="https://github.com/eddolo/hostia/releases/download/v0.30.0-personal.1/Hostia-0.30.0-Linux-arm64.tar.gz"><b>Linux ARM64</b><small>64-bit ARM · TAR.GZ</small></a>
- <a href="https://github.com/eddolo/hostia/releases/download/v0.30.0-personal.1/Hostia-0.30.0.apk"><b>Android</b><small>Android 7+ · APK</small></a>
- <a href="https://github.com/eddolo/hostia/releases/download/v0.30.0-personal.1/Hostia-0.30.0-Docker-amd64.tar.gz"><b>Docker</b><small>Linux AMD64 · Image</small></a>
+ <a href="https://github.com/eddolo/hostia/releases/download/v0.37.0/Hostia-0.37.0-Windows.zip"><b>Windows</b><small>x64 · ZIP</small></a>
+ <a href="https://github.com/eddolo/hostia/releases/download/v0.37.0/Hostia-0.37.0-Linux-x86_64.tar.gz"><b>Linux</b><small>x86-64 · TAR.GZ</small></a>
+ <a href="https://github.com/eddolo/hostia/releases/download/v0.37.0/Hostia-0.37.0-Linux-arm64.tar.gz"><b>Linux ARM64</b><small>64-bit ARM · TAR.GZ</small></a>
+ <a href="https://github.com/eddolo/hostia/releases/download/v0.37.0/Hostia-0.37.0.apk"><b>Android</b><small>Android 7+ · APK</small></a>
+ <a href="https://github.com/eddolo/hostia/releases/download/v0.37.0/Hostia-0.37.0-Docker-amd64.tar.gz"><b>Docker</b><small>Linux AMD64 · Image</small></a>
  </div>
- <div class="extras"><a href="https://github.com/eddolo/hostia/releases/download/v0.30.0-personal.1/compose-0.30.0.yaml">Compose file ↓</a>
- <a href="https://github.com/eddolo/hostia/releases/download/v0.30.0-personal.1/Hostia-checksums-v030.txt">SHA-256 checksums ↓</a>
- <a href="https://github.com/eddolo/hostia/releases/tag/v0.30.0-personal.1">Release notes ↗</a></div>
+ <div class="extras"><a href="https://github.com/eddolo/hostia/releases/download/v0.37.0/compose-0.37.0.yaml">Compose file ↓</a>
+ <a href="https://github.com/eddolo/hostia/releases/download/v0.37.0/Hostia-checksums-v037.txt">SHA-256 checksums ↓</a>
+ <a href="https://github.com/eddolo/hostia/releases/tag/v0.37.0">Release notes ↗</a></div>
  <p class="warning"><strong>Before you install</strong> This early release has not had an independent security audit. Use test files, trusted devices and a separate backup. Leave internet sharing off while you try it.</p>
 </div></section>
 <section class="wrap block" id="start"><small>Quick start</small><h2>From download to first file.</h2>
  <div class="steps">
  <div><strong>01</strong><h3>Start the server</h3><p>Windows users can extract the ZIP and run <code>Start Hardened.cmd</code>. On Linux, extract and run <code>./hostia-hub</code>. For encrypted storage, follow the guide before creating your hub.</p></div>
  <div><strong>02</strong><h3>Create your account</h3><p>On the host, open <code>127.0.0.1:47831</code> in a browser. On Android, tap <b>Open dashboard</b>. Name your hub and create your owner account.</p></div>
- <div><strong>03</strong><h3>Try a private folder</h3><p>Open Drive and create a folder. Upload a test file, download it and check the copy. Turn on two-step login in Security before inviting people.</p></div>
+ <div><strong>03</strong><h3>Try a private folder</h3><p>Choose Drive on Home and create a folder. Upload a test file, download it and check the copy. Turn on two-step login in Security before inviting people.</p></div>
  </div>
  <div class="help"><div><h3>Need a hand?</h3><p>Search the full setup guide, even if the server won’t start.</p></div>
- <div class="buttons"><a class="btn" href="guide.html">Open guide →</a><a class="btn light" href="guide.html" download="Hostia-Guide-0.30.0.html">Save offline ↓</a></div></div>
+ <div class="buttons"><a class="btn" href="guide.html">Open guide →</a><a class="btn light" href="guide.html" download="Hostia-Guide-0.37.0.html">Save offline ↓</a></div></div>
 </section>
 <section class="wrap faq"><div><small>Good to know</small><h2>Common questions</h2></div><div>
 <details><summary>Do I need a public IP address?</summary><p>For home Wi-Fi sharing, no. To reach the hub over the internet without a relay, you need a reachable public address and appropriate network settings. If your provider uses carrier-grade NAT, ask about public IPv4 or IPv6 access.</p></details>

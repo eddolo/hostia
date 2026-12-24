@@ -76,6 +76,23 @@ pub fn open_nearby(ip:Ipv4Addr,state:State<'_,Recent>)->Result<(),String>{
     }
     // Never accept a URL, port, command or path from an announcement or renderer.
     let url:Vec<u16>=format!("https://{ip}:47832/\0").encode_utf16().collect();
+    launch(&url)
+}
+
+#[tauri::command]
+pub fn open_bookmark(ip:std::net::IpAddr,port:u16)->Result<(),String>{
+    use windows_sys::Win32::UI::WindowsAndMessaging::{MessageBoxW,MB_YESNO,MB_ICONQUESTION,MB_DEFBUTTON2,IDYES};
+    if !matches!(port,47832|47834)||ip.is_unspecified()||ip.is_multicast(){
+        return Err("Invalid hub address.".into())
+    }
+    let dest=std::net::SocketAddr::new(ip,port);
+    let title:Vec<u16>="Hostia · Open hub\0".encode_utf16().collect();
+    let prompt:Vec<u16>=format!("Open https://{dest}/ in your browser?\nOnly continue if you trust this address.\0").encode_utf16().collect();
+    // Keep the display and launch strings derived from the same typed socket address.
+    if unsafe{MessageBoxW(std::ptr::null_mut(),prompt.as_ptr(),title.as_ptr(),MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2)}!=IDYES{return Ok(())}
+    launch(&format!("https://{dest}/\0").encode_utf16().collect::<Vec<_>>())
+}
+fn launch(url:&[u16])->Result<(),String>{
     let verb:Vec<u16>="open\0".encode_utf16().collect();
     let result=unsafe{windows_sys::Win32::UI::Shell::ShellExecuteW(std::ptr::null_mut(),verb.as_ptr(),url.as_ptr(),std::ptr::null(),std::ptr::null(),1)};
     if result as isize<=32{return Err("Could not launch your browser. Copy the address instead.".into())}

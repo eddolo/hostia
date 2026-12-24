@@ -15,7 +15,7 @@
 | --- | --- |
 | Windows x64 | Extract the ZIP. For encryption, run `Protect Hostia.cmd` first. Use `Start Hardened.cmd` or `Start Hostia.cmd`. Keep the console open. The dashboard uses WebView2. |
 | Linux x86-64 or ARM64 | Extract the matching archive on a compatible Ubuntu 24.04 system. Run `./hostia-hub --protect` for encryption, then `./hostia-hub`. |
-| Docker on Linux amd64 | Run `docker load -i Hostia-0.30.0-Docker-amd64.tar.gz`. Save the supplied Compose file as `compose.yaml`. Run `docker compose run --rm hub --protect` for encryption and then `docker compose run --rm hub`. Preserve the named volume. |
+| Docker on Linux amd64 | Run `docker load -i Hostia-0.37.0-Docker-amd64.tar.gz`. Save the supplied Compose file as `compose.yaml`. Run `docker compose run --rm hub --protect` for encryption and then `docker compose run --rm hub`. Preserve the named volume. |
 | Android 7+ | Verify the APK, install it and create a storage phrase. Tap **Start hub** and **Open dashboard** on the phone. This is a separately signed preview. |
 
 1. Open http://127.0.0.1:47831 on the host. Use **Open dashboard** for first setup on Android. Choose a hub name and create the owner.
@@ -23,7 +23,19 @@
 3. In **Security**, configure an authenticator and save your recovery codes. Make a snapshot in **Backups** and copy it off the host.
 4. To share, create a member or viewer under **People**. Use **Connect** and verify the HTTPS certificate fingerprint with the owner before signing in.
 
+## Hostia TV 0.1.0
+
+The separate native Android TV / Fire OS client in tv connects to a shared Hostia hub. Verify the fingerprint, then sign in with a Viewer or Member account. See Help → Hostia TV for remote controls and troubleshooting. This is a local preview. Vega OS requires a different build.
+
+For a signed TV build on Windows, use the Android 35 SDK, build tools 35.0.1, JDK 17 and a signing keystore. After building the guide, set ANDROID_HOME and HOSTIA_STORE_PASS and run `python tools/tv.py <keystore> <destination.apk>`. Keep the key outside this repository.
+
+## Find your way around
+
+Sign in to open Home. Switch with Apps, use Security for your account and open Control Centre for local owner tools. My hubs saves nicknames and HTTPS IP addresses on this device for the current site. Other hubs open separately with their own sign-in. Use Open once on shared devices.
+
 ## What you can do
+
+- **Cinema** opens a full-window home with a featured title, horizontal rows and keyboard navigation. Add shared descriptions and optionally enable episode autoplay per account. Cinema streams completed videos from your accessible Drive folders and shared Files. Search, seek and resume on another device using the same account. Title covers are automatic. Folder managers can use a video frame or upload artwork and add a custom title. Browser codec support varies. Use names like `Coast.S01E02.mp4` to detect series. Save videos to a private watchlist and load matching SRT or VTT captions. For optional offline conversion with a local FFmpeg, run `./hostia-hub --convert "Coast.mov" "Coast.webm"` on Linux or `.\hostia-hub.exe --convert "Coast.mov" "Coast.webm"` in Windows PowerShell.
 
 - **Drive and Photos** support private folders, selected recipients, a recycle bin and resumable uploads. The separate **Files** space is visible to every signed-in account.
 - **Android camera backup** copies supported photos from a selected folder into the phone hub while the server is running. Keep another backup off the phone.
@@ -32,6 +44,10 @@
 - **Connectivity** starts on loopback. LAN and direct access require explicit setup. Direct internet use depends on network reachability. Hostia supplies no relay or managed tunnel.
 
 ![Drive on a narrow screen](docs/drive.png)
+
+## Link an existing video library
+
+Sign in as local owner and open Cinema → Link a video folder. Choose a folder on Windows or enter a server path on Linux. Docker needs a read-only bind mount. Use Manage video folder to share with one account, change folders or disconnect. Changes persist immediately. Keep separate backups of your videos. See Help for permissions and recovery.
 
 ## Before upgrading
 

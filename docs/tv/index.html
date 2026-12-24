@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Watch Cinema · Hostia TV</title><link rel="icon" href="../mark.svg">
+<style>
+*{box-sizing:border-box}body{margin:0;font:18px/1.5 system-ui,sans-serif;color:#f1f8f6;background:radial-gradient(ellipse at top right,#143b40,transparent 60%),#071820}
+main{width:min(1100px,90%);margin:5vh auto}a,small{color:#90efce}small{letter-spacing:.14em;font-weight:bold}h1{font-size:clamp(32px,5vw,58px);letter-spacing:-.045em;margin:14px 0 24px;line-height:1.15}
+section{display:grid;grid-template-columns:1fr 1fr;gap:22px}article{padding:clamp(18px,2.7vw,34px);background:#12303a;border-radius:18px;border:1px solid #2b525c;min-width:0}
+h2{font-size:25px;margin:0}p{color:#c1d7dc;margin:13px 0}button,.get,input{display:block;font:inherit;padding:12px 16px;border-radius:10px;margin:12px 0}
+button,.get{border:0;cursor:pointer;background:#93f4d2;color:#082129;text-decoration:none;font-weight:650;text-align:center;width:100%}
+input{width:100%;border:1px solid #65959a;color:white;background:#091f29}code{overflow-wrap:anywhere;color:white}
+:focus{outline:4px solid #ffd179;outline-offset:4px}footer{margin-top:25px;font-size:16px}#error{color:#ffd179}
+@media(max-width:760px){section{grid-template-columns:1fr}}
+</style></head><body><main>
+<small>▶ &nbsp; HOSTIA &nbsp; / &nbsp; CINEMA</small>
+<h1>Watch your library on TV</h1>
+<section>
+<article><h2>Watch in Silk</h2><p>Enter the HTTPS address from the owner’s Network or Internet screen. Sign in on that hub and choose Cinema.</p>
+<label for="hub">Hub address</label>
+<input id="hub" placeholder="192.168.1.20:47832" autocomplete="off" spellcheck="false" maxlength="90">
+<button id="open">Open my hub →</button><p id="error" role="alert"></p>
+<p>Verify the certificate fingerprint with the owner before signing in. If you can’t verify it, stop. Browser and video support vary by device.</p></article>
+<article><h2>Install Hostia TV</h2><p>On compatible Android-based Fire TV devices, enter this address in Downloader by AFTVnews.</p>
+<code>eddolo.github.io/hostia/tv.apk</code>
+<a class="get" href="../tv.apk" download="Hostia-TV-0.1.0.apk">Download TV APK ↓</a>
+<p>TV preview 0.1.0 · Android 7+ · No Vega OS support. If permitted, allow installs for Downloader, install the file, then turn the permission off again.</p>
+<p><a href="https://github.com/eddolo/hostia/releases/download/v0.37.0/Hostia-checksums-v037.txt">Verify SHA-256</a></p></article>
+</section>
+<footer><p>Use Hostia hub 0.37.0 with a viewer or member account. This page saves no addresses or passwords. Use invitation links directly in the browser.</p>
+<a href="../#download">Get the server</a> &nbsp; · &nbsp; <a href="../guide.html#hostia-tv">TV setup and help</a> &nbsp; · &nbsp; <a href="https://github.com/eddolo/hostia/releases/tag/v0.37.0">Release notes</a></footer>
+</main><script>
+const field=document.getElementById('hub');
+function connect(){
+ const s=field.value.trim().replace(/^https:\/\//i,'').replace(/\/$/,'');
+ try{
+  if(!/^(?:[0-9]{1,3}(?:\.[0-9]{1,3}){3}|\[[0-9a-f:]+\]):4783[24]$/i.test(s))throw Error();
+  const u=new URL('https://'+s);
+  if(u.host!==s.toLowerCase())throw Error();
+  window.location.assign(u.origin+'/');
+ }catch(e){document.getElementById('error').textContent='Use an IP address and port 47832 or 47834. Leave out invitation codes and passwords.'}
+}
+document.getElementById('open').onclick=connect;
+field.onkeydown=e=>{if(e.key==='Enter')connect()};
+</script></body></html>

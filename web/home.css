@@ -1,0 +1,54 @@
+.manage.shell{padding:24px;overflow:visible}
+.inside .identity{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;overflow-wrap:anywhere}
+.identity span{border-radius:22px;background:#e7f5ee;color:#146452;padding:8px 14px;font-weight:600}
+.shell .switcher{position:sticky;top:0;background:white;z-index:5;margin:14px 0 0}
+.shell .switcher nav{padding:10px 0;gap:5px}
+.shell .switcher nav button,.quickApps button{padding:10px 13px;font-weight:600;border-radius:11px}
+.shell .switcher nav button[aria-expanded=true],.shell .switcher nav button[aria-pressed=true]{background:#123f3b;color:white}
+.quickApps{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:12px 0;border-bottom:1px solid #dde7e4}
+.shell .centre{padding:16px 0;margin-bottom:18px}
+.homeIntro{margin:24px 0 18px;overflow-wrap:anywhere}
+.homeIntro h2{margin:0 0 4px;font-size:22px}
+.launchGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
+.shell .launchGrid button{display:flex;text-align:left;padding:19px 14px;gap:13px;border-radius:17px;font-size:17px;font-weight:650;min-height:108px;color:#19373a;transition:box-shadow .15s}
+.shell .launchGrid button:hover,.shell .launchGrid button:focus-visible{background:white;box-shadow:0 6px 22px #15352c14;border-color:var(--tone)}
+.launchGrid button>span{display:grid;place-items:center;flex:none;color:var(--tone);background:var(--tint);height:51px;width:51px;border-radius:16px}
+.launchGrid button>svg,.latest button>svg:last-child,.continueRow svg:last-child{margin-left:auto;flex:none;color:#819794}
+.shell .launchGrid p,.latest p{font-weight:400;margin:4px 0 0;font-size:13px}
+.plum{--tint:#eee9fd;--tone:#7647bb}.coral{--tint:#ffeae3;--tone:#bd5031}.ocean{--tint:#e1efff;--tone:#266bc0}.mint{--tint:#daf6e9;--tone:#087863}.indigo{--tint:#e5eaff;--tone:#494eba}.amber{--tint:#fff1cc;--tone:#926211}
+.shell .continueRow{margin-top:22px;padding:16px;width:100%;background:#123e3c;color:white}
+.shell .latest{margin-top:25px}
+.shell .latest>button{width:100%;text-align:left;border:0;border-bottom:1px solid #e3ebe9;border-radius:0;padding:13px 4px;overflow-wrap:anywhere}
+.latest button>svg{flex:none}
+.latest section{margin:0}
+header>div>span{margin-left:auto}
+.hubList{padding:22px;border:0;border-radius:18px;color:#173636;width:min(450px,92vw);max-height:88dvh;overflow:auto}
+.hubList::backdrop{background:#061f29a3}
+.hubList h2{margin:0}
+.hubList p{margin:14px 0}
+.hubList label{display:grid;gap:5px;font-weight:600;margin:14px 0}
+.hubList input{border:1px solid #c0cdca;border-radius:9px;padding:12px;width:100%;min-width:0;font:inherit}
+.hubList .savedHub{display:flex;gap:8px;align-items:center;margin-bottom:10px}
+.savedHub button:first-child{flex:1;min-width:0;text-align:left;overflow-wrap:anywhere}
+.savedHub code{display:block;font-size:12px}
+.hubList section{margin:0}
+@media(max-width:800px){.launchGrid{grid-template-columns:repeat(2,minmax(0,1fr))}header>div>span{display:none}.hubListButton{margin-left:auto}}
+@media(max-width:620px){
+ header>div{gap:5px}header>div>b{font-size:18px}header>div>b .alpha{display:none}
+ header>div>button{padding:8px;font-size:13px}
+ .manage.shell{padding:15px}.inside{padding-bottom:96px}
+ .shell .switcher{position:fixed;inset:auto 0 0;margin:0;box-shadow:0 -4px 22px #122c2a12;padding-bottom:env(safe-area-inset-bottom);display:flex;flex-direction:column-reverse}
+ .shell .switcher nav{justify-content:space-evenly;gap:0;padding:7px 3px}
+ .shell .switcher nav button{padding:9px 4px;flex-direction:column;gap:4px;flex:1;font-size:11px}
+ .quickApps{grid-template-columns:1fr 1fr;padding:12px}
+ .homeIntro{margin-top:20px}.launchGrid{gap:9px}
+ .shell .launchGrid button{flex-direction:column;align-items:flex-start;gap:9px;padding:13px;font-size:16px}
+ .launchGrid button>svg{display:none}
+ .shell .launchGrid p{line-height:1.35;font-size:12px}
+ .identity h1{font-size:25px}
+}
+
+.userBadge{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.userBadge button{font-size:13px;padding:8px 11px}
+.shell .launchGrid button>div{min-width:0;overflow-wrap:anywhere}
+@media(max-width:620px){.userBadge{width:100%;justify-content:space-between}.shell.landing{margin-top:0}.inside{padding-top:14px}}

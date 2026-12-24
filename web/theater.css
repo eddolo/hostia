@@ -1,0 +1,65 @@
+.cinema.theater{--pad:clamp(14px,5vw,100px);width:100%;height:100%;max-height:none;max-width:none;inset:0;margin:0;padding:0 var(--pad) 44px;border:0;border-radius:0;overflow:auto;overscroll-behavior:contain;background:linear-gradient(155deg,#132b36 0,#09131d 42%,#09131d);color:#f5f8fb;scroll-padding:14px}
+.theater::backdrop{background:#09131d}
+.theaterNav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:1px solid #ffffff18;padding:20px 0}
+.theater button{min-height:36px;display:inline-flex;align-items:center;justify-content:center;gap:7px}
+.theater button.cineBrand{font-size:24px;background:none;border:0;padding:0;letter-spacing:-.8px}
+.theater .cineBrand svg{color:#78edc8}
+.theater .cineTabs{gap:4px}
+.theater .cineTabs button{border:0;background:none;color:#b5c6d0}
+.theater .cineTabs button[aria-pressed=true]{background:#e4fcf4;color:#0f2526}
+.theater .cineFilters{margin:0 0 18px}
+.theater :focus-visible{outline:3px solid #91ffdc!important;outline-offset:3px}
+.theater .cineFilters input:focus-visible{outline:none!important}
+.feature{isolation:isolate;position:relative;display:flex;align-items:center;min-height:clamp(295px,34vw,525px);border-radius:20px;overflow:hidden;background:#142638}
+.feature .horizon,.feature>img,.feature:after{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+.feature:after{content:"";background:linear-gradient(90deg,#071522f7 0%,#071522c9 33%,transparent 76%),linear-gradient(0deg,#07152288,transparent 48%);z-index:-1}
+.featureCopy{width:60%;padding:clamp(23px,4.5vw,84px)}
+.featureCopy small{color:#95efd0;font-size:11px;letter-spacing:2px}
+.featureCopy h2{font-size:clamp(32px,4.6vw,80px);line-height:1;letter-spacing:-.05em;margin:16px 0}
+.featureCopy span{color:#dce7ed}
+.featureCopy .cineBar{justify-content:flex-start;margin-top:26px}
+.featureCopy button{background:#1c2b3ee6;padding:12px 20px}
+.featureCopy .playFeature,.featureCopy button:hover{background:#a0f2d4;color:#09231c}
+.featureCopy p{color:#e4edf2;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.shelf{margin:24px 0 8px}
+.shelf h4{font-size:20px;letter-spacing:-.4px;margin:12px 0}
+.shelf .cineBar button{padding:4px 9px}
+.filmstrip{display:grid;grid-auto-flow:column;grid-auto-columns:clamp(230px,23%,430px);gap:16px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:thin;scrollbar-color:#48616c transparent;padding:6px;margin:0 -6px}
+.filmstrip .cineCard{scroll-snap-align:start;scroll-margin:6px}
+.theater .cineCard .bookmark{min-height:32px}
+.theater .screening{max-width:1280px;margin:18px auto}
+.theater .screening .synopsis{color:#e0e8ec;max-width:65ch;white-space:pre-wrap;font-size:16px}
+.theater .editNote{margin:16px 0;max-width:660px}
+.theater .editNote label{color:#d7e6ef}
+.theater textarea{display:block;background:#182c3b;color:white;font:inherit;border-radius:10px;padding:12px;border:1px solid #547184;width:100%;margin:10px 0;min-height:94px;resize:vertical}
+.theater .upNext{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:#204437;border-radius:12px;margin-top:10px;gap:12px}
+.theater .screening>button{margin-top:12px}
+@media(max-width:700px){
+.theaterNav{padding:12px 0}
+.theater .cineBar,.theater .cineTabs{gap:5px}
+.theater button,.theater .cineTabs button{padding:8px;font-size:12px}
+.theater .cineTabs{margin:11px 0 6px}
+.theater .cineFilters{margin:12px 0}
+.theater .cineBrand{width:100%;justify-content:flex-start}
+.featureCopy{width:100%;padding:112px 20px 22px}
+.feature:after{background:linear-gradient(0deg,#071522 1%,#071522a8 55%,transparent 95%)}
+.feature .horizon{width:195%;left:-91%}
+.featureCopy .cineBar{margin-top:16px}
+.filmstrip{grid-auto-columns:min(78%,300px)}
+.theater .cineFilters select{width:100%}
+.theater .screening video{max-height:55vh}
+}
+
+.theater .diskStatus,.theater .diskSetup{margin:12px 0 18px;color:#bbd1d8;font-size:14px}
+.theater .diskStatus{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:10px 13px;border-radius:12px;background:#17333c}
+.theater .diskSetup summary{cursor:pointer;width:fit-content;color:#9ee9cd}
+.theater .diskSetup p{max-width:75ch}
+
+.theater .diskSetup{overflow-wrap:anywhere}
+.theater .diskSetup summary{font-weight:600;padding:9px 0}
+.theater .diskSetup[open]{background:#122b34;border-radius:12px;padding:10px 18px}
+.theater .diskSetup fieldset{margin:0;padding:0;border:none;min-width:0}
+.theater .diskSetup .cineBar{margin:12px 0;flex-wrap:wrap}
+.theater .diskSetup :is(input,select,label){max-width:100%;min-width:0}
+.theater .diskSetup :is(input,select){padding:10px;background:#0c1b24;color:#f2fafb;border:1px solid #55717b;border-radius:8px}
+.theater .diskSetup button.linkVideo{background:#a6efd4;color:#102426}

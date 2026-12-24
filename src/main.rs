@@ -7,6 +7,8 @@ mod vault;
 mod backups;
 mod storage;
 mod drive;
+mod cinema;
+mod media;
 #[cfg(any(test,target_os="android"))]
 mod phone_import;
 mod sites;
@@ -50,7 +52,7 @@ struct Status {
 #[derive(Serialize)]
 struct Profile { name:String, user:String, storage:String,role:String }
 #[derive(Clone)]
-struct Principal {seen:Instant,ip:Option<std::net::IpAddr>,user:String,role:String,created:Instant,browser:Option<String>,remote:bool}
+struct Principal {playback:Option<cinema::Playback>,seen:Instant,ip:Option<std::net::IpAddr>,user:String,role:String,created:Instant,browser:Option<String>,remote:bool}
 const FORBIDDEN:Failure=(StatusCode::FORBIDDEN,"Access denied.");
 fn principal(h:&Hub,headers:&HeaderMap)->Result<Principal,Failure>{
     let mut sessions=h.sessions.lock().map_err(|_|INTERNAL)?;
@@ -160,7 +162,7 @@ async fn authenticate(h:Shared,input:Credentials,setup:bool,headers:HeaderMap)->
         }
         h.attempts.lock().map_err(|_|INTERNAL)?.retain(|e|e.1!=remote);
         let token=pairing::random(32);
-        h.sessions.lock().map_err(|_|INTERNAL)?.insert(token.clone(),Principal{seen:Instant::now(),ip,created:Instant::now(),role,user:user.into(),remote,browser});
+        h.sessions.lock().map_err(|_|INTERNAL)?.insert(token.clone(),Principal{playback:None,seen:Instant::now(),ip,created:Instant::now(),role,user:user.into(),remote,browser});
         Ok((response,Json(Session{token})))
     }).await.map_err(|_|INTERNAL)?;
     if remote && matches!(&result,Err((StatusCode::UNAUTHORIZED,_))){
@@ -211,6 +213,10 @@ fn service_never_claims_a_new_hub(){
 mod windows_guard;
 
 fn main()->Result<(),Box<dyn std::error::Error>>{
+    #[cfg(not(target_os="android"))]
+    if std::env::args_os().nth(1).as_deref()==Some(std::ffi::OsStr::new("--convert")){
+        return cinema::convert()
+    }
     #[cfg(windows)]
     let _guard=if std::env::args().nth(1).as_deref()==Some("--hardened"){
         Some(windows_guard::enable().map_err(|e|format!("Windows protections unavailable ({e}). Hub stopped."))?)
@@ -242,6 +248,7 @@ async fn run_hub()->Result<(),Box<dyn std::error::Error>>{
     #[cfg(target_os="android")]
     let (db,key)=vault::phone(&file)?;
     init(&db)?;
+    media::start(&dir,&db)?;
     let h=Arc::new(Hub{security:security::Guard::load(&db)?,key:key.clone(),network:Mutex::default(),started:Instant::now(),db:Mutex::new(db),sessions:Mutex::default(),
         attempts:Mutex::default(),busy:Arc::new(tokio::sync::Semaphore::new(1))});
     backups::watch(dir.join("Backups"),key);
@@ -269,7 +276,7 @@ async fn discard_small(req:axum::extract::Request){
 fn router(h:Shared,lan:Option<(String,internet::Gate,String)>)->Router{
     let remote=lan.is_some();
     let cors=CorsLayer::new().allow_origin([DESKTOP.parse().unwrap(),LOCAL.parse().unwrap()])
-        .expose_headers([sites::SCRIPTS]).allow_methods([Method::GET,Method::POST]).allow_headers([header::AUTHORIZATION,header::CONTENT_TYPE]);
+        .expose_headers([sites::SCRIPTS]).allow_methods([Method::GET,Method::POST]).allow_headers([header::AUTHORIZATION,header::CONTENT_TYPE,header::RANGE]);
     let mut app=Router::new();
     if remote{
         app=app.route("/api/invitation",post(pairing::preview));
@@ -311,8 +318,21 @@ fn router(h:Shared,lan:Option<(String,internet::Gate,String)>)->Router{
         .route("/api/factor",get(factor::status).post(factor::change))
         .route("/api/drive",get(drive::list).post(drive::change))
         .route("/api/library",get(storage::library))
+        .route("/api/cinema/folder",post(media::configure))
+        .route("/api/cinema/media",get(media::list).post(media::rescan))
+        .route("/api/cinema/subtitle/{id}",get(media::subtitle))
+        .route("/api/cinema/autoplay",get(cinema::autoplay).post(cinema::set_autoplay))
+        .route("/api/cinema/description/{source}/{id}",post(cinema::describe))
+        .route("/api/cinema/watchlist",get(cinema::watchlist).post(cinema::save_title))
+        .route("/api/cinema/progress",get(cinema::history).post(cinema::remember))
+        .route("/api/cinema/clear",post(cinema::clear))
+        .route("/api/cinema/preview",post(cinema::preview))
+        .route("/api/cinema",post(cinema::open))
+        .route("/api/cinema/stop/{key}",post(cinema::stop))
+        .route("/api/cinema/{key}",get(cinema::stream))
         .route("/api/files/{id}",get(storage::download))
         .layer(DefaultBodyLimit::max(4096))
+        .route("/api/cinema/cover/{source}/{id}",get(cinema::cover).post(cinema::save).layer(DefaultBodyLimit::max(256*1024)))
         .route("/api/drive/{id}/{part}",get(drive::read).post(drive::write).layer(DefaultBodyLimit::max(drive::CHUNK)))
         .route("/api/chat",get(chat::read).post(chat::send).layer(DefaultBodyLimit::max(16384)))
         .route("/api/files",post(storage::upload).layer(DefaultBodyLimit::max(storage::MAX_FILE)));
@@ -351,7 +371,7 @@ fn router(h:Shared,lan:Option<(String,internet::Gate,String)>)->Router{
             let mut res=next.run(req).await;
             res.headers_mut().insert("cache-control","no-store".parse().unwrap());
             if !res.headers().contains_key(header::CONTENT_SECURITY_POLICY){
-                let policy="default-src 'self'; img-src 'self' blob:; frame-ancestors 'none'; object-src 'none'";
+                let policy="default-src 'self'; media-src 'self' blob:; img-src 'self' blob:; frame-ancestors 'none'; object-src 'none'";
                 res.headers_mut().insert(header::CONTENT_SECURITY_POLICY,policy.parse().unwrap());
             }
             if frame{res.headers_mut().insert("referrer-policy","no-referrer".parse().unwrap());}

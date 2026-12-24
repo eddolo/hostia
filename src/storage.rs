@@ -12,13 +12,28 @@ CREATE TABLE IF NOT EXISTS folder_links(child INTEGER PRIMARY KEY,parent INTEGER
 CREATE TABLE IF NOT EXISTS photo_hashes(doc INTEGER PRIMARY KEY,digest TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS grants(folder INTEGER NOT NULL,user TEXT NOT NULL,contribute INTEGER NOT NULL, PRIMARY KEY(folder,user));
 CREATE TABLE IF NOT EXISTS documents(id INTEGER PRIMARY KEY AUTOINCREMENT,folder INTEGER NOT NULL,name TEXT NOT NULL,author TEXT NOT NULL,size INTEGER NOT NULL,received INTEGER NOT NULL DEFAULT 0,trash INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS cinema_settings(user TEXT PRIMARY KEY,autoplay INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS cinema_notes(drive INTEGER NOT NULL,video INTEGER NOT NULL,description TEXT NOT NULL,PRIMARY KEY(drive,video));
+CREATE TRIGGER IF NOT EXISTS drop_drive_note AFTER DELETE ON documents BEGIN DELETE FROM cinema_notes WHERE drive=1 AND video=old.id; END;
+CREATE TRIGGER IF NOT EXISTS drop_file_note AFTER DELETE ON files BEGIN DELETE FROM cinema_notes WHERE drive=0 AND video=old.id; END;
+CREATE TABLE IF NOT EXISTS watchlist(user TEXT NOT NULL,drive INTEGER NOT NULL,video INTEGER NOT NULL,PRIMARY KEY(user,drive,video));
+CREATE TRIGGER IF NOT EXISTS unsave_doc AFTER DELETE ON documents BEGIN DELETE FROM watchlist WHERE drive=1 AND video=old.id; END;
+CREATE TRIGGER IF NOT EXISTS unsave_file AFTER DELETE ON files BEGIN DELETE FROM watchlist WHERE drive=0 AND video=old.id; END;
+CREATE TRIGGER IF NOT EXISTS unsave_revoked AFTER DELETE ON grants BEGIN DELETE FROM watchlist WHERE user=old.user AND drive=1 AND video IN (SELECT id FROM documents WHERE folder=old.folder); END;
+CREATE TABLE IF NOT EXISTS cinema_progress(user TEXT NOT NULL,drive INTEGER NOT NULL,video INTEGER NOT NULL,seconds REAL NOT NULL,duration REAL NOT NULL,UNIQUE(user,drive,video));
+CREATE TRIGGER IF NOT EXISTS drop_drive_progress AFTER DELETE ON documents BEGIN DELETE FROM cinema_progress WHERE drive=1 AND video=old.id; END;
+CREATE TRIGGER IF NOT EXISTS drop_file_progress AFTER DELETE ON files BEGIN DELETE FROM cinema_progress WHERE drive=0 AND video=old.id; END;
+CREATE TRIGGER IF NOT EXISTS drop_revoked_progress AFTER DELETE ON grants BEGIN DELETE FROM cinema_progress WHERE user=old.user AND drive=1 AND video IN (SELECT id FROM documents WHERE folder=old.folder); END;
+CREATE TABLE IF NOT EXISTS cinema_covers(drive INTEGER NOT NULL,video INTEGER NOT NULL,image BLOB NOT NULL,PRIMARY KEY(drive,video));
+CREATE TRIGGER IF NOT EXISTS remove_drive_cover AFTER DELETE ON documents BEGIN DELETE FROM cinema_covers WHERE drive=1 AND video=old.id; END;
+CREATE TRIGGER IF NOT EXISTS remove_file_cover AFTER DELETE ON files BEGIN DELETE FROM cinema_covers WHERE drive=0 AND video=old.id; END;
 CREATE INDEX IF NOT EXISTS by_folder ON documents(folder);
 CREATE TABLE IF NOT EXISTS parts(doc INTEGER NOT NULL,part INTEGER NOT NULL,bytes BLOB NOT NULL,PRIMARY KEY(doc,part));";
 
 #[derive(Serialize)]
 pub struct Account {user:String,role:String,enabled:bool}
 #[derive(Serialize)]
-pub struct Item {id:i64,name:String,author:String,size:i64}
+pub struct Item {description:Option<String>,cover:bool,id:i64,name:String,author:String,size:i64}
 #[derive(Serialize)]
 pub struct Library {
     locked:bool,users:Vec<Account>,files:Vec<Item>,quota:i64,used:i64,
@@ -32,7 +47,7 @@ pub struct Quota {quota:i64}
 pub struct Filename {name:String}
 const BAD:Failure=(StatusCode::BAD_REQUEST,"Check the username, role and password length.");
 pub fn used(db:&Connection)->Result<i64,Failure>{
-    db.query_row("SELECT (SELECT COALESCE(SUM(length(data)),0) FROM files)+(SELECT COALESCE(SUM(size),0) FROM documents)+(SELECT COALESCE(SUM(COALESCE(length(draft),0)+COALESCE(length(live),0)),0) FROM sites)",[],|r|r.get(0)).map_err(|_|INTERNAL)
+    db.query_row("SELECT (SELECT COALESCE(SUM(length(image)),0) FROM cinema_covers)+(SELECT COALESCE(SUM(length(data)),0) FROM files)+(SELECT COALESCE(SUM(size),0) FROM documents)+(SELECT COALESCE(SUM(COALESCE(length(draft),0)+COALESCE(length(live),0)),0) FROM sites)",[],|r|r.get(0)).map_err(|_|INTERNAL)
 }
 pub fn quota(db:&Connection)->Result<i64,Failure>{
     db.query_row("SELECT quota FROM settings WHERE id=1",[],|r|r.get(0)).map_err(|_|INTERNAL)
@@ -47,8 +62,8 @@ pub async fn library(State(h):State<Shared>,headers:HeaderMap)->Result<Json<Libr
         users=q.query_map([],|r|Ok(Account{user:r.get(0)?,role:r.get(1)?,enabled:r.get(2)?}))
             .map_err(|_|INTERNAL)?.collect::<Result<_,_>>().map_err(|_|INTERNAL)?;
     }
-    let mut q=db.prepare("SELECT id,name,author,length(data) FROM files ORDER BY id DESC").map_err(|_|INTERNAL)?;
-    let files=q.query_map([],|r|Ok(Item{id:r.get(0)?,name:r.get(1)?,author:r.get(2)?,size:r.get(3)?}))
+    let mut q=db.prepare("SELECT id,name,author,length(data),EXISTS(SELECT 1 FROM cinema_covers WHERE drive=0 AND video=files.id),(SELECT description FROM cinema_notes WHERE drive=0 AND video=files.id) FROM files ORDER BY id DESC").map_err(|_|INTERNAL)?;
+    let files=q.query_map([],|r|Ok(Item{description:r.get(5)?,cover:r.get(4)?,id:r.get(0)?,name:r.get(1)?,author:r.get(2)?,size:r.get(3)?}))
         .map_err(|_|INTERNAL)?.collect::<Result<_,_>>().map_err(|_|INTERNAL)?;
     let adapters=if owner{network::adapters().into_iter().map(|a|a.ip.to_string()).collect()}else{vec![]};
     let network=if owner{h.network.lock().map_err(|_|INTERNAL)?.as_ref().map(|n|{let mut info=n.info.clone();info.forwarding=n.lease.as_ref().map(pcp::Forwarding::status);info.remaining=info.guest.filter(|_|!info.persistent).map(|_|n.scope.remaining().as_secs());info})}else{None};

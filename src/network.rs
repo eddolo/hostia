@@ -130,10 +130,15 @@ async fn exercise(pairing:bool,interactive:bool,direct:bool,persistent:bool){
     db.execute("INSERT INTO people(user,role,hash) VALUES('reader','viewer',?1),('writer','member',?1)",[&hash]).unwrap();
     let h=Arc::new(Hub{security:security::Guard::load(&db).unwrap(),key:None,network:Mutex::default(),started:Instant::now(),db:Mutex::new(db),sessions:Mutex::default(),
         attempts:Mutex::default(),busy:Arc::new(tokio::sync::Semaphore::new(1))});
+    let tv=interactive && std::env::var_os("HOSTIA_TEST_TV").is_some();
     if direct {
         let local=IpAddr::V4(Ipv4Addr::LOCALHOST);
         listen(h.clone(),local,local,if persistent{Scope::Persistent{guest:local}}else{Scope::direct(local)},0,false,false).await.unwrap();
-    }else{start(h.clone(),Ipv4Addr::LOCALHOST,Ipv4Addr::BROADCAST,0,pairing).await.unwrap();}
+    }else{
+        // The optional TV fixture uses a predictable loopback port for emulator forwarding.
+        let port=if tv{47832}else{0};
+        start(h.clone(),Ipv4Addr::LOCALHOST,Ipv4Addr::BROADCAST,port,pairing).await.unwrap();
+    }
     let info=h.network.lock().unwrap().as_ref().unwrap().info.clone();
     let listener=tokio::net::TcpListener::bind(if interactive{ADDR}else{"127.0.0.1:0"}).await.unwrap();
     let local=listener.local_addr().unwrap().to_string();
@@ -141,7 +146,8 @@ async fn exercise(pairing:bool,interactive:bool,direct:bool,persistent:bool){
     let server=tokio::spawn(async move{axum::serve(listener,app).await.unwrap()});
     if interactive{
         println!("Browser test ready.");
-        for _ in 0..120{
+        let timeout=if tv{900}else{120};
+        for _ in 0..timeout{
             tokio::time::sleep(Duration::from_secs(1)).await;
             if h.network.lock().unwrap().is_none(){break}
         }

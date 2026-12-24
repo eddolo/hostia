@@ -11,7 +11,7 @@ def api(path, token='', body=None, expected=200):
     c.close()
     assert r.status==expected,(path,r.status,b[:80])
     if expected==200:
-        return b if path.startswith('drive/') else json.loads(b)
+        return b if path.startswith('cinema/cover/') or path=='cinema/preview' or path.startswith('drive/') else json.loads(b)
 
 with tempfile.TemporaryDirectory() as tmp:
     env={**os.environ,'LOCALAPPDATA':tmp,'XDG_DATA_HOME':tmp}
@@ -26,9 +26,98 @@ with tempfile.TemporaryDirectory() as tmp:
             api('accounts',owner,dict(user=u,role='member',enabled=True,password=password),204)
         alex,jo=[api('login',body=dict(user=u,password=password))['token'] for u in ['alex','jo']]
         f=api('drive',alex,dict(action='create',name='Private'))['id']
-        def change(action,token=alex,expected=200,**kw):
-            return api('drive',token,dict(action=action,folder=f,**kw),expected)
+        def change(action,token=None,expected=200,**kw):
+            return api('drive',token or alex,dict(action=action,folder=f,**kw),expected)
         assert not api('drive',owner)['folders']
+        # Cinema uses a per-session playback URL, with authorization on each read.
+        def media(key, expected, span='bytes=0-1'):
+            c=http.client.HTTPConnection('127.0.0.1',47831,timeout=10)
+            c.request('GET','/api/cinema/'+key,headers={'Range':span})
+            r=c.getresponse()
+            data=r.read()
+            assert r.status==expected, r.status
+            c.close()
+            return data
+        video=change('upload',name='Preview.webm',size=1048579)['id']
+        info=dict(source='drive',id=video)
+        api('cinema',alex,info,404)
+        for n,part in enumerate([b'x'*1048576,b'end']):
+            api(f'drive/{video}/{n}',alex,part,204)
+        api('cinema',owner,info,404)
+        api('cinema/preview',owner,info,404)
+        change('read',user='jo')
+        cover=f'cinema/cover/drive/{video}'
+        sample=bytes([255,216,255,1,255,217])
+        api(cover,jo,sample,403)
+        api(cover,alex,sample,204)
+        api(cover,alex,b'invalid',400)
+        assert api(cover,jo)==sample
+        assert api('drive',alex)['used']==1048579+len(sample)
+        key=api('cinema',jo,info)
+        assert api('cinema/preview',jo,info)==b'x'*524288
+        assert media(key,206,'bytes=1048575-1048577')==b'xen'
+        assert media(key,206,'bytes=-3')==b'end'
+        auto='cinema/autoplay'
+        assert api(auto,jo) is False
+        api(auto,jo,b'true',204)
+        assert api(auto,jo) and not api(auto,alex)
+        desc=f'cinema/description/drive/{video}'
+        api(desc,jo,dict(description='No'),403)
+        api(desc,owner,dict(description='No'),404)
+        api(desc,alex,dict(description='a'*501),400)
+        api(desc,alex,dict(description='The island'),204)
+        assert api('drive',jo)['folders'][0]['files'][0]['description']=='The island'
+        api(desc,alex,dict(description=''),204)
+        assert api('drive',jo)['folders'][0]['files'][0]['description'] is None
+        saved='cinema/watchlist'
+        api(saved,owner,dict(info,saved=True),404)
+        api(saved,jo,dict(info,saved=True),204)
+        api(saved,jo,dict(info,saved=True),204)
+        assert api(saved,owner)==api(saved,alex)==[]
+        assert api(saved,jo)==[f'drive{video}']
+        api(saved,jo,dict(info,saved=False),204)
+        assert api(saved,jo)==[]
+        api(saved,jo,dict(info,saved=True),204)
+        progress='cinema/progress'
+        mark=dict(key=key,seconds=12.25,length=60)
+        api(progress,alex,mark,403)
+        api(progress,jo,dict(mark,seconds=61),400)
+        api(progress,jo,mark,204)
+        second=api('login',body=dict(user='jo',password=password))['token']
+        assert api(progress,second)==[dict(key=f'drive{video}',seconds=12.25,length=60)]
+        assert api(progress,alex)==api(progress,owner)==[]
+        api('cinema/clear',owner,{},204)
+        assert api(saved,second)==[f'drive{video}']
+        assert len(api(progress,second))==1
+        api('cinema/clear',second,{},204)
+        assert api(progress,jo)==[]
+        api(progress,jo,mark,204)
+        api(progress,jo,dict(mark,seconds=60),204)
+        assert api(progress,second)==[]
+        api(progress,jo,mark,204)
+        media(key,416,'bytes=1048579-')
+        change('revoke',user='jo')
+        assert api(progress,jo)==[]
+        assert api(saved,second)==[]
+        api(progress,jo,mark,404)
+        print('Account isolation, second device, completion, clear and revoked progress passed')
+        media(key,404)
+        api(cover,jo,expected=404)
+        key=api('cinema',alex,info)
+        change('trash',id=video)
+        media(key,404)
+        change('restore',id=video)
+        key=api('cinema',alex,info)
+        api('cinema/stop/'+key,alex,{},204)
+        media(key,404)
+        api(cover,jo,expected=404)
+        key=api('cinema',alex,info)
+        api('logout',alex,{},204)
+        media(key,404)
+        alex=api('login',body=dict(user='alex',password=password))['token']
+        change('trash',token=alex,id=video)
+        change('purge',token=alex,id=video)
+        print('Cinema ranges, privacy, incomplete upload, revoke, trash, stop and logout passed')
         change('limit',size=1)
         change('upload',size=1048577,name='test',expected=409)
         child=change('create',name='Child')['id']

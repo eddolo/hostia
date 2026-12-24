@@ -1,5 +1,44 @@
 # Release history
 
+## Hostia TV 0.1.0 · Companion preview for hub 0.37.0
+
+- Native Android TV and Fire OS Cinema player with certificate verification, account pairing, remote navigation, watchlist and progress.
+
+## 0.37.0 · Home and app navigation
+
+- Home, mobile app switching, recent shared files and a separate owner Control Centre. My hubs opens saved addresses in the browser.
+
+## 0.36.0 · Cinema folder controls
+
+- Link, change, share and disconnect a video folder inside Cinema. Saved settings survive restarts. Windows uses a native folder picker.
+
+## 0.35.0 · Linked Cinema folder
+
+- Stream videos and matching captions from one read-only folder on Windows, Linux or Docker. Includes automatic scans, manual rescans and optional sharing with one account.
+
+## 0.34.0 · Cinema home
+
+- Featured title, scrolling rows, fullscreen control and keyboard navigation.
+- Shared descriptions and per-account autoplay with a five-second cancellation window.
+- Updated in-app and offline guides.
+
+## 0.33.0 · Cinema library
+
+- Browse series and seasons by filename, jump to the next episode and bookmark videos per account.
+- Load subtitles from the same folder or a private local file. Optionally convert original videos to WebM from the Windows or Linux terminal with FFmpeg.
+- Updated in-app and offline instructions.
+
+## 0.32.0 · Cinema progress
+
+- Resume up to 100 unfinished videos per account across devices. Clear progress on the hub and refresh Cinema to sync.
+- Updated the in-app guide and the standalone HTML guide.
+
+## 0.31.0 · Cinema preview
+
+- Browse, filter, play and resume videos from Drive and Files. The server rechecks access as it reads each chunk.
+- Set shared covers from stills or uploaded images. Optional title overlays and frame previews run on the client.
+- Updated the offline and in-app troubleshooting guide.
+
 ## 0.30.0 · Personal edition
 
 - Updated distribution terms, package notices and licensing guidance. The hub and data format are unchanged.

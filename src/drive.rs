@@ -12,7 +12,7 @@ fn sql<T>(r:rusqlite::Result<T>)->Result<T,Failure>{r.map_err(|_|INTERNAL)}
 #[derive(Serialize)]
 struct Grant{user:String,contribute:bool}
 #[derive(Serialize)]
-struct File{id:i64,digest:Option<String>,name:String,author:String,size:i64,received:i64,trash:bool}
+struct File{description:Option<String>,cover:bool,id:i64,digest:Option<String>,name:String,author:String,size:i64,received:i64,trash:bool}
 #[derive(Serialize)]
 struct Folder{id:i64,parent:Option<i64>,name:String,creator:String,cap:i64,manage:bool,upload:bool,grants:Vec<Grant>,files:Vec<File>}
 #[derive(Serialize)]
@@ -42,8 +42,8 @@ pub async fn list(State(h):State<Shared>,headers:HeaderMap)->Result<Json<Drive>,
             let mut stmt=sql(db.prepare("SELECT user,contribute FROM grants WHERE folder=?1 ORDER BY user"))?;
             grants=sql(sql(stmt.query_map([id],|r|Ok(Grant{user:r.get(0)?,contribute:r.get(1)?})))?.collect())?;
         }
-        let mut stmt=sql(db.prepare("SELECT id,name,author,size,received,trash,(SELECT digest FROM photo_hashes WHERE doc=documents.id) FROM documents WHERE folder=?1 AND (?2 OR (trash=0 AND (received=size OR author=?3))) ORDER BY id DESC"))?;
-        let files=sql(sql(stmt.query_map(params![id,a.manage,p.user],|r|Ok(File{id:r.get(0)?,name:r.get(1)?,author:r.get(2)?,size:r.get(3)?,received:r.get(4)?,trash:r.get(5)?,digest:r.get(6)?})))?.collect())?;
+        let mut stmt=sql(db.prepare("SELECT id,name,author,size,received,trash,(SELECT digest FROM photo_hashes WHERE doc=documents.id),EXISTS(SELECT 1 FROM cinema_covers WHERE drive=1 AND video=documents.id),(SELECT description FROM cinema_notes WHERE drive=1 AND video=documents.id) FROM documents WHERE folder=?1 AND (?2 OR (trash=0 AND (received=size OR author=?3))) ORDER BY id DESC"))?;
+        let files=sql(sql(stmt.query_map(params![id,a.manage,p.user],|r|Ok(File{description:r.get(8)?,cover:r.get(7)?,id:r.get(0)?,name:r.get(1)?,author:r.get(2)?,size:r.get(3)?,received:r.get(4)?,trash:r.get(5)?,digest:r.get(6)?})))?.collect())?;
         folders.push(Folder{id,parent:sql(row.get(4))?,name:sql(row.get(1))?,creator:sql(row.get(2))?,cap:sql(row.get(3))?,manage:a.manage,upload:a.upload,grants,files});
     }
     let visible:std::collections::HashSet<_>=folders.iter().map(|f|f.id).collect();
@@ -85,7 +85,7 @@ pub async fn change(State(h):State<Shared>,headers:HeaderMap,Json(c):Json<Change
     }else{
         let a=access(&tx,&p,f)?;
         if !a.manage && !matches!(action,"upload"|"discard"){return Err(FORBIDDEN)}
-        let reserved:i64=sql(tx.query_row("SELECT coalesce(sum(size),0) FROM documents WHERE folder=?1",[f],|r|r.get(0)))?;
+        let reserved:i64=sql(tx.query_row("SELECT coalesce(sum(size+coalesce(length(image),0)),0) FROM documents LEFT JOIN cinema_covers ON drive=1 AND video=documents.id WHERE folder=?1",[f],|r|r.get(0)))?;
         match action{
             "read"|"contribute"=>{
                 if target.is_empty()||target==p.user||!sql(tx.query_row("SELECT EXISTS(SELECT 1 FROM people WHERE user=?1 AND enabled=1 UNION ALL SELECT 1 FROM owner WHERE user=?1)",[target],|r|r.get::<_,bool>(0)))?{
@@ -138,6 +138,13 @@ pub async fn change(State(h):State<Shared>,headers:HeaderMap,Json(c):Json<Change
     Ok(Json(Changed{id:result}))
 }
 
+pub(super) fn video(db:&Connection,p:&Principal,id:i64)->Result<(String,i64),Failure>{
+    let (folder,_,size,received)=document(db,id)?;
+    access(db,p,folder)?;
+    if received!=size{return Err(MISSING)}
+    let name=sql(db.query_row("SELECT name FROM documents WHERE id=?1",[id],|r|r.get(0)))?;
+    Ok((name,size))
+}
 fn document(db:&Connection,id:i64)->Result<(i64,String,i64,i64),Failure>{
     sql(db.query_row("SELECT folder,author,size,received FROM documents WHERE id=?1 AND trash=0",[id],
         |r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?))).optional())?.ok_or(MISSING)

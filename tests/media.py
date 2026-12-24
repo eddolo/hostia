@@ -1,0 +1,133 @@
+"""Exercise the linked Cinema folder with disposable data only."""
+import time
+import tempfile
+import subprocess
+import os
+import json
+import http.client
+from pathlib import Path
+from contextlib import contextmanager
+
+def api(path, token='', body=None, status=200):
+    c = http.client.HTTPConnection('127.0.0.1', 47831, timeout=12)
+    c.request('POST' if body is not None else 'GET', '/api/'+path,
+              json.dumps(body) if body is not None else None,
+              {'Origin':'http://127.0.0.1:47831','Authorization':'Bearer '+token,
+               'Content-Type':'application/json','Range':'bytes=0-1'})
+    r = c.getresponse()
+    b = r.read()
+    c.close()
+    assert r.status == status, (path,r.status,b[:80])
+    if b and status in (200,206):
+        return b if status==206 or 'subtitle/' in path else json.loads(b)
+
+@contextmanager
+def server(guest=''):
+    env = {**os.environ,'LOCALAPPDATA':tmp,'XDG_DATA_HOME':tmp,
+           'HOSTIA_MEDIA_DIR':str(folder),'HOSTIA_MEDIA_GUEST':guest}
+    env.pop('HOSTIA_DATA_DIR',None)
+    mode = 'release' if env.get('HOSTIA_TEST_RELEASE') else 'debug'
+    exe = Path('target',mode,'hostia-hub'+('.exe' if os.name=='nt' else ''))
+    p = subprocess.Popen([exe],env=env,stdout=subprocess.PIPE,
+                         creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+    try:
+        assert b'Hostia running' in p.stdout.readline()
+        yield
+    finally:
+        p.terminate()
+        p.wait()
+
+def catalog(token,refresh=False):
+    if refresh:
+        api('cinema/media',token,{},202)
+    for _ in range(100):
+        d = api('cinema/media',token)
+        if not d['scanning']:
+            return d
+        time.sleep(.05)
+    raise AssertionError('scan timeout')
+
+with tempfile.TemporaryDirectory() as tmp:
+    folder = Path(tmp,'library')
+    sub = folder/'season'
+    sub.mkdir(parents=True)
+    video = sub/'Trip.webm'
+    video.write_bytes(b'ab'+bytes(1048576))
+    for name in ['Trip.en.srt','private.srt','.hidden.mp4','other.txt']:
+        (sub/name).write_bytes(b'caption')
+    os.link(sub/'other.txt',sub/'linked.mp4')
+    if os.name!='nt':
+        (sub/'shortcut.mp4').symlink_to(video)
+    password = 'temporary example only'
+    def login(user):
+        return api('login',body=dict(user=user,password=password))['token']
+    with server():
+        owner = api('setup',body=dict(user='owner',password=password,name='Cinema'))['token']
+        for u in ('alex','jo'):
+            api('accounts',owner,dict(user=u,role='viewer',enabled=True,password=password),204)
+        d = catalog(owner)
+        assert d['online'] and d['settings']['path']==str(folder) and tmp not in str(d['items']), d
+        items = {e['name']:e['id'] for e in d['items']}
+        assert sorted(items)==['Trip.en.srt','Trip.webm'],d
+        movie = dict(source='disk',id=items['Trip.webm'])
+        assert not catalog(login('alex'))['configured']
+    with server('alex'):
+        owner,alex,jo = map(login,('owner','alex','jo'))
+        assert not catalog(jo)['configured']
+        assert len(catalog(alex)['items'])==2
+        api('cinema/media',alex,{},403)
+        api('cinema',jo,movie,404)
+        suburl = 'cinema/subtitle/'+str(items['Trip.en.srt'])
+        api(suburl,jo,status=404)
+        assert api(suburl,alex)==b'caption'
+        key = api('cinema',alex,movie)
+        assert api('cinema/'+key,status=206)==b'ab'
+        assert api('drive',owner)['used']==0
+        label = 'disk'+str(movie['id'])
+        note = 'cinema/description/disk/'+str(movie['id'])
+        api(note,alex,dict(description='denied'),403)
+        api(note,owner,dict(description='Travel'),204)
+        assert any(i['description']=='Travel' for i in catalog(alex)['items'])
+        api('cinema/watchlist',alex,dict(movie,saved=True),204)
+        api('cinema/progress',alex,dict(key=key,seconds=12,length=60),204)
+        assert api('cinema/watchlist',alex)==[label]
+        assert api('cinema/progress',alex)==[dict(key=label,seconds=12,length=60)]
+        assert not api('cinema/progress',owner)
+        folder.rename(Path(tmp,'detached'))
+        api('cinema',alex,movie,404)
+        assert not catalog(owner,True)['online']
+        Path(tmp,'detached').rename(folder)
+        assert catalog(owner,True)['online']
+        api('cinema',alex,movie)
+        assert api('cinema/watchlist',alex)==[label]
+        assert api('cinema/progress',alex)[0]['seconds']==12
+        video.write_bytes(b'new')
+        api('cinema',alex,movie,404)
+        assert movie['id'] not in [e['id'] for e in catalog(owner,True)['items']]
+        assert not api('cinema/watchlist',alex)
+        assert not api('cinema/progress',alex)
+        assert video.read_bytes()==b'new'
+        assert catalog(alex)['settings'] is None and tmp not in str(catalog(alex))
+        endpoint = 'cinema/folder'
+        api(endpoint,alex,dict(action='disconnect',revision=0),403)
+        api(endpoint,owner,dict(action='share',guest='unknown',revision=0),400)
+        api(endpoint,owner,dict(action='share',guest='jo',revision=0),204)
+        api(endpoint,owner,dict(action='disconnect',revision=0),409)
+        assert not catalog(alex)['configured']
+        assert catalog(jo)['configured']
+    with server('alex'):
+        owner = login('owner')
+        assert catalog(owner)['guest']=='jo'
+        api(endpoint,owner,dict(action='share',revision=0),204)
+        assert not catalog(login('jo'))['configured']
+        api(endpoint,owner,dict(action='disconnect',revision=1),204)
+        assert not catalog(owner)['configured']
+    with server():
+        owner = login('owner')
+        assert not catalog(owner)['configured']
+        api(endpoint,owner,dict(action='link',path=tmp,revision=0),400)
+        api(endpoint,owner,dict(action='link',path=str(folder),revision=0),400 if os.name=='nt' else 204)
+        if os.name!='nt':
+            assert catalog(owner)['online'] and catalog(owner)['guest'] is None
+        assert video.read_bytes()==b'new'
+    print('Linked folder and settings checks passed')
