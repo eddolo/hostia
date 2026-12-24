@@ -76,6 +76,16 @@ with tempfile.TemporaryDirectory() as tmp:
         assert not catalog(jo)['configured']
         assert len(catalog(alex)['items'])==2
         api('cinema/media',alex,{},403)
+        assert not api('cinema/media?refresh=true',jo)['configured']
+        added=sub/'New arrival.mp4'
+        added.write_bytes(b'new film')
+        d=api('cinema/media?refresh=true',alex)
+        assert d['settings'] is None and any(e['name']==added.name for e in d['items'])
+        added.unlink()
+        for _ in range(100):
+            if not any(e['name']==added.name for e in catalog(alex)['items']):break
+            time.sleep(.2)
+        else:raise AssertionError('deleted video still listed after automatic scan')
         api('cinema',jo,movie,404)
         suburl = 'cinema/subtitle/'+str(items['Trip.en.srt'])
         api(suburl,jo,status=404)

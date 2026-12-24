@@ -23,7 +23,7 @@ struct Entry {ip:Option<IpAddr>,
     secret:[u8;32],paired:bool
 }
 #[derive(Serialize)]
-pub struct Record {sessions:usize,seen:Option<u64>,ip:Option<IpAddr>,id:String,user:String,label:String,paired:bool,seconds:u64}
+pub struct Record {trusted:bool,eligible:bool,sessions:usize,seen:Option<u64>,ip:Option<IpAddr>,id:String,user:String,label:String,paired:bool,seconds:u64}
 #[derive(Deserialize)]
 pub struct Issue {ip:Option<IpAddr>,user:String,label:String}
 #[derive(Serialize)]
@@ -127,7 +127,7 @@ pub async fn list(State(h):State<Shared>,headers:HeaderMap)->Result<Json<Vec<Rec
     n.registry.prune();
     // Only live sessions for this browser approval. Never expose bearer tokens.
     let mut sessions=h.sessions.lock().map_err(|_|INTERNAL)?;
-    sessions.retain(|_,p|p.created.elapsed()<Duration::from_secs(3600));
+    sessions.retain(|_,p|p.live());
     let mut activity=HashMap::new();
     for p in sessions.values(){
         if let Some(id)=p.browser.as_deref(){
@@ -137,11 +137,26 @@ pub async fn list(State(h):State<Shared>,headers:HeaderMap)->Result<Json<Vec<Rec
         }
     }
     Ok(Json(n.registry.entries.iter().rev().map(|e|Record{ip:e.ip,
+        eligible:matches!(n.scope,internet::Scope::Lan(..))&&sessions.values().any(|p|p.browser.as_deref()==Some(&e.id)&&p.role=="viewer"&&p.ip.is_none()),
+        trusted:sessions.values().any(|p|p.browser.as_deref()==Some(&e.id)&&p.trusted),
         sessions:activity.get(e.id.as_str()).map_or(0,|r|r.0),
         seen:activity.get(e.id.as_str()).map(|r|r.1),
         id:e.id.clone(),user:e.user.clone(),label:e.label.clone(),paired:e.paired,
         seconds:if e.paired{0}else{e.seconds().min(n.scope.remaining().as_secs())}
     }).collect()))
+}
+// Extend only a single, already authenticated LAN viewer. No automatic trust on later logins.
+pub async fn trust_viewer(State(h):State<Shared>,headers:HeaderMap,Json(input):Json<Remove>)->Result<StatusCode,Failure>{
+    owner(&h,&headers)?;
+    let net=h.network.lock().map_err(|_|INTERNAL)?;
+    let n=net.as_ref().filter(|n|matches!(n.scope,internet::Scope::Lan(..))&&n.info.pairing).ok_or(GONE)?;
+    if !n.registry.entries.iter().any(|e|e.id==input.id&&e.paired){return Err(GONE)}
+    let mut sessions=h.sessions.lock().map_err(|_|INTERNAL)?;
+    let mut matches=sessions.values_mut().filter(|p|p.live()&&p.browser.as_ref()==Some(&input.id));
+    let p=matches.next().ok_or(GONE)?;
+    if matches.next().is_some()||!p.remote||p.role!="viewer"||p.ip.is_some(){return Err(FORBIDDEN)}
+    p.trusted=true;
+    Ok(StatusCode::NO_CONTENT)
 }
 pub async fn end_sessions(State(h):State<Shared>,headers:HeaderMap,Json(input):Json<Remove>)->Result<StatusCode,Failure>{
     owner(&h,&headers)?;

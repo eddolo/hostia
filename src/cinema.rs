@@ -14,7 +14,11 @@ impl Source {
 #[derive(Clone,Deserialize)]
 pub struct Movie {source:Source,id:i64}
 #[derive(Clone)]
-pub struct Playback {key:String,movie:Movie}
+pub struct Playback {pub(super) key:String,movie:Movie}
+pub(super) fn party_movie(db:&Connection,p:&Principal,v:&Playback)->Result<(i64,i64),Failure>{
+    metadata(db,p,&v.movie)?;
+    Ok((v.movie.source.code(),v.movie.id))
+}
 
 const MISSING:Failure=(StatusCode::NOT_FOUND,"Video unavailable. Refresh Cinema.");
 fn metadata(db:&Connection,p:&Principal,m:&Movie)->Result<(&'static str,i64),Failure>{
@@ -243,7 +247,7 @@ impl Reader {
         let sessions=self.hub.sessions.lock().map_err(|_|INTERNAL)?;
         sessions.values().find_map(|p|{
             let v=p.playback.as_ref()?;
-            (p.ip==self.ip&&p.remote==self.remote&&p.created.elapsed()<Duration::from_secs(3600)&&v.key==self.key)
+            (p.ip==self.ip&&p.remote==self.remote&&p.live()&&v.key==self.key)
                 .then(||(p.clone(),v.movie.clone()))
         }).ok_or(MISSING)
     }

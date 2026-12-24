@@ -59,7 +59,7 @@ public final class Updates extends ContentProvider {
         private final Activity a;
         private final SharedPreferences prefs;
         private TextView button;
-        private boolean busy,ready,waiting,manual;
+        private boolean busy,ready,waiting,manual,small;
         Check(Activity activity){
             a=activity;prefs=a.getSharedPreferences("tv-updates",Context.MODE_PRIVATE);
             ready=file(a).isFile()&&prefs.getInt("base",-1)==version();
@@ -68,8 +68,9 @@ public final class Updates extends ContentProvider {
             try{return a.getPackageManager().getPackageInfo(a.getPackageName(),0).versionCode;}
             catch(Exception e){return -2;}
         }
-        void attach(TextView view){button=view;label();}
-        private void label(){button.setText(ready?"Update Hostia TV":busy?"Checking…":"Check for updates");}
+        void attach(TextView view){attach(view,false);}
+        void attach(TextView view,boolean compact){button=view;small=compact;label();}
+        private void label(){button.setText(ready?(small?"Update":"Update Hostia TV"):busy?"Checking…":small?"Updates":"Check for updates");}
         private void say(String s){Toast.makeText(a,s,Toast.LENGTH_LONG).show();}
         void start(boolean tapped){
             if(ready)return;
@@ -92,7 +93,7 @@ public final class Updates extends ContentProvider {
             if(a.isDestroyed()||a.isFinishing())return;
             ready=found;busy=false;label();
             if(error==null)prefs.edit().putLong("checked",System.currentTimeMillis()).putInt("base",ready?version():-1).apply();
-            if(found)say("Update available. Choose Update Hostia TV on the connection or sign-in screen.");
+            if(found)say("An update is ready. Choose Update in the library or Update Hostia TV on the sign-in screen.");
             else if(manual)say(error==null?"Hostia TV is up to date.":error);
             manual=false;
         }

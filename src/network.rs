@@ -5,7 +5,7 @@ use axum_server::{Handle,tls_rustls::RustlsConfig};
 use sha2::{Digest,Sha256};
 #[derive(Clone,Serialize)]
 pub struct Info {pub guests:Vec<internet::Guest>,pub persistent:bool,pub forwarding:Option<pcp::Status>,pub behind_router:bool,pub url:String,pub fingerprint:String,pub pairing:bool,pub guest:Option<IpAddr>,pub bind:IpAddr,pub remaining:Option<u64>}
-pub struct Network {pub public:IpAddr,pub lease:Option<pcp::Forwarding>,pub scope:Scope,pub announcement:Option<discovery::Announcement>,pub info:Info,pub registry:pairing::Registry,stop:Handle<SocketAddr>}
+pub struct Network {pub public:IpAddr,pub lease:Option<pcp::Forwarding>,pub scope:Scope,pub announcement:Option<discovery::Announcement>,pub info:Info,pub registry:pairing::Registry,pub cast:cast::Rooms,pub tv:tv_login::Requests,stop:Handle<SocketAddr>}
 #[derive(Deserialize)]
 pub struct Switch {ip:Option<Ipv4Addr>,pairing:Option<bool>}
 pub fn adapters()->Vec<if_addrs::Ifv4Addr>{
@@ -77,7 +77,7 @@ pub async fn listen(h:Shared,ip:IpAddr,public:IpAddr,scope:Scope,port:u16,pairin
             timer.shutdown();
         });
     }
-    *guard=Some(Network{public,lease:None,scope,announcement:None,info,stop,registry:pairing::Registry::default()});
+    *guard=Some(Network{public,lease:None,scope,announcement:None,info,stop,registry:pairing::Registry::default(),cast:Default::default(),tv:Default::default()});
     let state=h.clone();
     tokio::spawn(async move{
         let _=server.serve(app.into_make_service_with_connect_info::<SocketAddr>()).await;
@@ -128,8 +128,11 @@ async fn exercise(pairing:bool,interactive:bool,direct:bool,persistent:bool){
     let hash=Argon2::default().hash_password(b"dummy-test-pass",&SaltString::generate(&mut OsRng)).unwrap().to_string();
     db.execute("INSERT INTO owner VALUES(1,'Test','owner',?1)",[&hash]).unwrap();
     db.execute("INSERT INTO people(user,role,hash) VALUES('reader','viewer',?1),('writer','member',?1)",[&hash]).unwrap();
-    let h=Arc::new(Hub{security:security::Guard::load(&db).unwrap(),key:None,network:Mutex::default(),started:Instant::now(),db:Mutex::new(db),sessions:Mutex::default(),
+    let h=Arc::new(Hub{parties:Mutex::default(),security:security::Guard::load(&db).unwrap(),key:None,network:Mutex::default(),started:Instant::now(),db:Mutex::new(db),sessions:Mutex::default(),
         attempts:Mutex::default(),busy:Arc::new(tokio::sync::Semaphore::new(1))});
+    if pairing&&!interactive&&!direct{
+        h.db.lock().unwrap().execute("INSERT INTO files(name,author,data) VALUES('clip.mp4','owner',x'0102'),('other.mp4','owner',x'0102')",[]).unwrap();
+    }
     let tv=interactive && std::env::var_os("HOSTIA_TEST_TV").is_some();
     if direct {
         let local=IpAddr::V4(Ipv4Addr::LOCALHOST);

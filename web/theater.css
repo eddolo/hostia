@@ -63,3 +63,7 @@
 .theater .diskSetup :is(input,select,label){max-width:100%;min-width:0}
 .theater .diskSetup :is(input,select){padding:10px;background:#0c1b24;color:#f2fafb;border:1px solid #55717b;border-radius:8px}
 .theater .diskSetup button.linkVideo{background:#a6efd4;color:#102426}
+
+.theater details.firstSteps{margin:14px 0;padding:12px 16px;border:1px solid #31505c;background:#112733;color:#d4e5ec}
+.theater details.firstSteps summary{color:#87f1cc}
+.theater details.firstSteps input{width:min(100%,225px);margin:0 10px 8px 0;padding:9px;border:1px solid #638590;background:#09131d;color:white;border-radius:8px}

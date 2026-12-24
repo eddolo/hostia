@@ -1,0 +1,87 @@
+//! One latest image per receiver, never persisted.
+use super::*;
+use axum::{body::Bytes,extract::Path,response::{IntoResponse,Response}};
+use rand::Rng;
+
+#[derive(Default)]
+pub struct Rooms(HashMap<String,Room>);
+struct Room {
+    tv:String, sender:Option<String>, opened:Instant, seen:Instant,
+    frame:Option<(Instant,Bytes)>
+}
+const GONE:Failure=(StatusCode::GONE,"Cast ended. Open Cast on the TV and use the new code.");
+fn access<T>(h:&Hub,headers:&HeaderMap,tv:bool,f:impl FnOnce(&mut Rooms)->Result<T,Failure>)->Result<T,Failure>{
+    if tv {
+        if !principal(h,headers)?.remote{return Err(FORBIDDEN)}
+    }else{owner(h,headers)?;}
+    let mut network=h.network.lock().map_err(|_|INTERNAL)?;
+    let n=network.as_mut().ok_or(GONE)?;
+    if h.security.locked()||!matches!(n.scope,internet::Scope::Lan(..))||
+       (tv&&headers.get("x-hostia-lan").and_then(|v|v.to_str().ok())!=Some(n.info.fingerprint.as_str())){
+        return Err(FORBIDDEN)
+    }
+    {
+        let sessions=h.sessions.lock().map_err(|_|INTERNAL)?;
+        n.cast.0.retain(|_,r|r.seen.elapsed().as_secs()<10&&sessions.contains_key(&r.tv)&&
+            match &r.frame{
+                Some((at,_))=>at.elapsed().as_secs()<8&&r.sender.as_ref().is_some_and(|s|sessions.contains_key(s)),
+                None=>r.opened.elapsed().as_secs()<120
+            });
+    }
+    f(&mut n.cast)
+}
+pub async fn open(State(h):State<Shared>,headers:HeaderMap)->Result<Json<String>,Failure>{
+    let code=access(&h,&headers,true,|rooms|{
+        let tv=token(&headers);
+        rooms.0.retain(|_,r|r.tv!=tv);
+        if rooms.0.len()>=16{return Err(LIMIT)}
+        let code=format!("{:08}",OsRng.gen_range(0..100000000u32));
+        if rooms.0.contains_key(&code){return Err(LIMIT)}
+        rooms.0.insert(code.clone(),Room{tv:tv.into(),sender:None,opened:Instant::now(),seen:Instant::now(),frame:None});
+        Ok(code)
+    })?;
+    let weak=Arc::downgrade(&h);
+    let key=code.clone();
+    tokio::spawn(async move{
+        loop{
+            tokio::time::sleep(Duration::from_secs(5)).await;
+            let Some(h)=weak.upgrade() else{break};
+            let Ok(mut network)=h.network.lock() else{break};
+            let Some(n)=network.as_mut() else{break};
+            let Some(room)=n.cast.0.get(&key) else{break};
+            if room.seen.elapsed().as_secs()>=10||room.frame.as_ref().is_some_and(|(at,_)|at.elapsed().as_secs()>=8){
+                n.cast.0.remove(&key);break
+            }
+        }
+    });
+    Ok(Json(code))
+}
+pub async fn send(State(h):State<Shared>,headers:HeaderMap,Path(code):Path<String>,body:Bytes)->Result<StatusCode,Failure>{
+    access(&h,&headers,false,|rooms|{
+        let room=rooms.0.get_mut(&code).ok_or(GONE)?;
+        if room.sender.as_deref().is_some_and(|s|s!=token(&headers)){return Err(FORBIDDEN)}
+        if body.is_empty(){rooms.0.remove(&code);}
+        else{
+            if !body.starts_with(&[255,216,255]){return Err((StatusCode::BAD_REQUEST,"Expected a JPEG frame."))}
+            room.sender=Some(token(&headers).into());
+            room.frame=Some((Instant::now(),body));
+        }
+        Ok(StatusCode::NO_CONTENT)
+    })
+}
+pub async fn receive(State(h):State<Shared>,headers:HeaderMap,Path(code):Path<String>,method:Method)->Result<Response,Failure>{
+    access(&h,&headers,true,|rooms|{
+        let room=rooms.0.get_mut(&code).ok_or(GONE)?;
+        if room.tv!=token(&headers){return Err(FORBIDDEN)}
+        if method==Method::POST{rooms.0.remove(&code);return Ok(StatusCode::NO_CONTENT.into_response())}
+        room.seen=Instant::now();
+        Ok(match room.frame.take(){
+            None=>StatusCode::NO_CONTENT.into_response(),
+            Some((at,data))=>{
+                room.frame=Some((at,Bytes::new()));
+                if data.is_empty(){return Ok(StatusCode::NO_CONTENT.into_response())}
+                ([(header::CONTENT_TYPE,"image/jpeg"),(header::CACHE_CONTROL,"no-store")],data).into_response()
+            }
+        })
+    })
+}

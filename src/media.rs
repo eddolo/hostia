@@ -11,7 +11,7 @@ struct Library {
     storage:PathBuf, state:RwLock<StateData>, editing:tokio::sync::Mutex<()>, wake:mpsc::SyncSender<()>
 }
 struct StateData {
-    root:Option<PathBuf>, guest:Option<String>, index:Index, busy:bool, revision:u64
+    root:Option<PathBuf>, guest:Option<String>, index:Index, busy:bool, revision:u64, last_request:Option<Instant>
 }
 #[derive(Default)]
 struct Index {entries:HashMap<i64,Entry>,online:bool,partial:bool}
@@ -107,7 +107,15 @@ fn directory(raw:&Path,storage:&Path)->Option<PathBuf>{
     if root.starts_with(&data)||data.starts_with(&root)||root.parent().is_none(){return None}
     Some(root)
 }
-fn scan(raw:&Path,storage:&Path)->Index{
+// Track only directories admitted by the scan. Never open film contents while idle.
+type Stamps=Vec<(PathBuf,std::time::SystemTime)>;
+fn changed(stamps:&Stamps)->bool{
+    stamps.iter().any(|(path,old)|{
+        !fs::symlink_metadata(path).is_ok_and(|m|
+            m.is_dir()&&regular(&m)&&m.modified().ok().as_ref()==Some(old))
+    })
+}
+fn scan(raw:&Path,storage:&Path,stamps:&mut Stamps)->Index{
     let mut out=Index::default();
     let Some(root)=directory(raw,storage) else{return out};
     let mut stack=vec![(root.clone(),0usize)];
@@ -115,6 +123,9 @@ fn scan(raw:&Path,storage:&Path)->Index{
     while let Some((dir,depth))=stack.pop(){
         if !fs::symlink_metadata(&dir).is_ok_and(|m|m.is_dir()&&regular(&m))||dir.canonicalize().ok().as_ref()!=Some(&dir){
             out.partial=true;continue
+        }
+        if let Ok(t)=fs::symlink_metadata(&dir).and_then(|m|m.modified()){
+            stamps.push((dir.clone(),t));
         }
         let Ok(entries)=fs::read_dir(&dir) else{out.partial=true;continue};
         if depth==0{out.online=true}
@@ -153,17 +164,19 @@ pub fn start(storage:&Path,db:&Connection)->rusqlite::Result<()>{
             std::env::var("HOSTIA_MEDIA_GUEST").ok().filter(|v|!v.is_empty()))
     };
     let (wake,rx)=mpsc::sync_channel(1);
-    let state=RwLock::new(StateData{busy:root.is_some(),root,guest,index:Index::default(),revision:0});
+    let state=RwLock::new(StateData{last_request:None,busy:root.is_some(),root,guest,index:Index::default(),revision:0});
     if LIBRARY.set(Library{storage:storage.to_owned(),state,editing:Default::default(),wake}).is_err(){return Ok(())}
     std::thread::spawn(move||{
         let l=LIBRARY.get().unwrap();
+        let mut settling=false;
         loop{
             let (root,revision)={
                 let Ok(mut state)=l.state.write() else{return};
                 state.busy=state.root.is_some();
                 (state.root.clone(),state.revision)
             };
-            let mut next=root.map(|path|scan(&path,&l.storage)).unwrap_or_default();
+            let mut stamps=Vec::new();
+            let mut next=root.map(|path|scan(&path,&l.storage,&mut stamps)).unwrap_or_default();
             // A subtitle must have a companion video in the same directory.
             let stems:std::collections::HashSet<_>=next.entries.values().filter(|e|!e.caption)
                 .map(|e|(&e.folder,e.name.rsplit_once('.').unwrap().0.to_lowercase()))
@@ -181,7 +194,17 @@ pub fn start(storage:&Path,db:&Connection)->rusqlite::Result<()>{
             if let Ok(mut state)=l.state.write(){
                 if state.revision==revision{state.index=next;state.busy=false}
             }
-            let _=rx.recv_timeout(Duration::from_secs(300));
+            // Coalesce bursts. A second pass catches files still being copied on the first pass.
+            let started=Instant::now();
+            let interval=Duration::from_secs(if stamps.len()>500{15}else{3});
+            loop{
+                if rx.recv_timeout(interval).is_ok(){settling=false;break}
+                if changed(&stamps){settling=true;break}
+                if (settling&&started.elapsed()>=Duration::from_secs(12))||
+                    started.elapsed()>=Duration::from_secs(300){
+                    settling=false;break
+                }
+            }
         }
     });
     Ok(())
@@ -216,7 +239,33 @@ pub async fn rescan(State(h):State<Shared>,headers:HeaderMap)->Result<StatusCode
     if !state.busy{state.busy=true;let _=l.wake.try_send(());}
     Ok(StatusCode::ACCEPTED)
 }
-pub async fn list(State(h):State<Shared>,headers:HeaderMap)->Result<Json<Listing>,Failure>{
+#[derive(Deserialize)]
+pub struct Browse {refresh:Option<bool>}
+pub async fn list(State(h):State<Shared>,headers:HeaderMap,axum::extract::Query(query):axum::extract::Query<Browse>)->Result<Json<Listing>,Failure>{
+    if query.refresh==Some(true){
+        let p=principal(&h,&headers)?;
+        if let Some(l)=LIBRARY.get(){
+            let wait={
+                let mut state=l.state.write().map_err(|_|INTERNAL)?;
+                if state.root.is_some()&&allowed(&p,&state){
+                    // Guests may refresh only the linked index. They cannot supply a path.
+                    if !state.busy&&state.last_request.is_none_or(|t|t.elapsed()>=Duration::from_secs(3)){
+                        state.last_request=Some(Instant::now());
+                        state.busy=true;
+                        let _=l.wake.try_send(());
+                    }
+                    state.busy
+                }else{false}
+            };
+            if wait{
+                for _ in 0..60{
+                    tokio::time::sleep(Duration::from_millis(50)).await;
+                    if !l.state.read().map_err(|_|INTERNAL)?.busy{break}
+                }
+            }
+        }
+    }
+    // Recheck the session and folder grant after the asynchronous scan.
     let p=principal(&h,&headers)?;
     let mut result=Listing{settings:None,configured:false,online:false,scanning:false,partial:false,guest:None,items:Vec::new()};
     let Some(l)=LIBRARY.get() else{return Ok(Json(result))};
@@ -332,6 +381,7 @@ pub async fn configure(State(h):State<Shared>,headers:HeaderMap,Json(change):Jso
     fs::rename(&tmp,device).map_err(|_|INTERNAL)?;
     db.execute("INSERT OR REPLACE INTO cinema_link(id,path,guest,marker) VALUES(1,?1,?2,?3)",params![path,guest,marker]).map_err(|_|INTERNAL)?;
     if change.action!="share"{state.index=Index::default()}
+    state.last_request=None;
     state.revision+=1;
     state.busy=root.is_some();
     state.root=root;

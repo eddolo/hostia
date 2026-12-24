@@ -2,6 +2,9 @@ mod paths;
 mod beacon;
 mod discovery;
 mod pairing;
+mod tv_login;
+mod cast;
+mod party;
 mod chat;
 mod vault;
 mod backups;
@@ -30,6 +33,7 @@ const ADDR:&str="127.0.0.1:47831";
 const LOCAL:&str="http://127.0.0.1:47831";
 const DESKTOP:&str="http://tauri.localhost";
 struct Hub {
+    parties:Mutex<party::Rooms>,
     security:security::Guard,
     key:Option<vault::Key>,
     started:Instant,
@@ -52,11 +56,17 @@ struct Status {
 #[derive(Serialize)]
 struct Profile { name:String, user:String, storage:String,role:String }
 #[derive(Clone)]
-struct Principal {playback:Option<cinema::Playback>,seen:Instant,ip:Option<std::net::IpAddr>,user:String,role:String,created:Instant,browser:Option<String>,remote:bool}
+struct Principal {trusted:bool,playback:Option<cinema::Playback>,seen:Instant,ip:Option<std::net::IpAddr>,user:String,role:String,created:Instant,browser:Option<String>,remote:bool}
 const FORBIDDEN:Failure=(StatusCode::FORBIDDEN,"Access denied.");
+impl Principal{
+    fn live(&self)->bool{
+        self.created.elapsed()<Duration::from_secs(3600)||
+        (self.trusted&&self.remote&&self.role=="viewer"&&self.ip.is_none()&&self.browser.is_some())
+    }
+}
 fn principal(h:&Hub,headers:&HeaderMap)->Result<Principal,Failure>{
     let mut sessions=h.sessions.lock().map_err(|_|INTERNAL)?;
-    sessions.retain(|_,p|p.created.elapsed()<Duration::from_secs(3600));
+    sessions.retain(|_,p|p.live());
     let p=sessions.get_mut(token(headers)).filter(|p|p.ip==internet::source_ip(headers)&&p.remote==headers.contains_key("x-hostia-lan")).ok_or(FORBIDDEN)?;
     p.seen=Instant::now();
     Ok(p.clone())
@@ -162,7 +172,7 @@ async fn authenticate(h:Shared,input:Credentials,setup:bool,headers:HeaderMap)->
         }
         h.attempts.lock().map_err(|_|INTERNAL)?.retain(|e|e.1!=remote);
         let token=pairing::random(32);
-        h.sessions.lock().map_err(|_|INTERNAL)?.insert(token.clone(),Principal{playback:None,seen:Instant::now(),ip,created:Instant::now(),role,user:user.into(),remote,browser});
+        h.sessions.lock().map_err(|_|INTERNAL)?.insert(token.clone(),Principal{trusted:false,playback:None,seen:Instant::now(),ip,created:Instant::now(),role,user:user.into(),remote,browser});
         Ok((response,Json(Session{token})))
     }).await.map_err(|_|INTERNAL)?;
     if remote && matches!(&result,Err((StatusCode::UNAUTHORIZED,_))){
@@ -249,7 +259,7 @@ async fn run_hub()->Result<(),Box<dyn std::error::Error>>{
     let (db,key)=vault::phone(&file)?;
     init(&db)?;
     media::start(&dir,&db)?;
-    let h=Arc::new(Hub{security:security::Guard::load(&db)?,key:key.clone(),network:Mutex::default(),started:Instant::now(),db:Mutex::new(db),sessions:Mutex::default(),
+    let h=Arc::new(Hub{parties:Mutex::default(),security:security::Guard::load(&db)?,key:key.clone(),network:Mutex::default(),started:Instant::now(),db:Mutex::new(db),sessions:Mutex::default(),
         attempts:Mutex::default(),busy:Arc::new(tokio::sync::Semaphore::new(1))});
     backups::watch(dir.join("Backups"),key);
     #[cfg(target_os="android")]
@@ -279,7 +289,13 @@ fn router(h:Shared,lan:Option<(String,internet::Gate,String)>)->Router{
         .expose_headers([sites::SCRIPTS]).allow_methods([Method::GET,Method::POST]).allow_headers([header::AUTHORIZATION,header::CONTENT_TYPE,header::RANGE]);
     let mut app=Router::new();
     if remote{
-        app=app.route("/api/invitation",post(pairing::preview));
+        app=app.route("/api/invitation",post(pairing::preview))
+            .route("/api/cast/open",post(cast::open))
+            .route("/api/cast/view/{code}",get(cast::receive).post(cast::receive))
+            .route("/api/tv/start",post(tv_login::start))
+            .route("/api/tv/approve",post(tv_login::approve))
+            .route("/api/tv/poll",post(tv_login::poll))
+            .route("/api/tv/cancel",post(tv_login::cancel));
     }else{
         app=app.route("/api/setup",post(|State(h):State<Shared>,headers:HeaderMap,Json(c):Json<Credentials>|authenticate(h,c,true,headers)))
             .route("/api/backups",get(backups::summary).post(backups::create))
@@ -298,6 +314,7 @@ fn router(h:Shared,lan:Option<(String,internet::Gate,String)>)->Router{
             .route("/api/discovery",get(discovery::status).post(discovery::change))
             .route("/api/devices",get(pairing::list).post(pairing::issue))
             .route("/api/revoke",post(pairing::remove))
+            .route("/api/trust-viewer",post(pairing::trust_viewer))
             .route("/api/end-sessions",post(pairing::end_sessions))
             .route("/api/remove/{id}",post(storage::remove));
     }
@@ -335,8 +352,9 @@ fn router(h:Shared,lan:Option<(String,internet::Gate,String)>)->Router{
         .route("/api/cinema/cover/{source}/{id}",get(cinema::cover).post(cinema::save).layer(DefaultBodyLimit::max(256*1024)))
         .route("/api/drive/{id}/{part}",get(drive::read).post(drive::write).layer(DefaultBodyLimit::max(drive::CHUNK)))
         .route("/api/chat",get(chat::read).post(chat::send).layer(DefaultBodyLimit::max(16384)))
+        .route("/api/party",post(party::update).layer(DefaultBodyLimit::max(32768)))
         .route("/api/files",post(storage::upload).layer(DefaultBodyLimit::max(storage::MAX_FILE)));
-    if !remote {app=app.layer(cors)}
+    if !remote {app=app.route("/api/cast/send/{code}",post(cast::send).layer(DefaultBodyLimit::max(524288))).layer(cors)}
     let state=h.clone();
     app.layer(axum::middleware::from_fn(move|mut req:axum::extract::Request,next:axum::middleware::Next|{
         let lan=lan.clone();

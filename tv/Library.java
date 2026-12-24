@@ -8,6 +8,7 @@ final class Library {
         final long id,size;
         final boolean cover;
         boolean saved;
+        final List<Captions.Track> tracks=new ArrayList<>();
         int position,duration;
         Film(JSONObject data,String src,String group)throws Exception{
             String file=data.getString("name");
@@ -21,15 +22,46 @@ final class Library {
     }
     final List<Film> all=new ArrayList<>();
     void add(JSONArray files,String src,String group)throws Exception{
+        Map<String,List<Captions.Track>> byName=new HashMap<>();
+        for(int i=0;i<files.length();i++){
+            JSONObject f=files.getJSONObject(i);
+            String name=f.optString("name","");
+            long size=f.optLong("size");
+            if(f.optBoolean("trash")||size<=0||size>Captions.MAX||f.optLong("received",size)!=size||
+                    !name.matches("(?i).+\\.(srt|vtt)"))continue;
+            String dir=group==null?f.optString("folder",""):group;
+            String stem=name.substring(0,name.lastIndexOf('.')).toLowerCase(Locale.ROOT);
+            String id=f.getString("id");
+            Captions.Track t=new Captions.Track(name,src.equals("disk")?"cinema/subtitle/"+id:
+                    src.equals("drive")?"drive/"+id+"/0":"files/"+id);
+            String prefix=dir+"\0";
+            byName.computeIfAbsent(prefix+stem,k->new ArrayList<>()).add(t);
+            int dot=stem.lastIndexOf('.');
+            if(dot>0&&stem.substring(dot+1).matches("[a-z]{2,3}(-[a-z]{2,4})?"))
+                byName.computeIfAbsent(prefix+stem.substring(0,dot),k->new ArrayList<>()).add(t);
+        }
         for(int i=0;i<files.length();i++){
             JSONObject f=files.getJSONObject(i);
             if(f.optBoolean("trash")||f.optLong("size")<=0||f.optLong("received",f.optLong("size"))!=f.optLong("size"))continue;
             if(!f.getString("name").matches("(?i).+\\.(mp4|m4v|mov|webm|ogv|mkv|avi)"))continue;
-            all.add(new Film(f,src,group==null?f.optString("folder",""):group));
+            Film film=new Film(f,src,group==null?f.optString("folder",""):group);
+            String name=f.getString("name");
+            String stem=name.substring(0,name.lastIndexOf('.')).toLowerCase(Locale.ROOT);
+            List<Captions.Track> available=byName.get(film.folder+"\0"+stem);
+            if(available!=null){
+                film.tracks.addAll(available);
+                film.tracks.sort(Comparator.comparingInt(t->t.name.length()));
+            }
+            all.add(film);
         }
     }
+    final String disk;
     Library(Hub hub)throws Exception{
-        add(hub.get("cinema/media").getJSONArray("items"),"disk",null);
+        this(hub,hub.get("cinema/media?refresh=true").getJSONArray("items"));
+    }
+    Library(Hub hub,JSONArray items)throws Exception{
+        disk=items.toString();
+        add(items,"disk",null);
         JSONArray folders=hub.get("drive").getJSONArray("folders");
         for(int i=0;i<folders.length();i++){
             JSONObject f=folders.getJSONObject(i);

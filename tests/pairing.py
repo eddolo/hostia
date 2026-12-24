@@ -15,12 +15,12 @@ def call(path,data=None,token=None,status=200,remote=False,cookie=None):
     headers['Content-Type']='application/json'
     if token: headers['Authorization']='Bearer '+token
     if cookie:headers['Cookie']=cookie
-    c.request('GET' if data is None else 'POST','/api/'+path,None if data is None else json.dumps(data),headers)
+    c.request('GET' if data is None else 'POST','/api/'+path,None if data is None else data if isinstance(data,bytes) else json.dumps(data),headers)
     r=c.getresponse()
     b=r.read()
     assert r.status==status,(path,r.status,b[:120])
     c.close()
-    return (json.loads(b) if b and status==200 else None,r.getheader('Set-Cookie'))
+    return (b if r.getheader('Content-Type')=='image/jpeg' else json.loads(b) if b and status==200 else None,r.getheader('Set-Cookie'))
 def login(user,code=None,cookie=None,expected=200,password='dummy-test-pass'):
     return call('login',dict(user=user,password=password,code=code),remote=True,cookie=cookie,status=expected)
 admin=call('login',dict(user='owner',password='dummy-test-pass'))[0]['token']
@@ -43,6 +43,88 @@ with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as receiver:
         pass
 def issue(user='writer',expected=200):
     return call('devices',dict(user=user,label='Phone'),admin,expected)[0]
+# QR approval is delivered only to the polling TV. Do not borrow a phone's cookies.
+call('tv/start',{},status=404)
+def tv_request(cookie=None):
+    request=call('tv/start',{},remote=True,cookie=cookie)[0]
+    return {k:request[k] for k in ('id','secret')},request['digits']
+proof,digits=tv_request()
+assert len(digits)==6 and digits.isdigit()
+call('tv/poll',dict(proof,secret='0'*64),status=410,remote=True)
+assert call('tv/poll',proof,remote=True)==(None,None)
+cred=dict(user='reader',password='dummy-test-pass',code=issue('reader')['code'])
+approval=dict(id=proof['id'],digits=digits,credentials=cred)
+call('tv/approve',dict(approval,digits='wrong'),status=400,remote=True)
+assert call('tv/approve',approval,status=204,remote=True)==(None,None)
+call('tv/approve',approval,status=410,remote=True)
+grant,tv_cookie=call('tv/poll',proof,remote=True)
+assert grant['user']=='reader' and tv_cookie.startswith('__Host-hostia-')
+assert call('status',token=grant['token'],remote=True)[0]['profile']['role']=='viewer'
+viewer=grant['token']
+approval_id=next(d["id"] for d in call("devices",token=admin)[0] if d["user"]=="reader" and d["sessions"]==1)
+call("trust-viewer",dict(id=approval_id),viewer,404,remote=True)
+call("trust-viewer",dict(id=approval_id),admin,204)
+assert any(d["trusted"] for d in call("devices",token=admin)[0])
+call("cast/open",{},status=403,remote=True)
+code=call("cast/open",{},viewer,remote=True)[0]
+view="cast/view/"+code
+send="cast/send/"+code
+call(view,token=viewer,status=204,remote=True)
+call(send,b"test",viewer,404,remote=True)
+call(send,b"test",None,403)
+call(send,b"test",admin,400)
+for suffix in [b"a",b"b"]:
+    frame=bytes([255,216,255])+suffix*10240
+    call(send,frame,admin,204)
+other=login("reader",cookie=tv_cookie.split(";")[0])[0]["token"]
+call(view,token=other,status=403,remote=True)
+assert call(view,token=viewer,remote=True)[0]==frame
+call(view,token=viewer,status=204,remote=True)
+call(view,{},viewer,204,remote=True)
+call(send,frame,admin,410)
+def party(t,action,status=200,**kwargs):
+    return call("party",dict(action=action,**kwargs),t,status,remote=t!=admin)[0]
+def play(t,i):
+    return call("cinema",dict(source="files",id=i),t,remote=t!=admin)[0]
+party(viewer,"create",400)
+key=play(admin,1)
+room=party(admin,"create",position=9200)["code"]
+play(viewer,2)
+party(viewer,"join",400,code=room)
+play(viewer,1)
+guest=party(viewer,"join",code=room)
+assert guest["position"]==9200 and len(guest["people"])==2
+party(viewer,"control",403,code=room)
+party(admin,"share",code=room)
+party(viewer,"control",code=room,position=3600)
+assert party(admin,"sync",code=room,revision=1,position=0)["position"]==3600
+ticket=party(viewer,"pair",code=room)["ticket"]
+phone=party(None,"claim",code=room,phone=ticket)["phone"]
+party(None,"claim",403,code=room,phone=ticket)
+party(None,"chat",code=room,phone=phone,text="Hello")
+assert party(admin,"poll",code=room)["messages"][0]["text"]=="Hello"
+party(None,"poll",403,code=room)
+party(viewer,"unpair",code=room)
+party(None,"poll",403,code=room,phone=phone)
+party(admin,"remove",code=room,to=guest["me"])
+party(viewer,"join",400,code=room)
+call("cinema/stop/"+key,{},admin,204)
+party(admin,"poll",410,code=room)
+print("Party access, clock, QR, chat, revocation and close passed")
+print("Cast owner, receiver isolation, latest frame and stop passed")
+call('tv/poll',proof,status=410,remote=True)
+proof,digits=tv_request()
+cred.pop('code')
+approval=dict(id=proof['id'],digits=digits,credentials=cred)
+call('tv/approve',approval,status=401,remote=True,cookie=tv_cookie.split(';')[0])
+call('tv/cancel',proof,status=204,remote=True)
+call('tv/approve',approval,status=410,remote=True)
+proof,digits=tv_request(tv_cookie.split(';')[0])
+call('tv/approve',dict(id=proof['id'],digits=digits,credentials=cred),status=204,remote=True)
+device=next(d for d in call('devices',token=admin)[0] if d['user']=='reader')
+call('revoke',dict(id=device['id']),admin,204)
+call('tv/poll',proof,status=410,remote=True)
+print('TV number, secret, single use, cookie isolation, cancel and revocation passed')
 issue('owner',400)
 call('devices',status=403)
 call('devices',status=404,remote=True)

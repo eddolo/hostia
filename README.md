@@ -1,5 +1,13 @@
 # Hostia
 
+An owner may explicitly extend a single paired LAN viewer session until it ends. Revoke it from Guest activity.
+
+Hostia Together adds synchronized watch parties, private room codes, TV chat, reactions, QR phone controls and optional direct browser calls. TV gains a featured backdrop and folder browsing.
+
+TV 0.1.5 adds per-video picture shape, automatic folder subtitles, track selection and one-time HTTPS captions. It loads stills while browsing and adds Playback settings, Previous, Next and optional eight-second autoplay.
+
+Hostia Cast preview in Cinema shares one browser tab silently from the owner’s local Chrome or Edge browser to a signed-in LAN TV with an eight-digit code. Press Back or Stop casting to end.
+
 **Free for personal, noncommercial use.** Business use requires a separate written license. [Read the terms](LICENSE).
 **A private hub for files, photos, chat and backups.** Run Hostia on a PC, a Linux machine or a spare Android phone. Sign in from a browser. Your hub stores your data and checks login codes locally.
 
@@ -15,7 +23,7 @@
 | --- | --- |
 | Windows x64 | Extract the ZIP. For encryption, run `Protect Hostia.cmd` first. Use `Start Hardened.cmd` or `Start Hostia.cmd`. Keep the console open. The dashboard uses WebView2. |
 | Linux x86-64 or ARM64 | Extract the matching archive on a compatible Ubuntu 24.04 system. Run `./hostia-hub --protect` for encryption, then `./hostia-hub`. |
-| Docker on Linux amd64 | Run `docker load -i Hostia-0.37.0-Docker-amd64.tar.gz`. Save the supplied Compose file as `compose.yaml`. Run `docker compose run --rm hub --protect` for encryption and then `docker compose run --rm hub`. Preserve the named volume. |
+| Docker on Linux amd64 | Run `docker load -i Hostia-0.38.0-Docker-amd64.tar.gz`. Save the supplied Compose file as `compose.yaml`. Run `docker compose run --rm hub --protect` for encryption and then `docker compose run --rm hub`. Preserve the named volume. |
 | Android 7+ | Verify the APK, install it and create a storage phrase. Tap **Start hub** and **Open dashboard** on the phone. This is a separately signed preview. |
 
 1. Open http://127.0.0.1:47831 on the host. Use **Open dashboard** for first setup on Android. Choose a hub name and create the owner.
@@ -23,13 +31,17 @@
 3. In **Security**, configure an authenticator and save your recovery codes. Make a snapshot in **Backups** and copy it off the host.
 4. To share, create a member or viewer under **People**. Use **Connect** and verify the HTTPS certificate fingerprint with the owner before signing in.
 
-## Hostia TV 0.1.3
+## Hostia TV 0.1.5
 
-TV reads ahead in memory, shows a live timeline with Up and opens a cover and details page for each title. On supported files the TV can generate a temporary still when no artwork was assigned.
+Use phone opens a three-minute sign-in request on a verified LAN hub. Scan the QR, enter the separate TV number and sign in from the phone. Existing pairing and authenticator checks still apply. The TV build includes SHA-256 pinned ZXing Core 3.5.3 for QR generation and its Apache 2.0 license.
+
+Hub 0.38.0 watches linked directories for changes. TV Refresh asks for a scan, and the library checks for updates while browsing. Stay signed in optionally restores a valid session on the paired TV.
+
+TV adapts its in-memory buffer to the bitrate, transfer speed and app heap, shows a live timeline with Up and opens a cover and details page for each title. On supported files the TV can generate a temporary still when no artwork was assigned.
 
 Fire OS 7 and Android 7–9 use bundled Conscrypt for hub TLS 1.3. The build downloads a SHA-256 pinned Conscrypt Android 2.10.0 AAR from Maven Central. Its license is included in the APK.
 
-On launch, TV checks the GitHub Pages APK once per day after a successful check. Check for updates on Connect or Sign in checks immediately. Update Hostia TV opens the system installer for a newer build signed with the same key. Upgrade 0.1.0 in place with Downloader first. Keep the signing key and increment versionCode for each release.
+On launch, TV checks the GitHub Pages APK once per day after a successful check. Check for updates on Connect or Sign in, or Updates in the library, checks immediately. Update Hostia TV opens the system installer for a newer build signed with the same key. Upgrade 0.1.0 in place with Downloader first. Keep the signing key and increment versionCode for each release.
 
 The separate native Android TV / Fire OS client in tv connects to a shared Hostia hub. Verify the fingerprint, then sign in with a Viewer or Member account. See Help → Hostia TV for remote controls and troubleshooting. This is a local preview. Vega OS requires a different build.
 

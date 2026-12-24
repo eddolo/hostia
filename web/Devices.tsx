@@ -4,7 +4,7 @@ import {QrCode,MonitorSmartphone,RefreshCw} from 'lucide-react';
 import './devices.css';
 
 type Ticket={ip?:string,code:string,id:string,until:number,user:string,label:string};
-type Row={sessions:number,seen:number|null,ip?:string,label:string,user:string,id:string,paired:boolean,seconds:number};
+type Row={trusted:boolean,eligible:boolean,sessions:number,seen:number|null,ip?:string,label:string,user:string,id:string,paired:boolean,seconds:number};
 type Props={guests?:string[],url:string,users:{user:string,enabled:boolean}[],request:(path:string,init?:RequestInit)=>Promise<Response>};
 const post=(body:object)=>({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
 const problem=(e:unknown)=>e instanceof Error?e.message:'Check the connection.';
@@ -51,6 +51,13 @@ export function Devices({url,users,request,guests}:Props){
      const r=await (await request('devices',post({user,label,ip}))).json();
      showLink(false);report("");tick(Date.now());set({...r,user,label,ip,until:Date.now()+r.seconds*1000});form.reset();
      await load();
+   }catch(e){fail(problem(e))}finally{wait(false)}
+ }
+ async function trust(row:Row){
+   wait(true);fail("");tell("");
+   try{
+     await request("trust-viewer",post({id:row.id}));ask("");
+     tell("Viewer session extended until sign-out, revocation or sharing shutdown.");await load()
    }catch(e){fail(problem(e))}finally{wait(false)}
  }
  async function remove(row:Row,end=false){
@@ -109,6 +116,11 @@ export function Devices({url,users,request,guests}:Props){
      <div><b>{r.label} · {r.user}</b><p>{r.ip&&r.ip+' · '}{r.paired?'Paired browser':'Waiting for sign-in'}</p>
        {fresh&&r.paired&&<p className={recent(r)?"recent":""}>{r.sessions?(recent(r)?"Recent":"Quiet")+" · "+r.sessions+" session"+(r.sessions===1?"":"s")+" · Last request "+age(r)+"s ago":"No current session"}</p>}
      </div>
+     {fresh&&r.trusted&&<p>Trusted viewer · no hourly timeout</p>}
+     {fresh&&r.eligible&&!r.trusted&&r.sessions===1&&(confirm==="trust-"+r.id?
+      <div className="group"><p>Anyone using this signed-in device can access this viewer account until sign-out, End sessions or sharing shutdown. Only trust your own device.</p>
+      <button disabled={busy} onClick={()=>trust(r)}>Trust this session</button><button onClick={()=>ask("")}>Keep one hour</button></div>:
+      <button disabled={busy} onClick={()=>ask("trust-"+r.id)}>Keep viewer signed in</button>)}
      {confirm===r.id||confirm==="end-"+r.id?<div className="group">
        <p>{confirm===r.id?(r.paired?"End sessions and remove browser approval?":"Cancel this unused invitation?"):"End sessions and keep this browser approved?"}</p>
        <button onClick={()=>ask('')}>Keep</button><button disabled={busy} onClick={()=>remove(r,confirm!==r.id)}>{confirm===r.id?"Confirm removal":"Confirm sign-out"}</button></div>:

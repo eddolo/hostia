@@ -26,6 +26,7 @@ def login(user,code=None,cookie=None,expected=200,password='dummy-test-pass'):
     return call('login',dict(user=user,password=password,code=code),remote=True,cookie=cookie,status=expected)
 admin=call('login',dict(user='owner',password='dummy-test-pass'))[0]['token']
 import os
+call("tv/start",{},remote=True,status=403)
 call("internet",status=403)
 call("internet",remote=True,status=404)
 rule=dict(router="192.168.1.1",fingerprint=pin,confirm=True)

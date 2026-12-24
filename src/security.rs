@@ -62,7 +62,7 @@ pub async fn report(State(h): State<Shared>, headers: HeaderMap) -> Result<Json<
         failed_remote_logins: h.security.failures.load(SeqCst),
     };
     for p in sessions.values() {
-        if p.created.elapsed() >= Duration::from_secs(3600) { continue }
+        if !p.live() { continue }
         if p.remote { report.remote_sessions += 1 }
         else if p.role != "owner" { report.local_guests += 1 }
     }

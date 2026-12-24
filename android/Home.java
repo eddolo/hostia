@@ -97,7 +97,7 @@ public class Home extends Activity {
         text("Create a backup in the dashboard first. Save it off this phone before clearing data or uninstalling.",15,ink,6);
         action("Export latest backup",false,v->choose());
         action("Help & troubleshooting",false,v->startActivity(new Intent(this,Guide.class)));
-        text("Hostia 0.37.0   ·   Public alpha",13,green,20);
+        text("Hostia 0.38.0   ·   Public alpha",13,green,20);
         if(saved!=null && saved.getString("file")!=null)export=new File(data(),"Backups/"+saved.getString("file"));
     }
     protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);if(export!=null)b.putString("file",export.getName());}

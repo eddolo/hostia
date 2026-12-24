@@ -1,3 +1,5 @@
+import {Companion} from "./Together";
+import {TVApproval} from "./TVApproval";
 import {Hubs} from "./Hubs";
 import {useInvitation,Invitation} from "./Invitation";
 import {Nearby} from "./Nearby";
@@ -38,8 +40,8 @@ function App(){
      const info:Hub=await res.json();
      if(!res.ok||info.service!=="hostia-hub"||info.address!=="127.0.0.1:47831")throw Error();
      if(pending.current!==controller)return;
-     if(info.version!=="0.37.0"){
-       setOffline("An older hub is running. Stop it and start Hostia 0.37.");return;
+     if(info.version!=="0.38.0"){
+       setOffline("An older hub is running. Stop it and start Hostia 0.38.");return;
      }
      if(!info.profile&&session.current){
        session.current="";setError("Your session ended. Sign in again.");
@@ -141,4 +143,7 @@ function App(){
  <section className="meta"><span>Hostia {hub?"v"+hub.version:""}</span>{(!profile||profile.role==="owner")&&"Checks every 3 seconds"}</section>
  </main></>
 }
-createRoot(document.getElementById("root")!).render(<App/>);
+const tv=remote?location.hash.match(/^#tv=([a-f0-9]{32})$/)?.[1]:undefined;
+const party=remote?location.hash.match(/^#party=([0-9]{10}\.[a-f0-9]{48})$/)?.[1]:undefined;
+if(tv||party) history.replaceState(null,"",location.pathname);
+createRoot(document.getElementById("root")!).render(party?<Companion invite={party}/>:tv?<TVApproval id={tv}/>:<App/>);

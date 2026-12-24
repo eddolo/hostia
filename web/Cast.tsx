@@ -1,0 +1,59 @@
+import React,{useEffect,useRef,useState} from "react";
+
+type Request=(path:string,init?:RequestInit)=>Promise<Response>;
+export function Cast({request}:{request:Request}){
+ const [code,change]=useState(""),[busy,running]=useState(false),[message,show]=useState("");
+ const stop=useRef<()=>void>(()=>{});
+ useEffect(()=>{const end=()=>stop.current();window.addEventListener("pagehide",end);
+  return ()=>{window.removeEventListener("pagehide",end);end()};},[]);
+ async function start(){
+  const path="cast/send/"+code;
+  let done=false,sent=false,stream:MediaStream|undefined,timer=0;
+  const video=document.createElement("video"),canvas=document.createElement("canvas");
+  const finish=(reason:string)=>{
+   if(done)return;
+   done=true;clearTimeout(timer);
+   stream?.getTracks().forEach(t=>t.stop());video.srcObject=null;
+   if(sent)void request(path,{method:"POST",keepalive:true}).catch(()=>{});
+   running(false);show(reason);change("");
+  };
+  stop.current=()=>finish("Casting stopped.");
+  running(true);show("Choose one browser tab to share.");
+  try{
+   stream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:{max:8}},audio:false});
+   if(done){stream.getTracks().forEach(t=>t.stop());return}
+   const track=stream.getVideoTracks()[0];
+   if(track.getSettings().displaySurface!=="browser"){finish("Choose a browser tab. Window and screen sharing are disabled.");return}
+   track.onended=stop.current;
+   video.muted=true;video.srcObject=stream;await video.play();
+   const ctx=canvas.getContext("2d")!;
+   async function draw(){
+    if(done)return;
+    try{
+     if(track.readyState!=="live"||track.muted||track.getSettings().displaySurface!=="browser"){stop.current();return}
+     const scale=Math.min(1,1280/video.videoWidth,720/video.videoHeight);
+     canvas.width=Math.floor(video.videoWidth*scale);canvas.height=Math.floor(video.videoHeight*scale);
+     ctx.drawImage(video,0,0,canvas.width,canvas.height);
+     const blob=await new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,"image/jpeg",0.73));
+     if(done)return;
+     if(!blob)throw Error();
+     await request(path,{method:"POST",body:blob,signal:AbortSignal.timeout(5000)});
+     if(done){void request(path,{method:"POST"}).catch(()=>{});return}
+     sent=true;show("Sharing one tab without sound. Stay in Cinema.");
+     timer=window.setTimeout(draw,130);
+    }catch{finish("Cast disconnected. Check Network sharing and start again with a new TV code.")}
+   }
+   await draw();
+  }catch{finish("Capture unavailable or cancelled. Try Chrome or Edge on the hub PC.")}
+ }
+ return <details className="firstSteps" onToggle={e=>{if(!e.currentTarget.open)stop.current()}}>
+  <summary>Hostia Cast · Share a browser tab</summary>
+  <p>Silent preview for web pages and slides. On your home network, open Cast in Hostia TV. Use only the code on your own TV. Everything visible in the chosen tab will be shared.</p>
+  {location.protocol!=="http:"||!navigator.mediaDevices?.getDisplayMedia?
+   <p>Open {location.protocol==="http:"?location.origin:"http://127.0.0.1:47831"} in Chrome or Edge on this PC and sign in as owner.</p>:
+   busy?<button onClick={()=>stop.current()}>Stop casting</button>:<>
+    <input aria-label="TV Cast code" placeholder="8-digit TV code" inputMode="numeric" value={code} onChange={e=>change(e.target.value.replace(/\D/g,"").slice(0,8))}/>
+    <button disabled={code.length!==8} onClick={start}>Choose tab</button></>}
+  <p role="status">{message}</p>
+ </details>
+}

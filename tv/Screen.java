@@ -11,11 +11,38 @@ import org.json.JSONObject;
 import local.hostia.tv.Library.Film;
 
 final class Screen extends FrameLayout implements SurfaceHolder.Callback {
-    interface End {void done(String error);}
+    interface End {void done(String error,boolean completed);}
     private final MediaPlayer media=new MediaPlayer();
     private final SurfaceView video;
     private final LinearLayout controls;
-    private final TextView status,clock;
+    private final TextView status,clock,subtitle;
+    private Captions captions;
+    private int generation,picture;
+    static final String[] RATIOS={"Auto","Landscape 16:9","Portrait 9:16","Standard 4:3","Square 1:1"};
+    private static final int[] W={0,16,9,4,1},H={0,9,16,3,1};
+    void aspect(int mode){picture=mode;if(ready)fit();}
+    void subtitles(Captions.Track track,String url){
+        int request=++generation;
+        captions=null;subtitle.setVisibility(GONE);
+        if(track==null&&url==null)return;
+        new Thread(()->{
+            try{
+                Captions parsed=new Captions(track==null?Captions.download(url):hub.fetch(track.path,null));
+                post(()->{if(!closed&&request==generation){captions=parsed;updateSubtitles();}});
+            }catch(Exception e){post(()->{
+                if(!closed&&request==generation)Toast.makeText(getContext(),"Subtitles unavailable. Check the file or direct HTTPS link.",Toast.LENGTH_LONG).show();
+            });}
+        },"TV subtitles").start();
+    }
+    private void updateSubtitles(){
+        if(!ready||closed||captions==null)return;
+        String cue=captions.at(seeking?target:media.getCurrentPosition());
+        if(!cue.contentEquals(subtitle.getText()))subtitle.setText(cue);
+        subtitle.setVisibility(cue.isEmpty()?GONE:VISIBLE);
+        LayoutParams lp=(LayoutParams)subtitle.getLayoutParams();
+        int gap=controls.getVisibility()==VISIBLE?controls.getHeight()+dp(4):dp(24);
+        if(gap!=lp.bottomMargin){lp.bottomMargin=gap;subtitle.setLayoutParams(lp);}
+    }
     private final ProgressBar bar;
     private boolean buffering,playing,seeking;
     private int target;
@@ -29,6 +56,25 @@ final class Screen extends FrameLayout implements SurfaceHolder.Callback {
     private final Film film;
     private final Hub hub;
     private final End end;
+    private boolean completed;
+    final WatchParty party;
+    int position(){return ready&&!closed?Math.max(0,seeking?target:media.getCurrentPosition()):0;}
+    boolean running(){return ready&&playing&&!closed&&!buffering&&!stream.waiting();}
+    void follow(int ms,boolean play){
+        if(!ready||closed)return;
+        if(!seeking&&Math.abs(position()-ms)>950)seek(ms);
+        if(play!=playing){
+            playing=play;
+            if(play)media.start();else media.pause();
+            show();
+        }
+    }
+    private boolean lowered;
+    void duck(boolean voice){
+        if(ready&&!closed&&lowered!=voice){
+            lowered=voice;float level=voice?.38f:1f;media.setVolume(level,level);
+        }
+    }
     private final String key;
     private final ExecutorService queue;
     private final int from;
@@ -61,16 +107,28 @@ final class Screen extends FrameLayout implements SurfaceHolder.Callback {
         bar.setProgressTintList(android.content.res.ColorStateList.valueOf(Cinema.MINT));
         bar.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0x66ffffff));
         controls.addView(bar,new LinearLayout.LayoutParams(-1,dp(22)));
-        controls.addView(label("◀  10s      OK  Play / Pause      10s  ▶        ↑  Show time        Back  Details",13,Cinema.MUTED));
+        controls.addView(label("◀  10s      OK  Play / Pause      10s  ▶        ↑  Time     ↓  Settings     Back  Details",13,Cinema.MUTED));
         addView(controls,new LayoutParams(-1,-2,Gravity.BOTTOM));
+        subtitle=new TextView(context);subtitle.setTextSize(21);subtitle.setTextColor(Color.WHITE);
+        subtitle.setGravity(Gravity.CENTER);subtitle.setBackgroundColor(0xd0000000);subtitle.setMaxLines(4);
+        subtitle.setPadding(dp(12),dp(3),dp(12),dp(3));subtitle.setVisibility(GONE);
+        LayoutParams sub=new LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);
+        sub.leftMargin=sub.rightMargin=dp(40);addView(subtitle,sub);
+        party=new WatchParty(this,h);
         video.getHolder().addCallback(this);
     }
     private void fit(){
         if(closed)return;
         int w=media.getVideoWidth(),h=media.getVideoHeight();
-        if(w<=0||h<=0||getWidth()==0)return;
+        if(picture>0){w=W[picture];h=H[picture];}
+        if(w<=0||h<=0||getWidth()==0||getHeight()==0)return;
         double ratio=Math.min((double)getWidth()/w,(double)getHeight()/h);
-        video.setLayoutParams(new LayoutParams((int)(w*ratio),(int)(h*ratio),Gravity.CENTER));
+        int width=(int)Math.round(w*ratio),height=(int)Math.round(h*ratio);
+        if(video.getLayoutParams().width!=width||video.getLayoutParams().height!=height)
+            video.setLayoutParams(new LayoutParams(width,height,Gravity.CENTER));
+    }
+    protected void onSizeChanged(int w,int h,int oldW,int oldH){
+        super.onSizeChanged(w,h,oldW,oldH);if(ready)fit();
     }
     public void surfaceCreated(SurfaceHolder holder){
         if(closed||loading)return;
@@ -78,17 +136,17 @@ final class Screen extends FrameLayout implements SurfaceHolder.Callback {
         media.setDisplay(holder);
         media.setOnErrorListener((m,a,b)->{finish(true);return true;});
         media.setOnVideoSizeChangedListener((m,w,h)->fit());
-        media.setOnCompletionListener(m->{if(!closed){last=duration;finish(false);}});
+        media.setOnCompletionListener(m->{if(!closed){completed=true;last=duration;finish(false);}});
         media.setOnPreparedListener(m->{
             if(closed)return;
-            duration=Math.max(0,m.getDuration());film.duration=duration;bar.setMax(Math.max(1,duration));ready=true;fit();
+            duration=Math.max(0,m.getDuration());film.duration=duration;stream.tune(duration);bar.setMax(Math.max(1,duration));ready=true;fit();
             if(from>0&&from<duration)seek(from);
-            playing=true;m.start();show();post(tick);postDelayed(checkpoint,10000);
+            playing=!waitingForParty;if(playing)m.start();show();post(tick);postDelayed(checkpoint,10000);
         });
         media.setOnSeekCompleteListener(m->{if(!closed){seeking=false;show();}});
         media.setOnInfoListener((m,what,extra)->{
             if(!closed&&ready&&(what==MediaPlayer.MEDIA_INFO_BUFFERING_START||what==MediaPlayer.MEDIA_INFO_BUFFERING_END)){
-                buffering=what==MediaPlayer.MEDIA_INFO_BUFFERING_START;show();
+                buffering=what==MediaPlayer.MEDIA_INFO_BUFFERING_START;if(buffering)stream.delayed();show();
             }
             return false;
         });
@@ -120,6 +178,14 @@ final class Screen extends FrameLayout implements SurfaceHolder.Callback {
         if(android.os.Build.VERSION.SDK_INT>=26)media.seekTo(target,MediaPlayer.SEEK_CLOSEST);
         else media.seekTo(target);
     }
+    boolean waitingForParty;
+    boolean pauseForMenu(){
+        if(!ready||closed||!playing)return false;
+        playing=false;media.pause();show();return true;
+    }
+    void resumeMenu(){
+        if(!closed&&ready){playing=true;media.start();show();}
+    }
     boolean key(KeyEvent e){
         int k=e.getKeyCode();
         boolean toggle=k==KeyEvent.KEYCODE_DPAD_CENTER||k==KeyEvent.KEYCODE_ENTER||k==KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE||
@@ -130,6 +196,9 @@ final class Screen extends FrameLayout implements SurfaceHolder.Callback {
         if(!toggle&&!left&&!right&&!info)return false;
         if(!ready||closed||e.getAction()!=KeyEvent.ACTION_DOWN)return true;
         if(info){show();return true;}
+        if(party.state!=null&&!party.can()){
+            party.show("Only the host controls playback");return true;
+        }
         if(toggle){
             if(e.getRepeatCount()!=0)return true;
             playing=k==KeyEvent.KEYCODE_MEDIA_PLAY||(k!=KeyEvent.KEYCODE_MEDIA_PAUSE&&!playing);
@@ -139,6 +208,7 @@ final class Screen extends FrameLayout implements SurfaceHolder.Callback {
             lastSkip=e.getEventTime();
             seek((seeking?target:media.getCurrentPosition())+(left?-10000:10000));
         }
+        if(party.state!=null&&!party.host())party.send("control","","",null);
         show();return true;
     }
     private final Runnable tick=new Runnable(){
@@ -146,7 +216,7 @@ final class Screen extends FrameLayout implements SurfaceHolder.Callback {
             if(closed||!ready)return;
             if(playing&&stream.waiting())show();
             else if(playing&&controls.getVisibility()==VISIBLE)render();
-            postDelayed(this,250);
+            updateSubtitles();postDelayed(this,captions==null?250:100);
         }
     };
     private final Runnable checkpoint=new Runnable(){
@@ -167,12 +237,12 @@ final class Screen extends FrameLayout implements SurfaceHolder.Callback {
     }
     void finish(boolean error){
         if(closed)return;
-        closed=true;removeCallbacks(hide);removeCallbacks(tick);removeCallbacks(checkpoint);setKeepScreenOn(false);
+        closed=true;party.close();removeCallbacks(hide);removeCallbacks(tick);removeCallbacks(checkpoint);setKeepScreenOn(false);
         if(ready&&!error)save(last==duration?duration:seeking?target:media.getCurrentPosition());
         ready=false;
         stream.close();
         media.release();
         queue.execute(()->{try{hub.api("cinema/stop/"+key,new JSONObject());}catch(Exception ignored){}});
-        end.done(error?"Playback failed. Check access and connection, then try an MP4 with H.264 video and AAC audio.":null);
+        end.done(error?"Playback failed. Check access and connection, then try an MP4 with H.264 video and AAC audio.":null,completed&&party.state==null);
     }
 }

@@ -10,6 +10,14 @@ public final class ReadAheadTest {
     static void check(boolean value){if(!value)throw new AssertionError();}
     public static void main(String[] args)throws Exception{
         int page=ReadAhead.PAGE;
+        check(ReadAhead.memoryPages(32L*1024*1024)==12);
+        check(ReadAhead.memoryPages(512L*1024*1024)==64);
+        ReadAhead adaptive=new ReadAhead(page*120L,(a,b,sink)->{},false);
+        adaptive.tune(120000);int steady=adaptive.window();
+        adaptive.delayed();check(adaptive.window()>=steady&&adaptive.window()<=60);
+        adaptive.tune(3000);check(adaptive.window()<=60);
+        adaptive.tune(3600000);check(adaptive.window()==8);
+        adaptive.stop();
         byte[] source=new byte[page*73+111];
         new Random(13).nextBytes(source);
         AtomicInteger requests=new AtomicInteger();

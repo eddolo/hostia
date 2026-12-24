@@ -1,0 +1,22 @@
+.together{margin:14px 0;padding:16px 18px;color:#edf5f3;background:#102329;border:1px solid #254047;border-radius:16px;font:16px/1.45 system-ui,sans-serif;overflow-wrap:anywhere}
+.together header,.together form,.together>div,.together .guestPill{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:8px 0}
+.together header{justify-content:space-between;position:static;background:none;padding:0;color:#9ef5d8}
+.together header strong{font-size:21px;letter-spacing:-.6px}
+.together input,.together button{background:#1e3840;color:#e8f6f2;border:1px solid #41646b;border-radius:10px;min-height:42px;width:auto;margin:0;padding:9px 13px;font:inherit}
+.together button{cursor:pointer}
+.together button:focus-visible,.together button:hover{background:#8af4d0;color:#092128}
+.together button:disabled{opacity:.55}
+.together input{background:#0b1b21;min-width:0;flex:1 1 125px}
+.together small{display:block;color:#c6d7dd;margin:10px 0}
+.together .guestPill{color:#8af4d0;margin:0 8px 0 0}
+.together .partyLog{display:block;max-height:168px;overflow:auto;background:#08191d;border-radius:8px}
+.together .partyLog p{padding:6px 12px;margin:0;color:white}
+.together .partyLog b{color:#94f0d4}
+.together .partyFeeds video{width:200px;max-width:100%;height:120px;background:#061318}
+.together .hiddenFeeds{display:none}
+.together.companion{width:min(94%,600px);margin:4vh auto;box-sizing:border-box}
+body:has(.companion){background:#061417}
+.together [role=alert]{color:#ffe0af}
+@media(max-width:600px){.together{padding:12px}.together button{padding:9px;font-size:14px}.together input{width:100%}}
+
+.together .guestPill.speaking{outline:2px solid #8af4d0;border-radius:10px;outline-offset:3px}

@@ -1,3 +1,5 @@
+import {Together} from "./Together";
+import {Cast} from "./Cast";
 import React,{useEffect,useState,useRef} from "react";
 import {Clapperboard,Play,RefreshCw,ArrowLeft,Search,SkipForward} from "lucide-react";
 import {fmt,type Props,type Listing} from "./Drive";
@@ -23,6 +25,7 @@ function movie(f:Item,folder:string,location:string,manage:boolean,files:Item[])
 const coverPath=(f:Movie)=>"cinema/cover/"+f.source+"/"+f.id;
 function Screening({auto,describe,queue,report,item,save,request,url,history,close,next}:Pick<Options,"request"|"url"|"history"|"queue">&{auto:boolean,describe:(v:string)=>void,report:(v:string)=>void,save:(b?:Blob)=>void,item:Movie,close:()=>void,next?:()=>void}){
  const ref=useRef<HTMLVideoElement>(null);
+ const [party,inParty]=useState(false);
  const [editing,edit]=useState(false),[draft,write]=useState(item.description||""),[pending,wait]=useState(false);
  const [count,down]=useState<number>(),cancel=useRef<HTMLButtonElement>(null);
  useEffect(()=>{
@@ -89,8 +92,9 @@ function Screening({auto,describe,queue,report,item,save,request,url,history,clo
     onPause={e=>{remember(e.currentTarget);checkpoint(e.currentTarget)}}
     onSeeked={e=>{remember(e.currentTarget);checkpoint(e.currentTarget)}}
     onTimeUpdate={e=>{remember(e.currentTarget);if(Date.now()-tick.current>=10000)checkpoint(e.currentTarget)}}
-    onEnded={e=>{history.delete(item.key);checkpoint(e.currentTarget);if(auto&&item.ep&&next&&!editing)down(5)}}
+    onEnded={e=>{history.delete(item.key);checkpoint(e.currentTarget);if(!party&&auto&&item.ep&&next&&!editing)down(5)}}
     onError={()=>fail("Playback interrupted or unsupported. Check access and connection, or try a compatible copy. See Help for local conversion.")}/>
+   {ready&&<Together video={ref} request={request} onRoom={inParty}/>}
    <Subtitles request={request} video={ref} files={item.subs} source={item.source}/>
    <h3>{item.title}</h3><p>{item.folder} · {fmt(item.size)}</p>
    {item.description&&!editing&&<p className="synopsis">{item.description}</p>}
@@ -169,7 +173,7 @@ export function Cinema({exit,queue,request,url,history,drive,owner,viewer}:Optio
  const alive=useRef(true);
  useEffect(()=>{alive.current=true;return ()=>{alive.current=false}},[]);
  async function readDisk(){
-   let d:Disk=await (await request("cinema/media")).json();
+   let d:Disk=await (await request("cinema/media?refresh=true")).json();
    for(let tries=0;tries<4&&d.scanning&&alive.current;tries++){
      await new Promise(resolve=>setTimeout(resolve,750));
      d=await (await request("cinema/media")).json()
@@ -308,6 +312,7 @@ export function Cinema({exit,queue,request,url,history,drive,owner,viewer}:Optio
     <Fullscreen/><button onClick={exit}>Exit Cinema</button>
   </div>
  </div>
+ {owner&&!active&&<Cast request={request}/>}
  {syncError&&<p role="alert">{syncError}</p>}
  {active?<Screening auto={auto} describe={describe} queue={queue} report={report} save={save} key={active.key} item={active} request={request} url={url} history={history} close={()=>open(undefined)} next={index>=0&&index+1<queueItems.length?()=>open(queueItems[index+1]):undefined}/>:<>
    <div className="cineBar">

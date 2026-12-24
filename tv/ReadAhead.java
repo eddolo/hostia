@@ -9,10 +9,13 @@ final class ReadAhead {
     static final class InvalidRange extends IOException {}
     interface Sink {void consume(DataInputStream in)throws IOException;}
     interface Source {void open(long start,long end,Sink sink)throws IOException;}
-    static final int PAGE=256*1024, CAPACITY=32, AHEAD=16, BATCH=8;
+    static final int PAGE=256*1024, BATCH=8;
     private final LinkedHashMap<Long,byte[]> pages=new LinkedHashMap<>(32,.75f,true);
     private final Source source;
-    private final int ahead,batch,capacity;
+    private final int batch,capacity;
+    private int ahead;
+    private double bytesPerSecond;
+    private long nextTuning;
     final long size;
     volatile boolean closed;
     private long cursor,waitingSince;
@@ -20,7 +23,37 @@ final class ReadAhead {
     private boolean started;
     ReadAhead(long length,Source src,boolean preview){
         size=length;source=src;
-        ahead=preview?1:AHEAD;batch=preview?1:BATCH;capacity=preview?6:CAPACITY;
+        // Keep room for the decoder and artwork even on smaller Fire TV heaps.
+        capacity=preview?6:memoryPages(Runtime.getRuntime().maxMemory());
+        batch=preview?1:BATCH;
+        ahead=preview?1:Math.min(16,capacity-4);
+    }
+    static int memoryPages(long heap){
+        return (int)Math.max(12,Math.min(64,heap/10/PAGE));
+    }
+    synchronized void tune(int durationMs){
+        if(durationMs<=0||batch==1)return;
+        bytesPerSecond=size*1000.0/durationMs;
+        target(12);
+    }
+    private void target(int seconds){
+        int pagesNeeded=(int)Math.ceil(bytesPerSecond*seconds/PAGE);
+        ahead=Math.max(8,Math.min(capacity-4,pagesNeeded));
+        notifyAll();
+    }
+    synchronized int window(){return ahead;}
+    synchronized void delayed(){
+        if(bytesPerSecond<=0)return;
+        target(30);
+        nextTuning=System.nanoTime()+60000000000L;
+    }
+    private synchronized void measured(long bytes,long nanos){
+        if(bytesPerSecond<=0||nanos<=0||bytes<PAGE)return;
+        double rate=bytes*1e9/nanos;
+        if(rate<bytesPerSecond*1.5)delayed();
+        else if(nextTuning!=0&&System.nanoTime()-nextTuning>=0){
+            target(12);nextTuning=0;
+        }
     }
     synchronized boolean stop(){
         if(closed)return false;
@@ -57,7 +90,10 @@ final class ReadAhead {
                             if(waitingSince==0)waitingSince=System.nanoTime();
                             await();
                         }
-                    }finally{waitingSince=0;}
+                    }finally{
+                        if(waiting())delayed();
+                        waitingSince=0;
+                    }
                     if(closed)return -1;
                     byte[] page=pages.get(cursor);
                     int delta=(int)(pos-cursor),n=Math.min(count-copied,page.length-delta);
@@ -107,7 +143,9 @@ final class ReadAhead {
                 if(start<0)return;
                 long end=limit(start);
                 try{
+                    long before=System.nanoTime();
                     source.open(start,end,in->fill(start,end,in));
+                    measured(end-start,System.nanoTime()-before);
                     failures=0;
                 }catch(IOException e){
                     if(closed)return;

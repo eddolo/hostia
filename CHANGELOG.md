@@ -1,5 +1,22 @@
 # Release history
 
+## Hostia 0.38.0 and Hostia TV 0.1.5
+
+An owner may explicitly extend a single paired LAN viewer session until it ends. Revoke it from Guest activity.
+
+Hostia Together adds synchronized watch parties, private room codes, TV chat, reactions, QR phone controls and optional direct browser calls. TV gains a featured backdrop and folder browsing.
+
+TV 0.1.5 adds per-video picture shape, automatic folder subtitles, track selection and one-time HTTPS captions. It loads stills while browsing and adds Playback settings, Previous, Next and optional eight-second autoplay.
+
+Hostia Cast preview in Cinema shares one browser tab silently from the owner’s local Chrome or Edge browser to a signed-in LAN TV with an eight-digit code. Press Back or Stop casting to end.
+
+
+- Adapt the rolling TV buffer to video bitrate, transfer time and app memory, without storing a movie on disk.
+- Add local QR sign-in with a separate TV confirmation number and single-use delivery.
+
+- Detect changes in linked video directories, rescan on TV Refresh and update the library while browsing.
+- Optionally resume a still-valid TV session on a trusted device.
+
 ## Hostia TV 0.1.3
 
 - Buffer video ahead of the decoder, retain nearby ranges, update the playhead while visible and show title artwork, metadata and resume controls.

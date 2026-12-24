@@ -98,8 +98,18 @@ final class Hub {
         if(!cookie.isEmpty())c.setRequestProperty("Cookie",cookie);
         return c;
     }
+    void discardSession(String abandoned)throws IOException{
+        HttpsURLConnection c=connection("logout");
+        try{
+            c.setRequestMethod("POST");
+            c.setRequestProperty("Authorization","Bearer "+abandoned);
+            c.getResponseCode();
+        }finally{c.disconnect();}
+    }
     static final class Rejected extends IOException {
-        Rejected(String message){super(message);}
+        final boolean expired;
+        Rejected(String message){this(message,false);}
+        Rejected(String message,boolean expired){super(message);this.expired=expired;}
     }
     byte[] fetch(String path,JSONObject body)throws IOException{
         HttpsURLConnection c=connection(path);
@@ -112,11 +122,13 @@ final class Hub {
             int status=c.getResponseCode();
             if(status==204)return new byte[0];
             if(status!=200){
+                if(path.equals("tv/start")&&(status==404||status==403))throw new Rejected("Use a local network hub on Hostia 0.38 or later. Manual sign-in still works.");
+                if(path.equals("tv/poll")&&status==410)throw new Rejected("That TV request ended. Open a new QR code.");
                 if(status==429)throw new Rejected("Too many attempts. Wait a minute.");
                 if(path.equals("login"))throw new Rejected("Sign-in failed. Check the account, password, pairing code and authenticator.");
-                throw new Rejected("Access unavailable. Refresh Cinema or sign in again.");
+                throw new Rejected("Access unavailable. Refresh Cinema or sign in again.",status==401||status==403);
             }
-            if(path.equals("login")){
+            if(path.equals("login")||path.equals("tv/poll")){
                 String value=c.getHeaderField("Set-Cookie");
                 if(value!=null&&value.split(";")[0].matches("__Host-hostia-[0-9a-f]{24}=[0-9a-f]{64}"))cookie=value.split(";")[0];
             }
@@ -163,6 +175,8 @@ final class Hub {
             if(c!=null)new Thread(c::disconnect,"Stop TV stream").start();
         }
         void warm()throws IOException{data.warm();}
+        void tune(int ms){data.tune(ms);}
+        void delayed(){data.delayed();}
         boolean waiting(){return data.waiting();}
     }
 }
