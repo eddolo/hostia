@@ -1,5 +1,6 @@
 # Hostia
 
+**Free for personal, noncommercial use.** Business use requires a separate written license. [Read the terms](LICENSE).
 **A private hub for files, photos, chat and backups.** Run Hostia on a PC, a Linux machine or a spare Android phone. Sign in from a browser. Your hub stores your data and checks login codes locally.
 
 [Website](https://eddolo.github.io/hostia/) · [Public alpha releases](https://github.com/eddolo/hostia/releases) · [Guide](https://eddolo.github.io/hostia/guide.html) · [Report a bug](https://github.com/eddolo/hostia/issues/new/choose) · [Security](SECURITY.md)
@@ -42,4 +43,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for prerequisites, tests and guide checks
 
 ## License
 
-Hostia is licensed under [Apache-2.0](LICENSE). Third-party components retain their own licenses. See [storage notices](STORAGE-NOTICES.txt) and the notices bundled with each package.
+This edition is distributed under the [Hostia Personal Use License 1.0](LICENSE). You may run a private home hub for family and friends for free. Internal business use, resale and paid hosting require a separate written license. For commercial licensing, contact [the maintainer](https://github.com/eddolo). Third-party components retain their own licenses. See [storage notices](STORAGE-NOTICES.txt) and the notices bundled with each package.

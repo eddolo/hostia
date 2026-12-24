@@ -1,5 +1,9 @@
 # Release history
 
+## 0.30.0 · Personal edition
+
+- Updated distribution terms, package notices and licensing guidance. The hub and data format are unchanged.
+
 ## 0.30.0 · Public alpha
 
 - Optional background import from a selected folder on the Android host.

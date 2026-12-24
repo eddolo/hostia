@@ -1,6 +1,6 @@
 # Contributing
 
-Use a branch and describe your tests in the pull request. Keep examples synthetic. Check SECURITY.md before filing a public report. Contributions are accepted under Apache-2.0.
+Use a branch and describe your tests in the pull request. Keep examples synthetic. Check SECURITY.md before filing a public report. Review the [Hostia Personal Use License](LICENSE) before contributing. Discuss licensing with the maintainer before submitting code for inclusion in personal and commercial releases.
 
 ## Local build
 

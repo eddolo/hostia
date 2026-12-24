@@ -2,7 +2,7 @@
 name="hostia-hub"
 version="0.30.0"
 edition="2024"
-license="Apache-2.0"
+license-file="LICENSE"
 rust-version="1.91"
 [dependencies]
 data-encoding="2.11"

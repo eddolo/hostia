@@ -12,6 +12,10 @@
 
 <div class="chapter" data-name="Start here">
 <h2>Start here</h2>
+<details data-tags="license personal commercial business noncommercial terms family">
+<summary>Can I use Hostia for free?</summary>
+<p>The personal edition is free for personal, noncommercial use. You can run a private hub for family and friends at no charge. Business use, including internal use, paid hosting and resale, requires a separate written license. Read the LICENSE file supplied with this edition. For commercial licensing, contact the maintainer at github.com/eddolo.</p>
+</details>
 <details data-tags="public alpha github download checksums release security issues getting started">
 <summary>Try the public alpha safely</summary>
 <p>Use test files and trusted devices. This alpha has not had an independent security audit. Keep a separate verified copy of everything important. Start locally and leave public internet sharing off for your first test. Download the package for your platform from github.com/eddolo/hostia/releases. Compare it with the matching SHA-256 checksum. In Windows PowerShell use <code>Get-FileHash .\Hostia-0.30.0-Windows.zip</code>. On Linux use <code>sha256sum</code> followed by the filename. If it differs, stop and download again from the project release.</p>
@@ -168,7 +172,7 @@
 <ol><li>Use Linux x86-64 with Docker Engine and Compose v2. Extract the Linux package above and enter its folder for <code>compose.yaml</code>. Either run <code>docker compose build</code> with internet access or load the separate offline image with <code>docker load -i ../Hostia-0.30.0-Docker-amd64.tar.gz</code> if saved beside that folder. Choose one method.</li>
 <li>For optional encryption before setup, run <code>docker compose run --rm hub --protect</code>. Start with <code>docker compose run --rm hub</code>. Unlock interactively if asked. Use the same local URL or SSH instructions as Linux. Press Ctrl+C to stop.</li>
 <li>The container runs as UID 10001. Host networking gives access to the Linux host’s adapters and loopback. Use a trusted server. No port mapping is needed. Keep 47831 local. Use Network on a trusted private subnet. See Internet for separate direct access. Docker Desktop on Windows or Mac is untested.</li></ol>
-<p>Missing image? Load it or build before running. If Compose cannot build because Buildx is missing, try <code>docker build -t hostia-hub:0.30.0 .</code> from the extracted Linux folder or use the offline image. Port busy? Check <code>docker ps</code> for a previous hub. After backups finish, stop only the correct container with <code>docker stop</code> followed by its container name. Keep <code>init: true</code> in Compose so Ctrl+C reaches the hub. The named volume <code>hostia-hub-data</code> persists across container removal. Never remove this volume or use <code>down -v</code> to troubleshoot. Check the selected Docker context if the owner is missing.</p>
+<p>Missing image? Load it or build before running. If Compose cannot build because Buildx is missing, try <code>docker build -t hostia-hub:0.30.0-personal.1 .</code> from the extracted Linux folder or use the offline image. Port busy? Check <code>docker ps</code> for a previous hub. After backups finish, stop only the correct container with <code>docker stop</code> followed by its container name. Keep <code>init: true</code> in Compose so Ctrl+C reaches the hub. The named volume <code>hostia-hub-data</code> persists across container removal. Never remove this volume or use <code>down -v</code> to troubleshoot. Check the selected Docker context if the owner is missing.</p>
 </details>
 <details data-tags="linux docker restore data folder xdg backup permissions storage migration upgrade protect passphrase">
 <summary>Protect and recover Linux or Docker data</summary>
