@@ -7,7 +7,7 @@ use rand::Rng;
 pub struct Rooms(HashMap<String,Room>);
 struct Room {
     tv:String, sender:Option<String>, opened:Instant, seen:Instant,
-    frame:Option<(Instant,Bytes)>
+    audio:Vec<u8>,frame:Option<(Instant,Bytes)>
 }
 const GONE:Failure=(StatusCode::GONE,"Cast ended. Open Cast on the TV and use the new code.");
 fn access<T>(h:&Hub,headers:&HeaderMap,tv:bool,f:impl FnOnce(&mut Rooms)->Result<T,Failure>)->Result<T,Failure>{
@@ -37,7 +37,7 @@ pub async fn open(State(h):State<Shared>,headers:HeaderMap)->Result<Json<String>
         if rooms.0.len()>=16{return Err(LIMIT)}
         let code=format!("{:08}",OsRng.gen_range(0..100000000u32));
         if rooms.0.contains_key(&code){return Err(LIMIT)}
-        rooms.0.insert(code.clone(),Room{tv:tv.into(),sender:None,opened:Instant::now(),seen:Instant::now(),frame:None});
+        rooms.0.insert(code.clone(),Room{tv:tv.into(),sender:None,opened:Instant::now(),seen:Instant::now(),audio:Vec::new(),frame:None});
         Ok(code)
     })?;
     let weak=Arc::downgrade(&h);
@@ -62,7 +62,19 @@ pub async fn send(State(h):State<Shared>,headers:HeaderMap,Path(code):Path<Strin
         if room.sender.as_deref().is_some_and(|s|s!=token(&headers)){return Err(FORBIDDEN)}
         if body.is_empty(){rooms.0.remove(&code);}
         else{
+            // Optional HTA1 envelope: big-endian byte length, 24 kHz mono PCM16LE, JPEG.
+            let (pcm,body)=if body.starts_with(b"HTA1"){
+                let invalid=(StatusCode::BAD_REQUEST,"Invalid tab audio.");
+                if body.len()<8{return Err(invalid)}
+                let n=u32::from_be_bytes(body[4..8].try_into().unwrap()) as usize;
+                if n>24000||n%2!=0||body.len()<8+n{return Err(invalid)}
+                (Some(body.slice(8..8+n)),body.slice(8+n..))
+            }else{(None,body)};
             if !body.starts_with(&[255,216,255]){return Err((StatusCode::BAD_REQUEST,"Expected a JPEG frame."))}
+            if let Some(pcm)=pcm{
+                if room.audio.len()+pcm.len()>24000{room.audio.clear()}
+                room.audio.extend_from_slice(&pcm);
+            }else{room.audio.clear()}
             room.sender=Some(token(&headers).into());
             room.frame=Some((Instant::now(),body));
         }
@@ -80,6 +92,15 @@ pub async fn receive(State(h):State<Shared>,headers:HeaderMap,Path(code):Path<St
             Some((at,data))=>{
                 room.frame=Some((at,Bytes::new()));
                 if data.is_empty(){return Ok(StatusCode::NO_CONTENT.into_response())}
+                let pcm=std::mem::take(&mut room.audio);
+                if !pcm.is_empty()&&headers.get("x-hostia-audio").is_some_and(|v|v=="1"){
+                    let mut packet=Vec::with_capacity(data.len()+8+pcm.len());
+                    packet.extend_from_slice(b"HTA1");
+                    packet.extend_from_slice(&(pcm.len() as u32).to_be_bytes());
+                    packet.extend_from_slice(&pcm);
+                    packet.extend_from_slice(&data);
+                    return Ok(([(header::CONTENT_TYPE,"application/octet-stream"),(header::CACHE_CONTROL,"no-store")],packet).into_response())
+                }
                 ([(header::CONTENT_TYPE,"image/jpeg"),(header::CACHE_CONTROL,"no-store")],data).into_response()
             }
         })

@@ -1,5 +1,13 @@
 # Release history
 
+## Hub 0.43.0 and TV 0.1.10
+
+- TV adds season navigation, muted video previews, seek thumbnails, playback speed and compatible quality selection. LAN Cast offers opt-in tab audio.
+
+- Optional 30-day restart recovery for an individually approved home viewer. Internet sessions remain temporary.
+- Home invitations last 30 minutes and TV phone approval lasts ten minutes with both updates.
+- Desktop and browser Cinema add speed controls and ten-second skips. Opening Cinema no longer selects its logo.
+
 ## Hub 0.42.0
 
 - Desktop and web Cinema share the TV navigation, featured artwork, title details and folder rows. Find Cast and folder management under More.

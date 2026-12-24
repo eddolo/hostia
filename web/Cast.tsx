@@ -3,16 +3,22 @@ import React,{useEffect,useRef,useState} from "react";
 type Request=(path:string,init?:RequestInit)=>Promise<Response>;
 export function Cast({request}:{request:Request}){
  const [code,change]=useState(""),[busy,running]=useState(false),[message,show]=useState("");
+ const [audio,include]=useState(false);
  const stop=useRef<()=>void>(()=>{});
  useEffect(()=>{const end=()=>stop.current();window.addEventListener("pagehide",end);
   return ()=>{window.removeEventListener("pagehide",end);end()};},[]);
  async function start(){
   const path="cast/send/"+code;
   let done=false,sent=false,stream:MediaStream|undefined,timer=0;
+  let context:AudioContext|undefined,processor:ScriptProcessorNode|undefined;
+  const chunks:ArrayBuffer[]=[];
   const video=document.createElement("video"),canvas=document.createElement("canvas");
   const finish=(reason:string)=>{
    if(done)return;
    done=true;clearTimeout(timer);
+   if(processor){processor.onaudioprocess=null;processor.disconnect()}
+   if(context)void context.close().catch(()=>{});
+   chunks.length=0;
    stream?.getTracks().forEach(t=>t.stop());video.srcObject=null;
    if(sent)void request(path,{method:"POST",keepalive:true}).catch(()=>{});
    running(false);show(reason);change("");
@@ -20,11 +26,25 @@ export function Cast({request}:{request:Request}){
   stop.current=()=>finish("Casting stopped.");
   running(true);show("Choose one browser tab to share.");
   try{
-   stream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:{max:8}},audio:false});
+   stream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:{max:8}},audio});
    if(done){stream.getTracks().forEach(t=>t.stop());return}
    const track=stream.getVideoTracks()[0];
    if(track.getSettings().displaySurface!=="browser"){finish("Choose a browser tab. Window and screen sharing are disabled.");return}
    track.onended=stop.current;
+   if(audio&&stream.getAudioTracks().length){
+     context=new AudioContext({sampleRate:24000});
+     const source=context.createMediaStreamSource(stream);
+     processor=context.createScriptProcessor(1024,1,1);
+     processor.onaudioprocess=e=>{
+       if(done||track.muted||track.readyState!=="live")return;
+       const input=e.inputBuffer.getChannelData(0),pcm=new DataView(new ArrayBuffer(input.length*2));
+       for(let i=0;i<input.length;i++)pcm.setInt16(i*2,Math.max(-1,Math.min(1,input[i]))*32767,true);
+       if(chunks.length>=10)chunks.shift();
+       chunks.push(pcm.buffer)
+     };
+     source.connect(processor);processor.connect(context.destination);
+     await context.resume();if(done)return
+   }
    video.muted=true;video.srcObject=stream;await video.play();
    const ctx=canvas.getContext("2d")!;
    async function draw(){
@@ -37,9 +57,13 @@ export function Cast({request}:{request:Request}){
      const blob=await new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,"image/jpeg",0.73));
      if(done)return;
      if(!blob)throw Error();
-     await request(path,{method:"POST",body:blob,signal:AbortSignal.timeout(5000)});
+     const pcm=chunks.splice(0);
+     const header=new DataView(new ArrayBuffer(8));
+     header.setUint32(0,0x48544131);header.setUint32(4,pcm.reduce((n,b)=>n+b.byteLength,0));
+     const body=context?new Blob([header,...pcm,blob]):blob;
+     await request(path,{method:"POST",body,signal:AbortSignal.timeout(5000)});
      if(done){void request(path,{method:"POST"}).catch(()=>{});return}
-     sent=true;show("Sharing one tab without sound. Stay in Cinema.");
+     sent=true;show(context?"Sharing tab and audio. Keep this open.":audio?"Sharing silently. Share tab audio was unavailable or unchecked.":"Sharing one tab without sound. Stay in Cinema.");
      timer=window.setTimeout(draw,130);
     }catch{finish("Cast disconnected. Check Network sharing and start again with a new TV code.")}
    }
@@ -48,10 +72,11 @@ export function Cast({request}:{request:Request}){
  }
  return <details className="firstSteps" onToggle={e=>{if(!e.currentTarget.open)stop.current()}}>
   <summary>Hostia Cast · Share a browser tab</summary>
-  <p>Silent preview for web pages and slides. On your home network, open Cast in Hostia TV. Use only the code on your own TV. Everything visible in the chosen tab will be shared.</p>
+  <p>Share one tab. Sound requires TV 0.1.10 or later and Share tab audio in the browser picker. On your home network, open Cast in Hostia TV. Use only the code on your own TV. Everything visible in the chosen tab will be shared.</p>
   {location.protocol!=="http:"||!navigator.mediaDevices?.getDisplayMedia?
    <p>Open {location.protocol==="http:"?location.origin:"http://127.0.0.1:47831"} in Chrome or Edge on this PC and sign in as owner.</p>:
    busy?<button onClick={()=>stop.current()}>Stop casting</button>:<>
+    <label><input type="checkbox" style={{width:"auto"}} checked={audio} onChange={e=>include(e.target.checked)}/> Include tab audio</label>
     <input aria-label="TV Cast code" placeholder="8-digit TV code" inputMode="numeric" value={code} onChange={e=>change(e.target.value.replace(/\D/g,"").slice(0,8))}/>
     <button disabled={code.length!==8} onClick={start}>Choose tab</button></>}
   <p role="status">{message}</p>

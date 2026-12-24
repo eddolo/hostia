@@ -27,6 +27,7 @@ const coverPath=(f:Movie)=>"cinema/cover/"+f.source+"/"+f.id;
 function Screening({auto,describe,queue,report,item,save,request,url,history,close,next}:Pick<Options,"request"|"url"|"history"|"queue">&{auto:boolean,describe:(v:string)=>void,report:(v:string)=>void,save:(b?:Blob)=>void,item:Movie,close:()=>void,next?:()=>void}){
  const ref=useRef<HTMLVideoElement>(null);
  const [party,inParty]=useState(false);
+ const [speed,pace]=useState(1);
  const [editing,edit]=useState(false),[draft,write]=useState(item.description||""),[pending,wait]=useState(false);
  const [count,down]=useState<number>(),cancel=useRef<HTMLButtonElement>(null);
  useEffect(()=>{
@@ -58,6 +59,7 @@ function Screening({auto,describe,queue,report,item,save,request,url,history,clo
    }).catch(()=>{last.current=-1;report("Could not sync playback. Check your connection and pause again.")})
  }
  const [error,fail]=useState(""),[ready,set]=useState(false);
+ useEffect(()=>{if(ref.current)ref.current.playbackRate=party?1:speed},[speed,party,ready]);
  const [compat,fallback]=useState(!!item.compatible&&item.source==="disk"&&/\.(avi|flv|wmv|mpg|mpeg)$/i.test(item.name));
  const [start]=useState(history.get(item.key)?.seconds||0);
  useEffect(()=>{
@@ -94,9 +96,16 @@ function Screening({auto,describe,queue,report,item,save,request,url,history,clo
  }
  return <div className="screening">
    <div className="cineBar"><button onClick={close}><ArrowLeft size={16}/>Details</button>
+   {!party&&<div className="cineBar transport">
+    <button disabled={!ready} onClick={()=>{const v=ref.current!;v.currentTime=Math.max(0,v.currentTime-10)}}>−10 s</button>
+    <button disabled={!ready} onClick={()=>{const v=ref.current!;v.currentTime=Math.min(v.duration,v.currentTime+10)}}>+10 s</button>
+    <select aria-label="Playback speed" value={speed} onChange={e=>pace(Number(e.target.value))}>
+     {[.5,.75,1,1.25,1.5,1.75,2].map(n=><option key={n} value={n}>{n}×</option>)}
+    </select>
+   </div>}
    {next&&<button onClick={next}>{item.ep?"Next episode":"Next video"}<SkipForward size={16}/></button>}</div>
    {count!==undefined&&<div className="upNext"><span role="status">Next episode in {count} seconds</span><button ref={cancel} onClick={()=>down(undefined)}>Cancel autoplay</button></div>}
-   <video onPlay={()=>down(undefined)} crossOrigin="anonymous" ref={ref} aria-label={item.title} controls playsInline preload="metadata"
+   <video onKeyDownCapture={e=>{if(!party&&ready&&["ArrowLeft","ArrowRight"].includes(e.key)){e.preventDefault();e.stopPropagation();const v=e.currentTarget;v.currentTime=Math.max(0,Math.min(v.duration,v.currentTime+(e.key==="ArrowLeft"?-10:10)))}}} onPlay={()=>down(undefined)} crossOrigin="anonymous" ref={ref} aria-label={item.title} controls playsInline preload="metadata"
     onLoadedMetadata={e=>{const v=e.currentTarget;if(start&&start<v.duration)v.currentTime=start;set(true)}}
     onPause={e=>{remember(e.currentTarget);checkpoint(e.currentTarget)}}
     onSeeked={e=>{remember(e.currentTarget);checkpoint(e.currentTarget)}}

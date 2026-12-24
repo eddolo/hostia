@@ -95,6 +95,9 @@ pub async fn change(State(h):State<Shared>,headers:HeaderMap,Json(input):Json<In
         principal(&h,&headers)?;
         let db=h.db.lock().map_err(|_|INTERNAL)?;
         let code=input.code.as_deref().unwrap_or("");
+        if matches!(input.action.as_str(),"enable"|"disable"){
+            db.execute("DELETE FROM home_viewers WHERE user=?1",[user]).map_err(|_|INTERNAL)?;
+        }
         match input.action.as_str(){
             "begin" if !enabled(&db,user)?=>{
                 let secret=ring::rand::generate::<[u8;20]>(&ring::rand::SystemRandom::new()).map_err(|_|INTERNAL)?.expose();

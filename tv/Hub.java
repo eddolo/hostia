@@ -113,6 +113,7 @@ final class Hub {
     }
     byte[] fetch(String path,JSONObject body)throws IOException{
         HttpsURLConnection c=connection(path);
+        if(path.startsWith("cast/view/"))c.setRequestProperty("X-Hostia-Audio","1");
         try{
             if(body!=null){
                 c.setRequestMethod("POST");c.setDoOutput(true);
@@ -123,7 +124,7 @@ final class Hub {
             if(status==204)return new byte[0];
             if(status!=200){
                 if(path.equals("cinema/compatible")){
-                    if(status==409)throw new Rejected("Enable Compatible playback on the hub in Cinema → Manage video folder.");
+                    if(status==409)throw new Rejected("Enable Compatible playback on the hub in Cinema → More → Manage video folder.");
                     if(status==422)throw new Rejected("Preparation failed. Check FFmpeg and disk space on the hub.");
                     if(status==404)throw new Rejected("Update the hub to 0.41 or later and check folder access.");
                 }

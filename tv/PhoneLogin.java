@@ -14,8 +14,9 @@ final class PhoneLogin {
     final boolean remember;
     PhoneLogin(Hub source,boolean persist,int pixels)throws Exception{
         h=source;remember=persist;
-        until=android.os.SystemClock.elapsedRealtime()+180000;
+        long start=android.os.SystemClock.elapsedRealtime();
         JSONObject t=new JSONObject(h.api("tv/start",new JSONObject()));
+        until=start+1000L*Math.min(600,Math.max(1,t.optInt("seconds",180)));
         String id=t.getString("id");
         digits=t.getString("digits");
         if(!id.matches("[0-9a-f]{32}")||!digits.matches("[0-9]{6}"))throw new java.io.IOException();

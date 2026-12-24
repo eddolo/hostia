@@ -4,6 +4,60 @@ use super::*;
 use sha2::{Digest,Sha256};
 
 const TTL:u64=300;
+const LAN_TTL:u64=1800;
+pub fn sign_out(db:&Connection,bearer:&str)->Result<(),Failure>{
+    db.execute("DELETE FROM home_viewers WHERE session=?1",[digest(bearer)]).map_err(|_|INTERNAL)?;
+    Ok(())
+}
+const MONTH:u64=30*86400;
+pub fn now()->u64{
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0,|t|t.as_secs())
+}
+pub fn clear(db:&Connection)->Result<(),Failure>{
+    db.execute("DELETE FROM home_viewers",[]).map_err(|_|INTERNAL)?;
+    Ok(())
+}
+pub fn identity(db:&Connection,address:&str)->Result<Option<(Vec<u8>,Vec<u8>)>,Failure>{
+    let t=now();
+    db.execute("DELETE FROM home_viewers WHERE address<>?1 OR until<=?2 OR until>?3 OR user NOT IN
+        (SELECT user FROM people WHERE enabled=1 AND role='viewer')",params![address,t,t+MONTH]).map_err(|_|INTERNAL)?;
+    db.query_row("SELECT cert,private FROM home_viewers LIMIT 1",[],|row|Ok((row.get(0)?,row.get(1)?))).optional().map_err(|_|INTERNAL)
+}
+impl Registry{
+    pub fn load(db:&Connection,der:&[u8])->Result<Self,Failure>{
+        let mut q=db.prepare("SELECT id,user,label,cookie FROM home_viewers WHERE cert=?1 LIMIT 256").map_err(|_|INTERNAL)?;
+        let entries=q.query_map([der],|r|Ok(Entry{
+            ip:None,id:r.get(0)?,user:r.get(1)?,label:r.get(2)?,secret:r.get(3)?,
+            paired:true,created:Instant::now(),issued:std::time::SystemTime::now()
+        })).map_err(|_|INTERNAL)?.collect::<Result<Vec<_>,_>>().map_err(|_|INTERNAL)?;
+        Ok(Self{entries})
+    }
+}
+// Only the verified LAN status endpoint may rehydrate a previously approved bearer.
+// Keep the DB -> network -> sessions lock order through validation and insertion.
+pub fn resume(h:&Hub,headers:&HeaderMap)->Result<(),Failure>{
+    let bearer=token(headers);
+    if bearer.len()!=64||!headers.contains_key("x-hostia-lan")||internet::source_ip(headers).is_some(){return Ok(())}
+    let db=h.db.lock().map_err(|_|INTERNAL)?;
+    let net=h.network.lock().map_err(|_|INTERNAL)?;
+    let Some(n)=net.as_ref().filter(|n|n.identity.is_some()&&n.info.pairing&&matches!(n.scope,internet::Scope::Lan(..))) else{return Ok(())};
+    if headers.get("x-hostia-lan").and_then(|v|v.to_str().ok())!=Some(&n.info.fingerprint)||h.security.locked(){return Ok(())}
+    let t=now();
+    let row:Option<(String,String,u64)>=db.query_row(
+        "SELECT v.id,v.user,v.until FROM home_viewers v JOIN people p ON p.user=v.user
+         WHERE v.session=?1 AND v.cert=?2 AND p.enabled=1 AND p.role='viewer' AND v.until>?3 AND v.until<=?4",
+        params![digest(bearer),n.identity.as_ref().unwrap().0,t,t+MONTH],
+        |r|Ok((r.get(0)?,r.get(1)?,r.get(2)?))).optional().map_err(|_|INTERNAL)?;
+    if let Some((id,user,until))=row{
+        if !n.registry.entries.iter().any(|e|e.id==id&&e.paired&&e.user==user){return Ok(())}
+        h.sessions.lock().map_err(|_|INTERNAL)?.entry(bearer.into()).or_insert_with(||Principal{
+            timer:timeouts::Timer::new(Default::default()),trusted:true,until:Some(until),audio:None,playback:None,
+            seen:Instant::now(),ip:None,created:Instant::now(),role:"viewer".into(),user,remote:true,browser:Some(id)
+        });
+    }
+    Ok(())
+}
+
 const GONE:Failure=(StatusCode::CONFLICT,"Sharing changed. Refresh Network and try again.");
 const REQUIRED:Failure=(StatusCode::UNAUTHORIZED,"Pair this browser with a new code from the hub owner. Check the account and code.");
 pub fn random(size:usize)->String{
@@ -23,18 +77,19 @@ struct Entry {ip:Option<IpAddr>,
     secret:[u8;32],paired:bool
 }
 #[derive(Serialize)]
-pub struct Record {trusted:bool,eligible:bool,sessions:usize,seen:Option<u64>,ip:Option<IpAddr>,id:String,user:String,label:String,paired:bool,seconds:u64}
+pub struct Record {remembered:bool,trusted:bool,eligible:bool,sessions:usize,seen:Option<u64>,ip:Option<IpAddr>,id:String,user:String,label:String,paired:bool,seconds:u64}
 #[derive(Deserialize)]
 pub struct Issue {ip:Option<IpAddr>,user:String,label:String}
 #[derive(Serialize)]
 pub struct Ticket {id:String,code:String,seconds:u64}
 #[derive(Deserialize)]
-pub struct Remove {id:String}
+pub struct Remove {id:String,#[serde(default)] remember:bool}
 
 impl Entry {
     fn seconds(&self)->u64{
-        let elapsed=self.created.elapsed().max(self.issued.elapsed().unwrap_or(Duration::from_secs(TTL)));
-        TTL.saturating_sub(elapsed.as_secs())
+        let ttl=if self.ip.is_none(){LAN_TTL}else{TTL};
+        let elapsed=self.created.elapsed().max(self.issued.elapsed().unwrap_or(Duration::from_secs(ttl)));
+        ttl.saturating_sub(elapsed.as_secs())
     }
 }
 
@@ -72,7 +127,7 @@ impl Registry {
         let code=random(10);
         let id=random(16);
         self.entries.push(Entry{ip,id:id.clone(),user,label,secret:digest(&code),created:Instant::now(),issued:std::time::SystemTime::now(),paired:false});
-        Ok(Ticket{id,code,seconds:TTL})
+        Ok(Ticket{id,code,seconds:if ip.is_none(){LAN_TTL}else{TTL}})
     }
     pub fn authorize(&mut self,user:&str,code:Option<&str>,headers:&HeaderMap)->Result<(String,Option<String>),Failure>{
         self.prune();
@@ -122,6 +177,9 @@ pub async fn issue(State(h):State<Shared>,headers:HeaderMap,Json(input):Json<Iss
 }
 pub async fn list(State(h):State<Shared>,headers:HeaderMap)->Result<Json<Vec<Record>>,Failure>{
     owner(&h,&headers)?;
+    let db=h.db.lock().map_err(|_|INTERNAL)?;
+    let saved=db.prepare("SELECT id FROM home_viewers WHERE until>unixepoch()").map_err(|_|INTERNAL)?
+        .query_map([],|r|r.get::<_,String>(0)).map_err(|_|INTERNAL)?.collect::<Result<Vec<_>,_>>().map_err(|_|INTERNAL)?;
     let mut net=h.network.lock().map_err(|_|INTERNAL)?;
     let n=net.as_mut().filter(|n|n.info.pairing).ok_or(GONE)?;
     n.registry.prune();
@@ -136,7 +194,7 @@ pub async fn list(State(h):State<Shared>,headers:HeaderMap)->Result<Json<Vec<Rec
             row.1=row.1.min(p.seen.elapsed().as_secs());
         }
     }
-    Ok(Json(n.registry.entries.iter().rev().map(|e|Record{ip:e.ip,
+    Ok(Json(n.registry.entries.iter().rev().map(|e|Record{remembered:saved.contains(&e.id),ip:e.ip,
         eligible:matches!(n.scope,internet::Scope::Lan(..))&&sessions.values().any(|p|p.browser.as_deref()==Some(&e.id)&&p.role=="viewer"&&p.ip.is_none()),
         trusted:sessions.values().any(|p|p.browser.as_deref()==Some(&e.id)&&p.trusted),
         sessions:activity.get(e.id.as_str()).map_or(0,|r|r.0),
@@ -148,28 +206,42 @@ pub async fn list(State(h):State<Shared>,headers:HeaderMap)->Result<Json<Vec<Rec
 // Extend only a single, already authenticated LAN viewer. No automatic trust on later logins.
 pub async fn trust_viewer(State(h):State<Shared>,headers:HeaderMap,Json(input):Json<Remove>)->Result<StatusCode,Failure>{
     owner(&h,&headers)?;
+    let db=h.db.lock().map_err(|_|INTERNAL)?;
     let net=h.network.lock().map_err(|_|INTERNAL)?;
     let n=net.as_ref().filter(|n|matches!(n.scope,internet::Scope::Lan(..))&&n.info.pairing).ok_or(GONE)?;
     if !n.registry.entries.iter().any(|e|e.id==input.id&&e.paired){return Err(GONE)}
     let mut sessions=h.sessions.lock().map_err(|_|INTERNAL)?;
-    let mut matches=sessions.values_mut().filter(|p|p.live()&&p.browser.as_ref()==Some(&input.id));
-    let p=matches.next().ok_or(GONE)?;
+    let mut matches=sessions.iter_mut().filter(|(_,p)|p.live()&&p.browser.as_ref()==Some(&input.id));
+    let (bearer,p)=matches.next().ok_or(GONE)?;
     if matches.next().is_some()||!p.remote||p.role!="viewer"||p.ip.is_some(){return Err(FORBIDDEN)}
+    if input.remember{
+        let (cert,key)=n.identity.as_ref().ok_or(GONE)?;
+        let e=n.registry.entries.iter().find(|e|e.id==input.id&&e.user==p.user&&e.paired).ok_or(GONE)?;
+        if n.tv.pending_token(bearer){return Err(GONE)}
+        let until=now()+MONTH;
+        db.execute("INSERT OR REPLACE INTO home_viewers(id,user,label,cookie,session,until,address,cert,private)
+            VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9)",params![e.id,e.user,e.label,e.secret,digest(bearer),until,n.info.url.trim_start_matches("https://"),cert,key]).map_err(|_|INTERNAL)?;
+        p.until=Some(until);
+    }
     p.trusted=true;
     Ok(StatusCode::NO_CONTENT)
 }
 pub async fn end_sessions(State(h):State<Shared>,headers:HeaderMap,Json(input):Json<Remove>)->Result<StatusCode,Failure>{
     owner(&h,&headers)?;
+    let db=h.db.lock().map_err(|_|INTERNAL)?;
     let net=h.network.lock().map_err(|_|INTERNAL)?;
     let n=net.as_ref().ok_or(GONE)?;
     if !n.registry.entries.iter().any(|e|e.id==input.id&&e.paired){return Err(GONE)}
+    db.execute("DELETE FROM home_viewers WHERE id=?1",[&input.id]).map_err(|_|INTERNAL)?;
     h.sessions.lock().map_err(|_|INTERNAL)?.retain(|_,p|p.browser.as_deref()!=Some(input.id.as_str()));
     Ok(StatusCode::NO_CONTENT)
 }
 pub async fn remove(State(h):State<Shared>,headers:HeaderMap,Json(input):Json<Remove>)->Result<StatusCode,Failure>{
     owner(&h,&headers)?;
+    let db=h.db.lock().map_err(|_|INTERNAL)?;
     let mut net=h.network.lock().map_err(|_|INTERNAL)?;
     let n=net.as_mut().ok_or(GONE)?;
+    db.execute("DELETE FROM home_viewers WHERE id=?1",[&input.id]).map_err(|_|INTERNAL)?;
     n.registry.entries.retain(|e|e.id!=input.id);
     h.sessions.lock().map_err(|_|INTERNAL)?.retain(|_,p|p.browser.as_deref()!=Some(input.id.as_str()));
     Ok(StatusCode::NO_CONTENT)
@@ -194,9 +266,68 @@ fn single_use_scoped_expiry(){
     r.forget("alex");
     assert!(r.authorize("alex",None,&headers).is_err());
     let expired=r.issue("alex".into(),"Late".into(),None).unwrap();
-    r.entries[0].issued-=Duration::from_secs(TTL+1);
+    r.entries[0].issued-=Duration::from_secs(LAN_TTL+1);
     assert!(r.pending(&expired.id).is_err());
     let expired=r.issue("alex".into(),"Late".into(),None).unwrap();
-    r.entries[0].created-=Duration::from_secs(TTL+1);
+    r.entries[0].created-=Duration::from_secs(LAN_TTL+1);
     assert!(r.authorize("alex",Some(&expired.code),&headers).is_err());
+}
+#[tokio::test(flavor="multi_thread",worker_threads=2)]
+async fn remembered_viewer_restart(){
+    use std::net::Ipv4Addr;
+    let db=Connection::open_in_memory().unwrap();
+    db.execute_batch(storage::SCHEMA).unwrap();
+    db.execute_batch("INSERT INTO people(user,role,hash) VALUES('tv','viewer','unused')").unwrap();
+    let make=|db:Connection| Arc::new(Hub{parties:Mutex::default(),security:security::Guard::load(&db).unwrap(),key:None,network:Mutex::default(),started:Instant::now(),db:Mutex::new(db),sessions:Mutex::default(),attempts:Mutex::default(),busy:Arc::new(tokio::sync::Semaphore::new(1))});
+    let mut h=make(db);
+    let address=Ipv4Addr::LOCALHOST;
+    let scope=internet::Scope::Lan(address,Ipv4Addr::BROADCAST);
+    network::listen(h.clone(),address.into(),address.into(),scope,0,true,false).await.unwrap();
+    let (id,pin,port)={
+        let mut guard=h.network.lock().unwrap();
+        let n=guard.as_mut().unwrap();
+        let invitation=n.registry.issue("tv".into(),"Test TV".into(),None).unwrap();
+        assert_eq!(invitation.seconds,1800);
+        let (id,_)=n.registry.authorize("tv",Some(&invitation.code),&HeaderMap::new()).unwrap();
+        (id,n.info.fingerprint.clone(),n.info.url.split(':').next_back().unwrap().parse::<u16>().unwrap())
+    };
+    let principal_for=|remote:bool|Principal{until:None,timer:timeouts::Timer::new(Default::default()),trusted:false,audio:None,playback:None,seen:Instant::now(),ip:None,created:Instant::now(),role:if remote{"viewer"}else{"owner"}.into(),user:if remote{"tv"}else{"owner"}.into(),remote,browser:remote.then(||id.clone())};
+    let bearer=random(32);
+    let mut owner_headers=HeaderMap::new();
+    owner_headers.insert(header::AUTHORIZATION,"Bearer local".parse().unwrap());
+    let mut tv=HeaderMap::new();
+    tv.insert(header::AUTHORIZATION,format!("Bearer {bearer}").parse().unwrap());
+    tv.insert("x-hostia-lan",pin.parse().unwrap());
+    h.sessions.lock().unwrap().insert("local".into(),principal_for(false));
+    h.sessions.lock().unwrap().insert(bearer.clone(),principal_for(true));
+    let input=||Json(Remove{id:id.clone(),remember:true});
+    trust_viewer(State(h.clone()),owner_headers.clone(),input()).await.unwrap();
+    let db=h.db.lock().unwrap();
+    let saved:Vec<u8>=db.query_row("SELECT session FROM home_viewers",[],|r|r.get(0)).unwrap();
+    assert_eq!(saved,digest(&bearer));
+    drop(db);
+    // Simulate process exit. Only the database moves to the next hub.
+    network::shutdown(h.network.lock().unwrap().take().unwrap());
+    let db=std::mem::replace(&mut *h.db.lock().unwrap(),Connection::open_in_memory().unwrap());
+    h=make(db);
+    tokio::time::sleep(Duration::from_millis(150)).await;
+    network::listen(h.clone(),address.into(),address.into(),scope,port,true,false).await.unwrap();
+    assert_eq!(h.network.lock().unwrap().as_ref().unwrap().info.fingerprint,pin);
+    let mut wrong=tv.clone();
+    wrong.insert("x-hostia-lan","changed".parse().unwrap());
+    resume(&h,&wrong).unwrap();
+    assert!(h.sessions.lock().unwrap().is_empty());
+    resume(&h,&tv).unwrap();
+    assert_eq!(principal(&h,&tv).unwrap().role,"viewer");
+    h.sessions.lock().unwrap().insert("local".into(),principal_for(false));
+    end_sessions(State(h.clone()),owner_headers.clone(),input()).await.unwrap();
+    resume(&h,&tv).unwrap();
+    assert!(principal(&h,&tv).is_err());
+    h.sessions.lock().unwrap().insert(bearer.clone(),principal_for(true));
+    trust_viewer(State(h.clone()),owner_headers.clone(),input()).await.unwrap();
+    remove(State(h.clone()),owner_headers,input()).await.unwrap();
+    resume(&h,&tv).unwrap();
+    assert!(principal(&h,&tv).is_err());
+    assert!(identity(&h.db.lock().unwrap(),&format!("{address}:{port}")).unwrap().is_none());
+    network::shutdown(h.network.lock().unwrap().take().unwrap());
 }

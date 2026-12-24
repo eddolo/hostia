@@ -40,8 +40,8 @@ function App(){
      const info:Hub=await res.json();
      if(!res.ok||info.service!=="hostia-hub"||info.address!=="127.0.0.1:47831")throw Error();
      if(pending.current!==controller)return;
-     if(info.version!=="0.42.0"){
-       setOffline("An older hub is running. Stop it and start Hostia 0.42.");return;
+     if(info.version!=="0.43.0"){
+       setOffline("An older hub is running. Stop it and start Hostia 0.43.");return;
      }
      if(!info.profile&&session.current){
        session.current="";setError("Your session ended. Sign in again.");
@@ -124,7 +124,7 @@ function App(){
  {hub.configured&&<label>Authenticator or recovery code (if enabled)<input name="factor" type="password" autoComplete="one-time-code" maxLength={32} placeholder="Leave blank if two-step login is off"/></label>}
  {remote&&hub.pairing&&!invite.link&&<>
  <label>Pairing code<input name="pairCode" autoComplete="off" spellCheck={false} placeholder="Leave blank if already paired" value={pairCode} onChange={e=>code(e.target.value)} maxLength={32}/></label>
- <p className="pairHelp">Verify the certificate fingerprint with the owner before signing in. New browsers need a five-minute code from the owner. A paired browser still needs your password.</p>
+ <p className="pairHelp">Verify the certificate fingerprint with the owner before signing in. New browsers need a one-time code from the owner. A paired browser still needs your password.</p>
  </>}
  {!hub.configured&&<><p>Use at least 12 characters. Save this password somewhere safe. There’s no password reset yet.</p><label>Confirm password<input type="password" name="confirm" required autoComplete="new-password"/></label></>}</>}
  {error&&<p role="alert">{error}</p>}

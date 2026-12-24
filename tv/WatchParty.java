@@ -66,6 +66,7 @@ final class WatchParty {
                     failures=0;
                     if(action.equals("leave")){reset();if(done!=null)done.run();return;}
                     boolean first=state==null;
+                    if(first&&screen.speed!=1f)screen.speed(1f);
                     state=result;
                     if(!host()||(!first&&rev!=result.optLong("revision")))
                         screen.follow(result.optInt("position"),result.optBoolean("playing"));

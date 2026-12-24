@@ -154,3 +154,6 @@
 .quickCard :is(strong,small){display:block;padding:0 15px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;line-height:1.45}
 .quickCard small{color:#b2c9c7}
 @media(min-width:900px){.titleSheet .filmstrip{grid-auto-columns:32.26%}}
+
+.theater .screening>.cineBar{flex-wrap:wrap}
+.theater .transport select{background:#173038;color:white;padding:8px;border:1px solid #55717b;border-radius:9px}

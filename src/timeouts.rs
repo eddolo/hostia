@@ -75,9 +75,11 @@ pub fn monitor(h:&Shared,id:String){
             tokio::time::sleep(Duration::from_secs(1)).await;
             let Some(h)=weak.upgrade() else{return};
             let lease={
+                let Ok(db)=h.db.lock() else{return};
                 let Ok(mut net)=h.network.lock() else{return};
                 let Some(n)=net.as_ref().filter(|n|n.info.fingerprint==id) else{return};
                 if n.timer.live(){continue}
+                let _=pairing::clear(&db);
                 let lease=net.take().and_then(network::shutdown);
                 if let Ok(mut sessions)=h.sessions.lock(){sessions.retain(|_,p|!p.remote)}
                 lease

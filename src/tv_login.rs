@@ -3,7 +3,7 @@ use super::*;
 use rand::Rng;
 
 const INVALID:Failure=(StatusCode::GONE,"TV request expired or cancelled. Open a new QR code on the TV.");
-const TTL:Duration=Duration::from_secs(180);
+const TTL:Duration=Duration::from_secs(600);
 const UNAVAILABLE:Failure=(StatusCode::FORBIDDEN,"Phone sign-in requires local network sharing.");
 #[derive(Default)]
 pub struct Requests(HashMap<String,Pending>);
@@ -18,7 +18,12 @@ impl Pending{
 }
 struct Grant{user:String,token:String,cookie:Option<axum::http::HeaderValue>}
 #[derive(Serialize)]
-pub struct Ticket{id:String,secret:String,digits:String}
+pub struct Ticket{id:String,secret:String,digits:String,seconds:u64}
+impl Requests{
+    pub fn pending_token(&self,token:&str)->bool{
+        self.0.values().any(|p|p.grant.as_ref().is_some_and(|g|g.token==token))
+    }
+}
 #[derive(Deserialize)]
 pub struct Approval{id:String,digits:String,credentials:Credentials}
 #[derive(Deserialize)]
@@ -51,7 +56,7 @@ pub async fn start(State(h):State<Shared>,headers:HeaderMap)->Result<Json<Ticket
             started:Instant::now(),wall:std::time::SystemTime::now(),secret:secret.clone(),
             digits:digits.clone(),cookie,tries:0,approving:false,grant:None
         });
-        Ok(Ticket{id,secret,digits})
+        Ok(Ticket{id,secret,digits,seconds:TTL.as_secs()})
     })?;
     let weak=Arc::downgrade(&h);
     let id=ticket.id.clone();

@@ -13,32 +13,41 @@ button,.get{border:0;cursor:pointer;background:#93f4d2;color:#082129;text-decora
 input{width:100%;border:1px solid #65959a;color:white;background:#091f29}code{overflow-wrap:anywhere;color:white}
 :focus{outline:4px solid #ffd179;outline-offset:4px}footer{margin-top:25px;font-size:16px}#error{color:#ffd179}
 @media(max-width:760px){section{grid-template-columns:1fr}}
-</style></head><body><main>
+li{margin:1rem 0;line-height:1.65}li code{overflow-wrap:anywhere}#install ol{padding-left:1.3em}#install{scroll-margin:1em}code{overflow-wrap:anywhere}</style></head><body><main>
 <small>▶ &nbsp; HOSTIA &nbsp; / &nbsp; CINEMA</small>
 <h1>Watch your library on TV</h1>
-<p>Browse your videos, choose subtitles and watch together. Use the same Hostia TV app for Cinema, silent tab casting and watch parties.</p>
+<p>Browse your videos, choose subtitles and watch together. Use the same Hostia TV app for Cinema, tab casting with optional audio and watch parties.</p>
 <section>
+<article><h2>Install Hostia TV</h2><a href="#install">Step-by-step installation →</a><p>On compatible Android-based Fire TV devices, enter this address in Downloader by AFTVnews.</p>
+<code>eddolo.github.io/hostia/tv.apk</code>
+<a class="get" href="../tv.apk" download="Hostia-TV-0.1.10.apk">Download Fire TV APK ↓</a>
+<p>Open a title to see its cover, available details and resume options. Press Up during playback to see elapsed time. OK pauses and the left and right arrows skip ten seconds.</p>
+<p>TV preview 0.1.10 · Android 7+ · No Vega OS support. On TV 0.1.1 or later, choose Check for updates, then Update Hostia TV. For a first install, if permitted, allow installs for Downloader, install the file, then turn the permission off again.</p>
+<p><a href="https://github.com/eddolo/hostia/releases/download/v0.43.0/Hostia-TV-0.1.10.sha256">Verify SHA-256</a></p></article>
 <article><h2>Watch in Silk</h2><p>Enter the HTTPS address from the owner’s Network or Internet screen. Sign in on that hub and choose Cinema.</p>
 <label for="hub">Hub address</label>
 <input id="hub" placeholder="192.168.1.20:47832" autocomplete="off" spellcheck="false" maxlength="90">
 <button id="open">Open my hub →</button><p id="error" role="alert"></p>
 <p>Verify the certificate fingerprint with the owner before signing in. If you can’t verify it, stop. Browser and video support vary by device.</p></article>
-<article><h2>Install Hostia TV</h2><p>On compatible Android-based Fire TV devices, enter this address in Downloader by AFTVnews.</p>
-<code>eddolo.github.io/hostia/tv.apk</code>
-<a class="get" href="../tv.apk" download="Hostia-TV-0.1.9.apk">Download TV APK ↓</a>
-<p>Open a title to see its cover, available details and resume options. Press Up during playback to see elapsed time. OK pauses and the left and right arrows skip ten seconds.</p>
-<p>TV preview 0.1.9 · Android 7+ · No Vega OS support. On TV 0.1.1 or later, choose Check for updates, then Update Hostia TV. For a first install, if permitted, allow installs for Downloader, install the file, then turn the permission off again.</p>
-<p><a href="https://github.com/eddolo/hostia/releases/download/tv-v0.1.9/Hostia-TV-0.1.9.sha256">Verify SHA-256</a></p></article>
 </section>
+<article id="install"><small>FIRE TV STICK · SETUP</small><h2>From Downloader to your first movie</h2><ol>
+<li><strong>Check your stick.</strong> Open Settings → My Fire TV → About. Hostia TV requires Android-based Fire OS with Android 7 or later. Vega OS cannot install this APK. Use the TV app for watching and the separate Android hub app only for hosting.</li>
+<li><strong>Get Downloader.</strong> Press Home, go to Find → Search and type Downloader. Choose Downloader by AFTVnews from the Amazon Appstore, select Get or Download and open it once. If unavailable, use a permitted APK installer on your device.</li>
+<li><strong>Allow installation.</strong> In Settings → My Fire TV → Developer Options → Install unknown apps, turn on Downloader only. If Developer Options is hidden, go to About, highlight the stick name and press the centre Select button seven times, then Back. Older devices may have Apps from Unknown Sources. Leave ADB debugging off.</li>
+<li><strong>Install Hostia TV.</strong> Open Downloader → Home and enter <code>https://eddolo.github.io/hostia/tv.apk</code>. Choose Go → Install → Open. If prompted, grant installation permission to Downloader and retry. Turn that permission off afterwards. Delete the downloaded installer to reclaim space. If Silk only shows the page or blocks the download, use Downloader. Respect device restrictions.</li>
+<li><strong>Connect.</strong> On your host PC start Network sharing with pairing enabled. In Cinema → More, link and share a folder with a viewer account. Enter the address from Network on TV. Compare the full fingerprint with the PC. Choose Stay signed in on a private TV, then Use phone or enter the viewer credentials directly. Create a pairing code in Network for the same account. The six TV digits and the longer owner-issued pairing code serve different steps.</li>
+<li><strong>Update in place.</strong> In Hostia TV select More → Updates → Update Hostia TV or Check for updates on the sign-in screen. If asked, allow Hostia TV to open the installer, then turn that permission off again. You can also reopen the same APK address in Downloader and select Update. Keep the existing app installed. If an update is refused, check storage, version and signing identity before trying again.</li>
+</ol><p>For more help, see <a href="../guide.html#hostia-tv">the offline guide</a> or <a href="https://developer.amazon.com/docs/fire-tv/connecting-adb-to-device">Amazon’s Developer Options instructions</a>.</p></article>
+<article><small>NEW IN TV 0.1.10</small><h2>Find your season. Resume on the sofa.</h2><p>Browse seasons in Series and turn on muted motion previews under More. Hold an arrow to scan, or press Down while playing to change speed. Under Playback settings, eligible linked videos can use a compatible copy up to 1080p.</p><p>With hub 0.43.0, choose Stay signed in on your private TV. The owner can use Network → Guest activity → Keep viewer signed in → Remember for 30 days. Restart paired sharing at the same address after a hub restart. Revoke a lost device immediately.</p></article>
 <article><small>CINEMA HOME</small><h2>Browse by cover. Pick up where you left off.</h2><p>Use Up and Down to switch rows and Left or Right to browse. Open Details for more from the same folder. More has Updates, Sign out and optional silent motion previews.</p><p>During playback, tap Left or Right to skip ten seconds or hold to scan faster. Release at the time you want. Back hides the time bar first. With the bar hidden, Back opens Details.</p></article>
-<article><small>COMPATIBLE PLAYBACK</small><h2>Keep your original files.</h2><p>For older video formats, enable Compatible playback in Cinema → Manage video folder on a Windows or Linux hub with FFmpeg. The first play can take a few minutes. Press Down → Audio on TV to switch tracks.</p></article>
+<article><small>COMPATIBLE PLAYBACK</small><h2>Keep your original files.</h2><p>For older video formats, enable Compatible playback in Cinema → More → Manage video folder on a Windows or Linux hub with FFmpeg. The first play can take a few minutes. Press Down → Audio on TV to switch tracks.</p></article>
 <article><small>HOSTIA MUSIC</small><h2>One remote for songs and movies.</h2><p>Upload your tracks to Drive and choose Music in Cinema. Queue an album folder, shuffle songs or open your favorites. Browse movies while you listen. Starting a movie pauses your song. TV playback and remote input count as activity when the owner sets an idle sharing timer.</p></article>
 <article><small>HOSTIA TOGETHER</small><h2>Movie night, wherever you sit.</h2>
-<p>Open the same movie on hub 0.41.0. Choose Watch party on the TV or Start watch party in Cinema on the web. Give the ten digits to friends who have access to that title.</p>
+<p>Open the same movie on hub 0.43.0. Choose Watch party on the TV or Start watch party in Cinema on the web. Give the ten digits to friends who have access to that title.</p>
 <p>Press Down during playback to open Together. Chat with the remote or select Connect phone for a private QR pass. Keep the pass to yourself. Voice and camera calls use a phone or browser with a trusted secure connection. Direct calls may fail on some networks.</p>
 <p>Upgrading? Install over the previous TV app and sign in once. Select Stay signed in before signing in. The owner can extend a paired home viewer session in Guest activity.</p></article>
-<footer><p>Use Hostia hub 0.41.0 with a viewer or member account. This page saves no addresses or passwords. Use invitation links directly in the browser.</p>
-<a href="../#download">Get the server</a> &nbsp; · &nbsp; <a href="../guide.html#hostia-tv">TV setup and help</a> &nbsp; · &nbsp; <a href="https://github.com/eddolo/hostia/releases/tag/v0.41.0">Release notes</a></footer>
+<footer><p>Use Hostia hub 0.43.0 with a viewer or member account. This page saves no addresses or passwords. Use invitation links directly in the browser.</p>
+<a href="../#download">Get the server</a> &nbsp; · &nbsp; <a href="../guide.html#hostia-tv">TV setup and help</a> &nbsp; · &nbsp; <a href="https://github.com/eddolo/hostia/releases/tag/v0.43.0">Release notes</a></footer>
 </main><script>
 const field=document.getElementById('hub');
 function connect(){

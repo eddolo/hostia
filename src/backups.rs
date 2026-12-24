@@ -77,6 +77,10 @@ pub(crate) fn snapshot(dir:&Path,daily:bool,key:Option<&vault::Key>)->Result<(),
             vault::key_connection(&target,secret).map_err(|_|FAILED)?;
         }
         Backup::new(&src,&mut target).map_err(|_|FAILED)?.run_to_completion(512,Duration::from_millis(5),None).map_err(|_|FAILED)?;
+        // Completed backups must not restore a listener key or a remembered session.
+        if target.table_exists(None,"home_viewers").map_err(|_|FAILED)?{
+            target.execute_batch("PRAGMA secure_delete=ON; DELETE FROM home_viewers;").map_err(|_|FAILED)?;
+        }
         let check:String=target.query_row("PRAGMA integrity_check",[],|r|r.get(0)).map_err(|_|FAILED)?;
         if check!="ok"{return Err(FAILED)}
         target.close().map_err(|_|FAILED)?;

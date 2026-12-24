@@ -3,7 +3,7 @@ import socket, hashlib, http.client, json, ssl, sys
 from urllib.parse import urlsplit
 url, pin, local = sys.argv[1:]
 assert urlsplit(url).hostname == '127.0.0.1' and local.startswith('127.0.0.1:')
-def call(path,data=None,token=None,status=200,remote=False,cookie=None):
+def call(path,data=None,token=None,status=200,remote=False,cookie=None,audio=False):
     if remote:
         c=http.client.HTTPSConnection(urlsplit(url).netloc,context=ssl._create_unverified_context(),timeout=10)
         c.connect()
@@ -13,6 +13,7 @@ def call(path,data=None,token=None,status=200,remote=False,cookie=None):
         c=http.client.HTTPConnection(local,timeout=10)
         headers={'Host':'127.0.0.1:47831','Origin':'http://127.0.0.1:47831'}
     headers['Content-Type']='application/json'
+    if audio:headers['X-Hostia-Audio']='1'
     if token: headers['Authorization']='Bearer '+token
     if cookie:headers['Cookie']=cookie
     c.request('GET' if data is None else 'POST','/api/'+path,None if data is None else data if isinstance(data,bytes) else json.dumps(data),headers)
@@ -20,7 +21,7 @@ def call(path,data=None,token=None,status=200,remote=False,cookie=None):
     b=r.read()
     assert r.status==status,(path,r.status,b[:120])
     c.close()
-    return (b if r.getheader('Content-Type')=='image/jpeg' else json.loads(b) if b and status==200 else None,r.getheader('Set-Cookie'))
+    return (b if r.getheader('Content-Type') in ('image/jpeg','application/octet-stream') else json.loads(b) if b and status==200 else None,r.getheader('Set-Cookie'))
 def login(user,code=None,cookie=None,expected=200,password='dummy-test-pass'):
     return call('login',dict(user=user,password=password,code=code),remote=True,cookie=cookie,status=expected)
 admin=call('login',dict(user='owner',password='dummy-test-pass'))[0]['token']
@@ -93,6 +94,12 @@ other=login("reader",cookie=tv_cookie.split(";")[0])[0]["token"]
 call(view,token=other,status=403,remote=True)
 assert call(view,token=viewer,remote=True)[0]==frame
 call(view,token=viewer,status=204,remote=True)
+packet=b"HTA1"+(32).to_bytes(4,"big")+bytes(32)+frame
+call(send,b"HTA1"+bytes([255])*4,admin,400)
+call(send,packet,admin,204)
+assert call(view,token=viewer,remote=True,audio=True)[0]==packet
+call(send,packet,admin,204)
+assert call(view,token=viewer,remote=True)[0]==frame
 call(view,{},viewer,204,remote=True)
 call(send,frame,admin,410)
 def party(t,action,status=200,**kwargs):

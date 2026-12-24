@@ -57,10 +57,11 @@ struct Status {
 #[derive(Serialize)]
 struct Profile { name:String, user:String, storage:String,role:String }
 #[derive(Clone)]
-struct Principal {timer:timeouts::Timer,trusted:bool,audio:Option<cinema::Playback>,playback:Option<cinema::Playback>,seen:Instant,ip:Option<std::net::IpAddr>,user:String,role:String,created:Instant,browser:Option<String>,remote:bool}
+struct Principal {until:Option<u64>,timer:timeouts::Timer,trusted:bool,audio:Option<cinema::Playback>,playback:Option<cinema::Playback>,seen:Instant,ip:Option<std::net::IpAddr>,user:String,role:String,created:Instant,browser:Option<String>,remote:bool}
 const FORBIDDEN:Failure=(StatusCode::FORBIDDEN,"Access denied.");
 impl Principal{
     fn live(&self)->bool{
+        if let Some(end)=self.until{let t=pairing::now();if t>=end||end-t>30*86400{return false}}
         if !self.remote&&self.role=="owner"{return self.timer.live()}
         self.created.elapsed()<Duration::from_secs(3600)||
         (self.trusted&&self.remote&&self.role=="viewer"&&self.ip.is_none()&&self.browser.is_some())
@@ -81,7 +82,10 @@ fn token(headers:&HeaderMap)->&str {
     headers.get(header::AUTHORIZATION).and_then(|v|v.to_str().ok()).and_then(|s|s.strip_prefix("Bearer ")).unwrap_or("")
 }
 async fn status(State(h):State<Shared>,headers:HeaderMap)->Result<Json<Status>,Failure>{
-    let me=principal(&h,&headers).ok();
+    let me=match principal(&h,&headers){
+        Ok(p)=>Some(p),
+        Err(_)=>{pairing::resume(&h,&headers)?;principal(&h,&headers).ok()}
+    };
     let db=h.db.lock().map_err(|_|INTERNAL)?;
     let name:Option<String>=db.query_row("SELECT name FROM owner",[],|r|r.get(0)).optional().map_err(|_|INTERNAL)?;
     let configured=name.is_some();
@@ -179,7 +183,7 @@ async fn authenticate(h:Shared,input:Credentials,setup:bool,headers:HeaderMap)->
         if let Some(n)=net.as_mut(){n.timer.touch()}
         let mut sessions=h.sessions.lock().map_err(|_|INTERNAL)?;
         sessions.retain(|_,p|p.live());
-        sessions.insert(token.clone(),Principal{timer:timeouts::Timer::new(limit),trusted:false,audio:None,playback:None,seen:Instant::now(),ip,created:Instant::now(),role,user:user.into(),remote,browser});
+        sessions.insert(token.clone(),Principal{until:None,timer:timeouts::Timer::new(limit),trusted:false,audio:None,playback:None,seen:Instant::now(),ip,created:Instant::now(),role,user:user.into(),remote,browser});
         Ok((response,Json(Session{token})))
     }).await.map_err(|_|INTERNAL)?;
     if remote && matches!(&result,Err((StatusCode::UNAUTHORIZED,_))){
@@ -188,7 +192,13 @@ async fn authenticate(h:Shared,input:Credentials,setup:bool,headers:HeaderMap)->
     result
 }
 async fn logout(State(h):State<Shared>,headers:HeaderMap)->Result<StatusCode,Failure>{
-    if principal(&h,&headers).is_ok(){h.sessions.lock().map_err(|_|INTERNAL)?.remove(token(&headers));}
+    if principal(&h,&headers).is_err(){pairing::resume(&h,&headers)?}
+    if principal(&h,&headers).is_ok(){
+        let db=h.db.lock().map_err(|_|INTERNAL)?;
+        let mut sessions=h.sessions.lock().map_err(|_|INTERNAL)?;
+        pairing::sign_out(&db,token(&headers))?;
+        sessions.remove(token(&headers));
+    }
     Ok(StatusCode::NO_CONTENT)
 }
 

@@ -93,6 +93,7 @@ pub async fn change(State(h): State<Shared>, headers: HeaderMap, Json(input): Js
             if h.security.generation.load(SeqCst) != generation || !h.security.locked() {
                 return Err((StatusCode::CONFLICT, "Lockdown changed. Refresh Security and try again."))
             }
+            pairing::clear(&db)?;
             if db.execute("UPDATE access_control SET locked=0 WHERE id=1", []).map_err(|_| INTERNAL)? != 1 {
                 return Err(INTERNAL)
             }
@@ -112,7 +113,7 @@ pub async fn change(State(h): State<Shared>, headers: HeaderMap, Json(input): Js
         h.security.locked.store(true, SeqCst);
         let lease = net.take().and_then(network::shutdown);
         h.sessions.lock().map_err(|_| INTERNAL)?.retain(|key, _| key == token(&headers));
-        let saved = matches!(db.execute("UPDATE access_control SET locked=1 WHERE id=1", []), Ok(1));
+        let saved = matches!(db.execute("UPDATE access_control SET locked=1 WHERE id=1", []), Ok(1)) && pairing::clear(&db).is_ok();
         (lease, saved)
     };
     let removed = match lease {

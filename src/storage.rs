@@ -4,6 +4,14 @@ use axum::{body::Bytes,extract::{Query,Path},response::{IntoResponse,Response}};
 pub const MAX_FILE:usize=8*1024*1024;
 pub const SCHEMA:&str="
 CREATE TABLE IF NOT EXISTS people(user TEXT PRIMARY KEY,hash TEXT NOT NULL,role TEXT NOT NULL,enabled INTEGER NOT NULL DEFAULT 1);
+CREATE TABLE IF NOT EXISTS home_viewers(id TEXT PRIMARY KEY,user TEXT NOT NULL,label TEXT NOT NULL,cookie BLOB NOT NULL,
+    session BLOB UNIQUE NOT NULL,until INTEGER NOT NULL,address TEXT NOT NULL,cert BLOB NOT NULL,private BLOB NOT NULL);
+CREATE TRIGGER IF NOT EXISTS forget_home_viewer AFTER UPDATE OF enabled,role,hash ON people BEGIN
+    DELETE FROM home_viewers WHERE user=OLD.user;
+END;
+CREATE TRIGGER IF NOT EXISTS drop_home_viewer AFTER DELETE ON people BEGIN
+    DELETE FROM home_viewers WHERE user=OLD.user;
+END;
 CREATE TABLE IF NOT EXISTS files(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,author TEXT NOT NULL,data BLOB NOT NULL);
 CREATE TABLE IF NOT EXISTS timeouts(id INTEGER PRIMARY KEY CHECK(id=1),data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS settings(id INTEGER PRIMARY KEY,quota INTEGER NOT NULL);

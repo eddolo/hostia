@@ -1,6 +1,6 @@
 services:
   hub:
-    image: hostia-hub:0.42.0
+    image: hostia-hub:0.43.0
     pull_policy: never
     build: .
     network_mode: host

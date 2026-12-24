@@ -5,7 +5,7 @@ use axum_server::{Handle,tls_rustls::RustlsConfig};
 use sha2::{Digest,Sha256};
 #[derive(Clone,Serialize)]
 pub struct Info {pub guests:Vec<internet::Guest>,pub persistent:bool,pub forwarding:Option<pcp::Status>,pub behind_router:bool,pub url:String,pub fingerprint:String,pub pairing:bool,pub guest:Option<IpAddr>,pub bind:IpAddr,pub remaining:Option<u64>}
-pub struct Network {pub timer:timeouts::Timer,pub public:IpAddr,pub lease:Option<pcp::Forwarding>,pub scope:Scope,pub announcement:Option<discovery::Announcement>,pub info:Info,pub registry:pairing::Registry,pub cast:cast::Rooms,pub tv:tv_login::Requests,stop:Handle<SocketAddr>}
+pub struct Network {pub identity:Option<(Vec<u8>,Vec<u8>)>,pub timer:timeouts::Timer,pub public:IpAddr,pub lease:Option<pcp::Forwarding>,pub scope:Scope,pub announcement:Option<discovery::Announcement>,pub info:Info,pub registry:pairing::Registry,pub cast:cast::Rooms,pub tv:tv_login::Requests,stop:Handle<SocketAddr>}
 #[derive(Deserialize)]
 pub struct Switch {ip:Option<Ipv4Addr>,pairing:Option<bool>}
 pub fn adapters()->Vec<if_addrs::Ifv4Addr>{
@@ -26,15 +26,18 @@ pub fn shutdown(net:Network)->Option<pcp::Forwarding>{
 pub async fn switch(State(h):State<Shared>,headers:HeaderMap,Json(change):Json<Switch>)->Result<StatusCode,Failure>{
     owner(&h,&headers)?;
     let Some(ip)=change.ip else{
-        let lease={
+        let (lease,cleared)={
+            let db=h.db.lock().map_err(|_|INTERNAL)?;
             let mut sharing=h.network.lock().map_err(|_|INTERNAL)?;
+            let cleared=pairing::clear(&db);
             let lease=sharing.take().and_then(shutdown);
             h.sessions.lock().map_err(|_|INTERNAL)?.retain(|_,p|!p.remote);
-            lease
+            (lease,cleared)
         };
         if let Some(lease)=lease {
             if !lease.remove().await{return Ok(StatusCode::ACCEPTED)}
         }
+        cleared?;
         return Ok(StatusCode::NO_CONTENT)
     };
     let adapter=adapters().into_iter().find(|a|a.ip==ip).ok_or((StatusCode::BAD_REQUEST,"Choose a private IPv4 adapter on this PC."))?;
@@ -47,10 +50,19 @@ async fn start(h:Shared,ip:Ipv4Addr,mask:Ipv4Addr,port:u16,pairing:bool)->Result
 }
 pub async fn listen(h:Shared,ip:IpAddr,public:IpAddr,scope:Scope,port:u16,pairing:bool,viewer:bool)->Result<(),Failure>{
     let pairing=pairing||scope.guest().is_some();
-    let key=rcgen::generate_simple_self_signed(vec![public.to_string()]).map_err(|_|INTERNAL)?;
-    let der=key.cert.der().to_vec();
+    let home=pairing&&matches!(scope,Scope::Lan(..));
+    let address=format!("{public}:{port}");
+    let saved={
+        let db=h.db.lock().map_err(|_|INTERNAL)?;
+        if h.network.lock().map_err(|_|INTERNAL)?.is_some(){return Err((StatusCode::CONFLICT,"Stop sharing before changing adapters."))}
+        if home{pairing::identity(&db,&address)?}else{None}
+    };
+    let (der,private)=if let Some(keys)=saved{keys}else{
+        let key=rcgen::generate_simple_self_signed(vec![public.to_string()]).map_err(|_|INTERNAL)?;
+        (key.cert.der().to_vec(),key.signing_key.serialize_der())
+    };
     let fingerprint=Sha256::digest(&der).iter().map(|v|format!("{v:02X}")).collect::<Vec<_>>().join(":");
-    let config=RustlsConfig::from_der(vec![der],key.signing_key.serialize_der()).await.map_err(|_|INTERNAL)?;
+    let config=RustlsConfig::from_der(vec![der.clone()],private.clone()).await.map_err(|_|INTERNAL)?;
     let db=h.db.lock().map_err(|_|INTERNAL)?;
     let limit=timeouts::load(&db)?.sharing;
     let mut guard=h.network.lock().map_err(|_|INTERNAL)?;
@@ -79,8 +91,9 @@ pub async fn listen(h:Shared,ip:IpAddr,public:IpAddr,scope:Scope,port:u16,pairin
             timer.shutdown();
         });
     }
+    let registry=if home{pairing::Registry::load(&db,&der)?}else{pairing::clear(&db)?;Default::default()};
     timeouts::monitor(&h,fingerprint.clone());
-    *guard=Some(Network{timer:timeouts::Timer::new(limit),public,lease:None,scope,announcement:None,info,stop,registry:pairing::Registry::default(),cast:Default::default(),tv:Default::default()});
+    *guard=Some(Network{timer:timeouts::Timer::new(limit),public,lease:None,scope,announcement:None,info,stop,registry,identity:home.then_some((der,private)),cast:Default::default(),tv:Default::default()});
     let state=h.clone();
     tokio::spawn(async move{
         let _=server.serve(app.into_make_service_with_connect_info::<SocketAddr>()).await;

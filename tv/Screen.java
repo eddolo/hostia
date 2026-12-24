@@ -47,6 +47,47 @@ final class Screen extends FrameLayout implements SurfaceHolder.Callback {
     private final ProgressBar bar;
     private boolean buffering,playing,seeking;
     private int target;
+    float speed=1f;
+    void speed(float value){
+        if(!ready||closed)return;
+        try{
+            media.setPlaybackParams(media.getPlaybackParams().setSpeed(value));
+            if(!playing)media.pause();
+            speed=value;
+        }catch(RuntimeException e){Toast.makeText(getContext(),"Speed unavailable on this device",Toast.LENGTH_SHORT).show();}
+    }
+    private ImageView thumb;
+    private volatile Hub.Stream probe;
+    private int thumbAt=-1;
+    private long sampleAt;
+    private void sample(){
+        if(android.os.Build.VERSION.SDK_INT<27||probe!=null||android.os.SystemClock.uptimeMillis()<sampleAt)return;
+        sampleAt=android.os.SystemClock.uptimeMillis()+850;
+        int pos=preview;
+        if(Math.abs(thumbAt-pos)<1000)return;
+        thumbAt=pos;
+        Hub.Stream data=hub.new Stream(key,stream.getSize(),true);probe=data;
+        new Thread(()->{
+            android.media.MediaMetadataRetriever m=new android.media.MediaMetadataRetriever();
+            try{
+                m.setDataSource(data);
+                android.graphics.Bitmap bitmap=m.getScaledFrameAtTime(pos*1000L,2,288,162);
+                post(()->{
+                    if(probe==data&&held!=0&&!closed&&bitmap!=null){
+                        thumb.setImageBitmap(bitmap);thumb.setVisibility(VISIBLE);
+                    }
+                });
+            }catch(Exception ignored){}finally{
+                data.close();try{m.release();}catch(Exception ignored){}
+                post(()->{if(probe==data)probe=null;});
+            }
+        },"TV seek preview").start();
+    }
+    private void clearThumb(){
+        thumbAt=-1;
+        if(thumb!=null){thumb.setVisibility(GONE);thumb.setImageDrawable(null);}
+        if(probe!=null)probe.close();
+    }
     private int held,origin,preview,rate;
     private long down;
     private boolean forward;
@@ -57,13 +98,14 @@ final class Screen extends FrameLayout implements SurfaceHolder.Callback {
             long elapsed=android.os.SystemClock.uptimeMillis()-down;
             rate=SeekRamp.rate(elapsed);
             preview=SeekRamp.position(origin,duration,elapsed,forward);
+            if(elapsed>600)sample();
             show();
             postDelayed(this,75);
         }
     };
     void endScan(boolean commit){
         if(held==0)return;
-        removeCallbacks(scan);held=0;
+        removeCallbacks(scan);held=0;clearThumb();
         if(!ready||closed)return;
         if(commit&&(party.state==null||party.can())){
             seek(preview);
@@ -131,6 +173,8 @@ final class Screen extends FrameLayout implements SurfaceHolder.Callback {
         controls.setPadding(dp(38),dp(42),dp(38),dp(22));
         controls.setBackground(new android.graphics.drawable.GradientDrawable(
             android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0,0xd2041019,0xf3041019}));
+        thumb=new ImageView(context);thumb.setVisibility(GONE);thumb.setBackgroundColor(Color.BLACK);
+        controls.addView(thumb,new LinearLayout.LayoutParams(dp(192),dp(108)));
         status=label("Buffering…",14,Cinema.MINT);controls.addView(status);
         LinearLayout row=new LinearLayout(context);row.setGravity(Gravity.CENTER_VERTICAL);
         TextView title=label(f.name,23,Color.WHITE);title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
@@ -198,6 +242,7 @@ final class Screen extends FrameLayout implements SurfaceHolder.Callback {
         int pos=held!=0?preview:seeking?target:Math.max(0,media.getCurrentPosition());
         if(duration>0)pos=Math.min(duration,pos);
         String label=held!=0?(forward?"Forward  ":"Rewind  ")+(rate==0?"10s":rate+"×   ·   Release to seek"):seeking?"Seeking…":!playing?"Paused":buffering||stream.waiting()?"Buffering…":"Now playing";
+        if(speed!=1f&&held==0)label+="   ·   "+speed+"×";
         if(!label.contentEquals(status.getText()))status.setText(label);
         String value=time(pos)+"  /  "+(duration>0?time(duration):"--:--");
         if(!value.contentEquals(clock.getText()))clock.setText(value);
@@ -293,7 +338,7 @@ final class Screen extends FrameLayout implements SurfaceHolder.Callback {
     void audio(int id){if(ready&&!closed)media.selectTrack(id);}
     void finish(boolean error){
         if(closed)return;
-        closed=true;removeCallbacks(scan);held=0;party.close();removeCallbacks(hide);removeCallbacks(tick);removeCallbacks(checkpoint);setKeepScreenOn(false);
+        closed=true;removeCallbacks(scan);held=0;clearThumb();party.close();removeCallbacks(hide);removeCallbacks(tick);removeCallbacks(checkpoint);setKeepScreenOn(false);
         if(ready&&!error)save(last==duration?duration:seeking?target:media.getCurrentPosition());
         ready=false;
         stream.close();

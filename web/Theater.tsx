@@ -17,7 +17,7 @@ export function Theater({children,back,playing}:{children:React.ReactNode,back:(
    if(playing){d.scrollTop=0;return}
    const target=Array.from(d.querySelectorAll<HTMLElement>("[data-return]")).find(el=>el.dataset.return===last.current.id);
    d.scrollTop=last.current.top;
-   (target||d.querySelector<HTMLElement>("button"))?.focus({preventScroll:true});
+   if(target)target.focus({preventScroll:true});else d.focus({preventScroll:true});
    target?.scrollIntoView({block:"nearest",inline:"nearest"})
  },[playing]);
  function navigate(e:React.KeyboardEvent<HTMLDialogElement>){
@@ -29,6 +29,7 @@ export function Theater({children,back,playing}:{children:React.ReactNode,back:(
      if(!["ArrowUp","ArrowDown"].includes(e.key))return
    }
    if(!["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.key))return;
+   if(el===dialog.current){e.preventDefault();(el.querySelector<HTMLElement>(".playFeature")||el.querySelector<HTMLElement>("button"))?.focus();return}
    const horizontal=e.key==="ArrowLeft"||e.key==="ArrowRight";
    const sign=e.key==="ArrowRight"||e.key==="ArrowDown"?1:-1;
    const origin=el.getBoundingClientRect();
