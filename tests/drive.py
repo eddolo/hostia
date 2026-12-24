@@ -30,19 +30,35 @@ with tempfile.TemporaryDirectory() as tmp:
             return api('drive',token or alex,dict(action=action,folder=f,**kw),expected)
         assert not api('drive',owner)['folders']
         # Cinema uses a per-session playback URL, with authorization on each read.
-        def media(key, expected, span='bytes=0-1'):
+        def media(key, expected, span='bytes=0-1',dest='video'):
             c=http.client.HTTPConnection('127.0.0.1',47831,timeout=10)
-            c.request('GET','/api/cinema/'+key,headers={'Range':span})
+            c.request('GET','/api/cinema/'+key,headers={'Range':span,'Sec-Fetch-Dest':dest})
             r=c.getresponse()
             data=r.read()
             assert r.status==expected, r.status
             c.close()
             return data
+        song=change('upload',name='Track.WAV',size=4)['id']
+        api(f'drive/{song}/0',alex,b'RIFF',204)
+        track=dict(source='drive',id=song)
+        api('cinema',jo,track,404)
+        audio=api('cinema',alex,track)
+        assert media(audio,206,dest='audio')==b'RI'
+        media(audio,403,dest='document')
+        media(audio,403)
         video=change('upload',name='Preview.webm',size=1048579)['id']
         info=dict(source='drive',id=video)
         api('cinema',alex,info,404)
         for n,part in enumerate([b'x'*1048576,b'end']):
             api(f'drive/{video}/{n}',alex,part,204)
+        preview=api('cinema',alex,info)
+        assert media(audio,206,dest='audio')==b'RI'
+        media(preview,403,dest='audio')
+        api('cinema/stop/'+audio,alex,{},204)
+        media(audio,404,dest='audio')
+        assert media(preview,206)==b'xx'
+        change('trash',id=song)
+        change('purge',id=song)
         api('cinema',owner,info,404)
         api('cinema/preview',owner,info,404)
         change('read',user='jo')

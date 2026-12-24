@@ -56,7 +56,7 @@ struct Status {
 #[derive(Serialize)]
 struct Profile { name:String, user:String, storage:String,role:String }
 #[derive(Clone)]
-struct Principal {trusted:bool,playback:Option<cinema::Playback>,seen:Instant,ip:Option<std::net::IpAddr>,user:String,role:String,created:Instant,browser:Option<String>,remote:bool}
+struct Principal {trusted:bool,audio:Option<cinema::Playback>,playback:Option<cinema::Playback>,seen:Instant,ip:Option<std::net::IpAddr>,user:String,role:String,created:Instant,browser:Option<String>,remote:bool}
 const FORBIDDEN:Failure=(StatusCode::FORBIDDEN,"Access denied.");
 impl Principal{
     fn live(&self)->bool{
@@ -172,7 +172,7 @@ async fn authenticate(h:Shared,input:Credentials,setup:bool,headers:HeaderMap)->
         }
         h.attempts.lock().map_err(|_|INTERNAL)?.retain(|e|e.1!=remote);
         let token=pairing::random(32);
-        h.sessions.lock().map_err(|_|INTERNAL)?.insert(token.clone(),Principal{trusted:false,playback:None,seen:Instant::now(),ip,created:Instant::now(),role,user:user.into(),remote,browser});
+        h.sessions.lock().map_err(|_|INTERNAL)?.insert(token.clone(),Principal{trusted:false,audio:None,playback:None,seen:Instant::now(),ip,created:Instant::now(),role,user:user.into(),remote,browser});
         Ok((response,Json(Session{token})))
     }).await.map_err(|_|INTERNAL)?;
     if remote && matches!(&result,Err((StatusCode::UNAUTHORIZED,_))){

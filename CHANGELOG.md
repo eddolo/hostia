@@ -1,5 +1,10 @@
 # Release history
 
+## 0.39.0 · Music and TV 0.1.6
+
+- Browse your own Drive and Shared Files audio inside Cinema. Search, filter folders, like songs across devices, shuffle, repeat, seek and play a queue.
+- Keep music playing while browsing. Movie playback pauses the song. Separate session keys keep previews from displacing music.
+
 ## Hostia 0.38.0 and Hostia TV 0.1.5
 
 An owner may explicitly extend a single paired LAN viewer session until it ends. Revoke it from Guest activity.

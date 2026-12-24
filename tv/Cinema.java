@@ -319,6 +319,7 @@ public final class Cinema extends Activity {
         });
     }
     private void logout(){
+        stopAudio();playlist.clear();album=musicQuery=musicError="";offset=0;repeatSong=likedOnly=false;status=null;
         featured=null;backdrop=null;queue=null;retain="";cards=null;poster=null;
         if(player!=null){player.finish(false);player=null;}
         prefs.edit().remove("session").apply();
@@ -379,6 +380,7 @@ public final class Cinema extends Activity {
         grid();
     }
     private void cast(){
+        pauseAudio();
         layout(CAST,"Hostia Cast");
         int id=revision;
         Hub source=hub;
@@ -470,13 +472,147 @@ public final class Cinema extends Activity {
         heroMeta.setText(metadata(f)+(f.position>0?"    ·    Resume "+Screen.time(f.position):"    ·    OK for details"));
         backdrop.setImageBitmap(covers.get(f.key));
     }
+    private static final int MUSIC=11;
+    private android.media.MediaPlayer radio;
+    private Hub.Stream audioStream;
+    private String audioKey="",musicQuery="",album="";
+    private int audioGeneration,at,offset;
+    private boolean readySong,repeatSong,likedOnly,startSong;
+    private final List<Film> playlist=new ArrayList<>();
+    private TextView status;
+    private String musicError="";
+    private void stopAudio(){
+        audioGeneration++;readySong=startSong=false;
+        if(audioStream!=null){audioStream.close();audioStream=null;}
+        if(radio!=null){radio.release();radio=null;}
+        if(!audioKey.isEmpty()){
+            String k=audioKey;Hub h=hub;audioKey="";
+            tasks.execute(()->stopPreview(h,k));
+        }
+    }
+    private void pauseAudio(){
+        startSong=false;
+        if(readySong&&radio.isPlaying())radio.pause();
+        updateAudio();
+    }
+    private void updateAudio(){
+        if(page!=MUSIC||status==null)return;
+        String now=playlist.isEmpty()?"Choose a song":playlist.get(at).name;
+        if(!musicError.isEmpty())now=musicError;
+        else if(readySong){
+            int t=radio.getCurrentPosition()/1000,d=Math.max(0,radio.getDuration()/1000);
+            now=(radio.isPlaying()?"Playing   ·   ":"Paused   ·   ")+String.format(Locale.ROOT,"%d:%02d / %d:%02d   ·   ",t/60,t%60,d/60,d%60)+now;
+        }else if(!playlist.isEmpty())now="Opening   ·   "+now;
+        status.setText(now);
+        status.removeCallbacks(tickAudio);
+        if(readySong&&radio.isPlaying())status.postDelayed(tickAudio,1000);
+    }
+    private final Runnable tickAudio=this::updateAudio;
+    private void musicFail(){
+        stopAudio();musicError="Unavailable. Check access, update the hub or try MP3.";updateAudio();
+    }
+    private void tune(int n){
+        if(n<0||n>=playlist.size()||paused)return;
+        stopAudio();at=n;startSong=true;musicError="";updateAudio();
+        int generation=audioGeneration;Hub h=hub;Film track=playlist.get(n);
+        tasks.execute(()->{
+            try{
+                String k=openKey(h,track);
+                runOnUiThread(()->{
+                    if(generation!=audioGeneration){
+                        if(!tasks.isShutdown())tasks.execute(()->stopPreview(h,k));
+                        else new Thread(()->stopPreview(h,k)).start();
+                        return;
+                    }
+                    audioKey=k;
+                    try{
+                        audioStream=h.new Stream(k,track.size);
+                        radio=new android.media.MediaPlayer();
+                        radio.setOnErrorListener((m,a,b)->{if(m==radio)musicFail();return true;});
+                        radio.setOnPreparedListener(m->{
+                            if(m!=radio)return;
+                            readySong=true;m.setLooping(repeatSong);
+                            if(startSong&&!paused&&page!=PLAYER)m.start();
+                            updateAudio();
+                        });
+                        radio.setOnCompletionListener(m->{
+                            if(m!=radio)return;
+                            if(at+1<playlist.size()&&startSong&&!paused&&page!=PLAYER)tune(at+1);
+                            else updateAudio();
+                        });
+                        radio.setDataSource(audioStream);radio.prepareAsync();
+                    }catch(Exception e){musicFail();}
+                });
+            }catch(Exception e){runOnUiThread(()->{if(generation==audioGeneration)musicFail();});}
+        });
+    }
+    private void toggleSong(){
+        if(!readySong){if(!playlist.isEmpty())tune(at);return;}
+        if(radio.isPlaying())pauseAudio();else{startSong=true;radio.start();updateAudio();}
+    }
+    private void music(){
+        layout(MUSIC,"Music");
+        status=text("",18,MINT);status.setSingleLine();panel.addView(status);updateAudio();
+        LinearLayout nav=row();
+        button(nav,"Cinema",this::grid);
+        TextView play=button(nav,"Play / Pause",this::toggleSong);
+        button(nav,"Previous",()->tune(at-1));button(nav,"Next",()->tune(at+1));
+        button(nav,"−15s",()->{if(readySong)radio.seekTo(Math.max(0,radio.getCurrentPosition()-15000));});
+        button(nav,"+15s",()->{if(readySong)radio.seekTo(Math.min(radio.getDuration(),radio.getCurrentPosition()+15000));});
+        button(nav,repeatSong?"Repeat on":"Repeat off",()->{repeatSong=!repeatSong;if(readySong)radio.setLooping(repeatSong);music();});
+        List<Film> list=new ArrayList<>();
+        Set<String> groups=new TreeSet<>();
+        for(Film t:library.songs){
+            groups.add(t.folder);
+            if((!likedOnly||t.saved)&&(album.isEmpty()||album.equals(t.folder))&&
+               (t.name+" "+t.folder).toLowerCase(Locale.ROOT).contains(musicQuery.toLowerCase(Locale.ROOT)))list.add(t);
+        }
+        LinearLayout filters=row();
+        button(filters,"All songs",()->{offset=0;likedOnly=false;album=musicQuery="";music();});
+        button(filters,likedOnly?"Liked ✓":"Liked",()->{offset=0;likedOnly=!likedOnly;music();});
+        button(filters,"Folders",()->{
+            layout(MUSIC,"Music folders");status=null;
+            button(row(),"All folders",()->{offset=0;album="";music();});
+            for(String g:groups)button(row(),g,()->{offset=0;album=g;music();});
+        });
+        button(filters,"Search",()->{
+            layout(MUSIC,"Search music");status=null;
+            EditText q=field("Song or folder",musicQuery,false);
+            fields(button(row(),"Search",()->{offset=0;musicQuery=q.getText().toString().trim();music();}),q);q.requestFocus();
+        });
+        if(!list.isEmpty())button(filters,"Shuffle",()->{playlist.clear();playlist.addAll(list);Collections.shuffle(playlist);tune(0);});
+        button(filters,"Refresh",()->{Hub h=hub;run("Finding songs…",()->new Library(h),l->{library=l;offset=0;music();},this::logout);});
+        line(list.size()+" tracks    ·    "+(album.isEmpty()?"All folders":album)+"    "+musicQuery,15,MUTED);
+        if(list.isEmpty())line(library.songs.isEmpty()?"Upload songs to Drive or Shared Files, then refresh.":"No matches. Choose All songs.",17,TEXT);
+        if(offset>=list.size())offset=0;
+        if(offset>0)button(row(),"Earlier songs",()->{offset-=40;music();});
+        for(int i=offset;i<Math.min(offset+40,list.size());i++){
+            Film t=list.get(i);int pos=i;
+            LinearLayout r=row();
+            TextView entry=button(r,t.name+"    ·    "+t.folder,()->{playlist.clear();playlist.addAll(list);tune(pos);});
+            entry.setSingleLine();entry.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            entry.setLayoutParams(new LinearLayout.LayoutParams(0,dp(47),1));
+            TextView star=button(r,t.saved?"Liked ♥":"Like",()->{});
+            star.setOnClickListener(v->{
+                Hub h=hub;star.setEnabled(false);
+                tasks.execute(()->{
+                    try{
+                        boolean save=!t.saved;h.api("cinema/watchlist",t.json().put("saved",save));
+                        runOnUiThread(()->{t.saved=save;star.setEnabled(true);star.setText(save?"Liked ♥":"Like");});
+                    }catch(Exception e){runOnUiThread(()->{star.setEnabled(true);if(page==MUSIC)warn("Could not save favorite.");});}
+                });
+            });
+        }
+        if(offset+40<list.size())button(row(),"More songs",()->{offset+=40;music();});
+        play.requestFocus();
+    }
     private void grid(){
         layout(GRID,"");cards=null;schedulePoll();
         LinearLayout r=row();
-        TextView brand=text("▶  Hostia Cinema    ",getResources().getConfiguration().screenWidthDp<960?15:20,TEXT);
+        TextView brand=text("▶  Hostia   ",getResources().getConfiguration().screenWidthDp<960?15:20,TEXT);
         brand.setTypeface(Typeface.DEFAULT_BOLD);r.addView(brand);
         TextView all=button(r,"All videos",()->filter(0));
-        button(r,"Continue",()->filter(1));button(r,"Watchlist",()->filter(2));
+        button(r,"Music",this::music);button(r,"Continue",()->filter(1));button(r,"Watchlist",()->filter(2));
         button(r,"Folders",this::folders);button(r,"Search",this::search);button(r,"Refresh",this::refresh);button(r,"Cast",this::cast);
         updates.attach(button(r,"Updates",()->updates.click()),true);
         button(r,"Sign out",this::logout);
@@ -926,6 +1062,7 @@ public final class Cinema extends Activity {
     }
     private boolean openParty;
     private void play(int pos){
+        pauseAudio();
         boolean together=openParty;openParty=false;
         Hub h=hub;Film film=selected;
         run("Opening video…",()->openKey(h,film),key->{
@@ -947,6 +1084,7 @@ public final class Cinema extends Activity {
     public void onBackPressed(){
         if(menu!=null){closeMenu();return;}
         if(page==NEXT||(page==DETAIL&&selected!=null&&showingSettings)){details();return;}
+        if(page==MUSIC){if(status==null)music();else grid();return;}
         if(page==CAST){endCast();return;}
         if(page==PHONE){cancelPhone();return;}
         if(page==PLAYER){player.finish(false);return;}
@@ -958,6 +1096,13 @@ public final class Cinema extends Activity {
     public boolean dispatchKeyEvent(KeyEvent e){
         if(menu!=null)return super.dispatchKeyEvent(e);
         int key=e.getKeyCode();
+        if((page==MUSIC||page==GRID||page==DETAIL)&&!playlist.isEmpty()&&
+            (key==KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE||key==KeyEvent.KEYCODE_MEDIA_NEXT||key==KeyEvent.KEYCODE_MEDIA_PREVIOUS)){
+            if(e.getAction()==KeyEvent.ACTION_DOWN&&e.getRepeatCount()==0){
+                if(key==KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)toggleSong();else tune(at+(key==KeyEvent.KEYCODE_MEDIA_NEXT?1:-1));
+            }
+            return true;
+        }
         if(player!=null&&(key==KeyEvent.KEYCODE_DPAD_DOWN||key==KeyEvent.KEYCODE_MEDIA_NEXT||key==KeyEvent.KEYCODE_MEDIA_PREVIOUS)){
             if(e.getAction()==KeyEvent.ACTION_DOWN&&e.getRepeatCount()==0){
                 if(key==KeyEvent.KEYCODE_DPAD_DOWN)queueMenu();else jump(key==KeyEvent.KEYCODE_MEDIA_NEXT?1:-1);
@@ -967,7 +1112,7 @@ public final class Cinema extends Activity {
         if(player!=null&&player.key(e))return true;
         return super.dispatchKeyEvent(e);
     }
-    protected void onPause(){paused=true;if(page==NEXT)details();if(page==CAST)endCast();if(pending!=null)cancelPhone();browser.removeCallbacks(poll);if(player!=null)player.finish(false);super.onPause();}
+    protected void onPause(){paused=true;pauseAudio();if(page==NEXT)details();if(page==CAST)endCast();if(pending!=null)cancelPhone();browser.removeCallbacks(poll);if(player!=null)player.finish(false);super.onPause();}
     protected void onResume(){super.onResume();paused=false;if(updates!=null)updates.resume();schedulePoll();browser.postDelayed(fillPosters,300);}
-    protected void onDestroy(){if(preview!=null)preview.close();revision++;tasks.shutdown();images.shutdownNow();super.onDestroy();}
+    protected void onDestroy(){stopAudio();if(preview!=null)preview.close();revision++;tasks.shutdown();images.shutdownNow();super.onDestroy();}
 }

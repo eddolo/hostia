@@ -1,3 +1,4 @@
+import {Music, song} from "./Music";
 import {Together} from "./Together";
 import {Cast} from "./Cast";
 import React,{useEffect,useState,useRef} from "react";
@@ -11,7 +12,7 @@ import {Cover} from "./Cover";
 
 type Item={description?:string,cover?:boolean,id:number,name:string,size:number,author:string};
 type Disk={settings?:{native:boolean,path:string|null,people:string[],revision:number}|null,configured:boolean,online:boolean,scanning:boolean,partial:boolean,guest:string|null,items:(Item&{folder:string})[]};
-type Movie=Item & {ep?:Episode,subs:Sidecar[],manage:boolean,key:string,title:string,folder:string,source:"drive"|"files"|"disk",location:string};
+export type Movie=Item & {ep?:Episode,subs:Sidecar[],manage:boolean,key:string,title:string,folder:string,source:"drive"|"files"|"disk",location:string};
 type Position={seconds:number,length:number};
 export type History=Map<string,Position>;
 type Options={exit:()=>void,queue:React.MutableRefObject<Promise<void>>,request:Props["request"],url:string,history:History,drive:()=>void,viewer:boolean,owner:boolean};
@@ -205,6 +206,7 @@ export function Cinema({exit,queue,request,url,history,drive,owner,viewer}:Optio
    finally{scan(false)}
  }
  const [view,browse]=useState("Home"),[series,selectSeries]=useState(""),[season,selectSeason]=useState("");
+ const [music,tab]=useState(false),[songs,tracks]=useState<Movie[]>([]);
  async function bookmark(item:Movie){
    if(changing)return;
    const saved=!watchlist.includes(item.key);
@@ -230,9 +232,11 @@ export function Cinema({exit,queue,request,url,history,drive,owner,viewer}:Optio
      for(const p of progress)history.set(p.key,p);
      report("");
      const [listing,shared]:[Listing,{files:Item[]}]=await Promise.all(["drive","library"].map(async path=>(await request(path)).json())) as [Listing,{files:Item[]}];
+     const audio=shared.files.filter(song).map(f=>movie(f,"Shared Files","files",owner,[]));
      const files=shared.files.filter(supported).map(f=>movie(f,"Shared Files","files",owner,shared.files));
      const folders=listing.folders.flatMap(d=>{
        const done=d.files.filter(f=>!f.trash&&f.size===f.received);
+       audio.push(...done.filter(song).map(f=>movie(f,d.name,"folder"+d.id,d.manage,[])));
        return done.filter(supported).map(f=>movie(f,d.name+" · "+d.creator,"folder"+d.id,d.manage,done))
      });
      const media=await readDisk();
@@ -246,9 +250,9 @@ export function Cinema({exit,queue,request,url,history,drive,owner,viewer}:Optio
        return group.filter(supported).map(f=>movie(f,name||"Linked folder","disk:"+name,owner,subs))
      });
      const list=[...folders,...files,...linked];
-     set(list);choose("");show(24);
+     tracks(audio.sort((a,b)=>a.title.localeCompare(b.title,undefined,{numeric:true})));set(list);choose("");show(24);
      for(const k of history.keys())if(!list.some(f=>f.key===k))history.delete(k)
-   }catch{set([]);fail(true)}finally{wait(false)}
+   }catch{tracks([]);set([]);fail(true)}finally{wait(false)}
  }
  useEffect(()=>{refresh()},[]);
  const linkedCount=items.filter(f=>f.source==="disk").length;
@@ -300,23 +304,26 @@ export function Cinema({exit,queue,request,url,history,drive,owner,viewer}:Optio
     {watchlist.includes(item.key)?<BookmarkCheck size={17}/>:<Bookmark size={17}/>}
    </button></div>);
  function back(){
+   if(music){tab(false);return}
    if(active){open(undefined);return}
    if(view!=="Home"||query||filter){browse("Home");search("");choose("");return}
    exit()
  }
  return <Theater playing={!!active} back={back}>
  <div className="theaterNav">
-  <button className="cineBrand" onClick={()=>{open(undefined);browse("Home");search("");choose("")}}><Clapperboard size={23}/>Cinema</button>
+  <button className="cineBrand" aria-pressed={!music} onClick={()=>{if(music){tab(false);return}open(undefined);browse("Home");search("");choose("")}}><Clapperboard size={23}/>Cinema</button>
+  {!active&&<button aria-pressed={music} onClick={()=>tab(true)}>♫ Music</button>}
   <div className="cineBar">
-    {items.length>0&&<button aria-pressed={auto} disabled={setting} onClick={changeAuto}>Autoplay {auto?"on":"off"}</button>}
+    {!music&&items.length>0&&<button aria-pressed={auto} disabled={setting} onClick={changeAuto}>Autoplay {auto?"on":"off"}</button>}
     <Fullscreen/><button onClick={exit}>Exit Cinema</button>
   </div>
  </div>
- {owner&&!active&&<Cast request={request}/>}
+ <Music tracks={songs} visible={music} video={!!active} request={request} url={url} saved={watchlist} like={bookmark} refresh={refresh} busy={busy} error={error} drive={viewer?undefined:drive}/>
+ {owner&&!active&&!music&&<Cast request={request}/>}
  {syncError&&<p role="alert">{syncError}</p>}
- {active?<Screening auto={auto} describe={describe} queue={queue} report={report} save={save} key={active.key} item={active} request={request} url={url} history={history} close={()=>open(undefined)} next={index>=0&&index+1<queueItems.length?()=>open(queueItems[index+1]):undefined}/>:<>
+ {music?null:active?<Screening auto={auto} describe={describe} queue={queue} report={report} save={save} key={active.key} item={active} request={request} url={url} history={history} close={()=>open(undefined)} next={index>=0&&index+1<queueItems.length?()=>open(queueItems[index+1]):undefined}/>:<>
    <div className="cineBar">
-   <div className="cineTabs">{["Home","All videos","Series","Watchlist",...(disk?.configured?["On disk"]:[])].map(t=><button key={t} aria-pressed={view===t} onClick={()=>{browse(t);choose("");search("");show(24)}}>{t}{t==="Watchlist"&&" · "+watchlist.length}</button>)}</div>
+   <div className="cineTabs">{["Home","All videos","Series","Watchlist",...(disk?.configured?["On disk"]:[])].map(t=><button key={t} aria-pressed={view===t} onClick={()=>{browse(t);choose("");search("");show(24)}}>{t}{t==="Watchlist"&&" · "+saved.length}</button>)}</div>
    <div className="cineBar">{!!items.length&&<button aria-pressed={previews} onClick={()=>toggle(!previews)}>{previews?"Hide previews":"Show previews"}</button>}
    <button onClick={refresh} disabled={busy} aria-label="Refresh Cinema"><RefreshCw size={16}/></button></div></div>
    {disk?.configured?<div className="diskStatus">
@@ -379,7 +386,7 @@ export function Cinema({exit,queue,request,url,history,drive,owner,viewer}:Optio
    {!!history.size&&<><div className="cineBar"><h4>Continue watching</h4><button disabled={clearing} onClick={clear}>Clear progress</button></div>
    <div className="cineGrid">{watching.length?cards(watching.slice(0,3)):<p>No unfinished videos match.</p>}</div></>}
    <h4>{query||filter?"Results":view} · {list.length}</h4>
-   {list.length?<div className="cineGrid">{cards(list.slice(0,limit))}</div>:<p>{view==="Watchlist"&&!watchlist.length?"Use the bookmark on a video to save it here.":view==="Series"&&!shows.length?"Use a name like Coast.S01E02.Tides.mp4 for automatic episode detection.":"No matching videos. Try a different folder or title."}</p>}
+   {list.length?<div className="cineGrid">{cards(list.slice(0,limit))}</div>:<p>{view==="Watchlist"&&!saved.length?"Use the bookmark on a video to save it here.":view==="Series"&&!shows.length?"Use a name like Coast.S01E02.Tides.mp4 for automatic episode detection.":"No matching videos. Try a different folder or title."}</p>}
    {list.length>limit&&<button onClick={()=>show(limit+24)}>Show more</button>}</>}
    <details className="convertHelp"><summary>Video won’t play?</summary><p>On Windows or Linux with FFmpeg, make a compatible WebM copy from your original file. Open Help and search for “convert video” for the command.</p></details>
    <p>Progress syncs to your account. Refresh Cinema to pick up changes from another device. Playback depends on your browser’s video and audio support.</p>

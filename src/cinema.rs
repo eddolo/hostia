@@ -16,7 +16,7 @@ pub struct Movie {source:Source,id:i64}
 #[derive(Clone)]
 pub struct Playback {pub(super) key:String,movie:Movie}
 pub(super) fn party_movie(db:&Connection,p:&Principal,v:&Playback)->Result<(i64,i64),Failure>{
-    metadata(db,p,&v.movie)?;
+    if !metadata(db,p,&v.movie)?.0.starts_with("video/"){return Err(MISSING)}
     Ok((v.movie.source.code(),v.movie.id))
 }
 
@@ -32,6 +32,8 @@ fn metadata(db:&Connection,p:&Principal,m:&Movie)->Result<(&'static str,i64),Fai
     let mime=match name.rsplit_once('.').ok_or(MISSING)?.1.to_ascii_lowercase().as_str(){
         "mp4"|"m4v"=>"video/mp4","mov"=>"video/quicktime","webm"=>"video/webm",
         "ogv"=>"video/ogg","mkv"=>"video/x-matroska","avi"=>"video/x-msvideo",
+        "mp3"=>"audio/mpeg","m4a"=>"audio/mp4","aac"=>"audio/aac",
+        "flac"=>"audio/flac","ogg"|"opus"=>"audio/ogg","wav"=>"audio/wav",
         _=>return Err(MISSING)
     };
     Ok((mime,size))
@@ -160,10 +162,10 @@ pub async fn clear(State(h):State<Shared>,headers:HeaderMap)->Result<StatusCode,
 
 // A player gets one random, read-only media URL. Never put a login token in a URL.
 pub async fn open(State(h):State<Shared>,headers:HeaderMap,Json(movie):Json<Movie>)->Result<Json<String>,Failure>{
-    {
+    let audio={
         let db=h.db.lock().map_err(|_|INTERNAL)?;
-        metadata(&db,&principal(&h,&headers)?,&movie)?;
-    }
+        metadata(&db,&principal(&h,&headers)?,&movie)?.0.starts_with("audio/")
+    };
     if matches!(movie.source,Source::Disk){
         let p=principal(&h,&headers)?;
         let id=movie.id;
@@ -171,13 +173,17 @@ pub async fn open(State(h):State<Shared>,headers:HeaderMap,Json(movie):Json<Movi
     }
     let key=pairing::random(32);
     let mut sessions=h.sessions.lock().map_err(|_|INTERNAL)?;
-    sessions.get_mut(token(&headers)).ok_or(FORBIDDEN)?.playback=Some(Playback{key:key.clone(),movie});
+    // Browsing TV posters may open a video key while the music queue is playing.
+    let p=sessions.get_mut(token(&headers)).ok_or(FORBIDDEN)?;
+    let slot=if audio{&mut p.audio}else{&mut p.playback};
+    *slot=Some(Playback{key:key.clone(),movie});
     Ok(Json(key))
 }
 pub async fn stop(State(h):State<Shared>,headers:HeaderMap,Path(key):Path<String>)->Result<StatusCode,Failure>{
     principal(&h,&headers)?;
     let mut sessions=h.sessions.lock().map_err(|_|INTERNAL)?;
     let p=sessions.get_mut(token(&headers)).ok_or(FORBIDDEN)?;
+    if p.audio.as_ref().is_some_and(|v|v.key==key){p.audio=None;}
     if p.playback.as_ref().is_some_and(|v|v.key==key){p.playback=None;}
     Ok(StatusCode::NO_CONTENT)
 }
@@ -246,8 +252,8 @@ impl Reader {
     fn current(&self)->Result<(Principal,Movie),Failure>{
         let sessions=self.hub.sessions.lock().map_err(|_|INTERNAL)?;
         sessions.values().find_map(|p|{
-            let v=p.playback.as_ref()?;
-            (p.ip==self.ip&&p.remote==self.remote&&p.live()&&v.key==self.key)
+            let v=p.playback.iter().chain(&p.audio).find(|v|v.key==self.key)?;
+            (p.ip==self.ip&&p.remote==self.remote&&p.live())
                 .then(||(p.clone(),v.movie.clone()))
         }).ok_or(MISSING)
     }
@@ -280,13 +286,14 @@ fn bounds(value:&str,size:i64)->Option<(i64,i64)>{
     (start<end).then_some((start,end))
 }
 pub async fn stream(State(hub):State<Shared>,headers:HeaderMap,Path(key):Path<String>)->Result<Response,Failure>{
-    if headers.get("sec-fetch-dest").is_some_and(|v|v!="video"){return Err(FORBIDDEN)}
     let reader=Reader{hub,key,remote:headers.contains_key("x-hostia-lan"),ip:internet::source_ip(&headers)};
     let (mime,size)={
         let db=reader.hub.db.lock().map_err(|_|INTERNAL)?;
         let (p,m)=reader.current()?;
         metadata(&db,&p,&m)?
     };
+    let dest=if mime.starts_with("audio/"){"audio"}else{"video"};
+    if headers.get("sec-fetch-dest").is_some_and(|v|v!=dest){return Err(FORBIDDEN)}
     let mut response=Response::builder().header(header::ACCEPT_RANGES,"bytes")
         .header(header::CONTENT_TYPE,mime).header("x-content-type-options","nosniff")
         .header("content-security-policy","default-src 'none'; frame-ancestors 'none'; sandbox");

@@ -1,0 +1,15 @@
+.jukebox [hidden],.jukebox[hidden]{display:none}
+.musicHeader,.songRow,.musicDock{display:flex;align-items:center;gap:14px}
+.musicHeader{background:linear-gradient(115deg,#205754,#122332 75%);border-radius:18px;margin:16px 0;padding:clamp(14px,4vw,46px);flex-wrap:wrap;color:#adffda}
+.musicHeader h2{color:white;margin:5px 0;font-size:clamp(24px,4vw,46px)}
+.musicHeader button{margin-left:auto}
+.musicDock{position:sticky;top:0;z-index:4;flex-wrap:wrap;background:#142e30;padding:10px;border-radius:14px;gap:6px}
+.musicDock audio,.musicDock strong{flex:1 1 220px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.jukebox svg{vertical-align:middle}
+.songRow{border-bottom:1px solid #ffffff14;padding:5px 0}
+.jukebox .songRow button:first-child{flex:1;min-width:0;display:grid;grid-template-columns:32px 1fr 30%;text-align:left;gap:8px;background:transparent}
+.songRow small,.songRow strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.songRow small{color:#b4cccf}
+.jukebox .songRow button[aria-pressed=true]{color:#8df4cd;background:#183337}
+.jukebox .songRow button:hover{background:#203c40}
+.jukebox select,.jukebox input{max-width:100%}

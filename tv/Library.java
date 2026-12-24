@@ -20,7 +20,7 @@ final class Library {
         }
         JSONObject json()throws Exception{return new JSONObject().put("source",source).put("id",id);}
     }
-    final List<Film> all=new ArrayList<>();
+    final List<Film> all=new ArrayList<>(),songs=new ArrayList<>();
     void add(JSONArray files,String src,String group)throws Exception{
         Map<String,List<Captions.Track>> byName=new HashMap<>();
         for(int i=0;i<files.length();i++){
@@ -43,6 +43,9 @@ final class Library {
         for(int i=0;i<files.length();i++){
             JSONObject f=files.getJSONObject(i);
             if(f.optBoolean("trash")||f.optLong("size")<=0||f.optLong("received",f.optLong("size"))!=f.optLong("size"))continue;
+            if(!src.equals("disk")&&f.getString("name").matches("(?i).+\\.(mp3|m4a|aac|flac|ogg|opus|wav)")){
+                songs.add(new Film(f,src,group));continue;
+            }
             if(!f.getString("name").matches("(?i).+\\.(mp4|m4v|mov|webm|ogv|mkv|avi)"))continue;
             Film film=new Film(f,src,group==null?f.optString("folder",""):group);
             String name=f.getString("name");
@@ -70,6 +73,8 @@ final class Library {
         add(hub.get("library").getJSONArray("files"),"files","Shared files");
         HashMap<String,Film> byKey=new HashMap<>();
         for(Film f:all)byKey.put(f.key,f);
+        for(Film f:songs)byKey.put(f.key,f);
+        songs.sort((a,b)->a.name.compareToIgnoreCase(b.name));
         JSONArray saved=new JSONArray(hub.api("cinema/watchlist",null));
         for(int i=0;i<saved.length();i++){
             Film f=byKey.get(saved.getString(i));if(f!=null)f.saved=true;
