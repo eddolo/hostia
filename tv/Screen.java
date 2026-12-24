@@ -35,6 +35,7 @@ final class Screen extends FrameLayout implements SurfaceHolder.Callback {
         },"TV subtitles").start();
     }
     private void updateSubtitles(){
+        if(held!=0){subtitle.setVisibility(GONE);return;}
         if(!ready||closed||captions==null)return;
         String cue=captions.at(seeking?target:media.getCurrentPosition());
         if(!cue.contentEquals(subtitle.getText()))subtitle.setText(cue);
@@ -46,7 +47,40 @@ final class Screen extends FrameLayout implements SurfaceHolder.Callback {
     private final ProgressBar bar;
     private boolean buffering,playing,seeking;
     private int target;
-    private long lastSkip;
+    private int held,origin,preview,rate;
+    private long down;
+    private boolean forward;
+    private final Runnable scan=new Runnable(){
+        public void run(){
+            if(held==0||closed||!ready)return;
+            if(party.state!=null&&!party.can()){endScan(false);return;}
+            long elapsed=android.os.SystemClock.uptimeMillis()-down;
+            rate=SeekRamp.rate(elapsed);
+            preview=SeekRamp.position(origin,duration,elapsed,forward);
+            show();
+            postDelayed(this,75);
+        }
+    };
+    void endScan(boolean commit){
+        if(held==0)return;
+        removeCallbacks(scan);held=0;
+        if(!ready||closed)return;
+        if(commit&&(party.state==null||party.can())){
+            seek(preview);
+            if(!playing)save(preview);
+            if(party.state!=null&&!party.host())party.send("control","","",null);
+        }
+        if(playing)media.start();
+        show();
+    }
+    public void onWindowFocusChanged(boolean focus){
+        super.onWindowFocusChanged(focus);
+        if(!focus)endScan(false);
+    }
+    protected void onWindowVisibilityChanged(int visibility){
+        super.onWindowVisibilityChanged(visibility);
+        if(visibility!=VISIBLE)endScan(false);
+    }
     private int dp(int n){return Math.round(getResources().getDisplayMetrics().density*n);}
     private TextView label(String value,int sp,int color){
         TextView t=new TextView(getContext());t.setText(value);t.setTextSize(sp);t.setTextColor(color);
@@ -59,9 +93,9 @@ final class Screen extends FrameLayout implements SurfaceHolder.Callback {
     private boolean completed;
     final WatchParty party;
     int position(){return ready&&!closed?Math.max(0,seeking?target:media.getCurrentPosition()):0;}
-    boolean running(){return ready&&playing&&!closed&&!buffering&&!stream.waiting();}
+    boolean running(){return ready&&playing&&held==0&&!closed&&!buffering&&!stream.waiting();}
     void follow(int ms,boolean play){
-        if(!ready||closed)return;
+        if(!ready||closed||held!=0)return;
         if(!seeking&&Math.abs(position()-ms)>950)seek(ms);
         if(play!=playing){
             playing=play;
@@ -107,7 +141,7 @@ final class Screen extends FrameLayout implements SurfaceHolder.Callback {
         bar.setProgressTintList(android.content.res.ColorStateList.valueOf(Cinema.MINT));
         bar.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0x66ffffff));
         controls.addView(bar,new LinearLayout.LayoutParams(-1,dp(22)));
-        controls.addView(label("◀  10s      OK  Play / Pause      10s  ▶        ↑  Time     ↓  Settings     Back  Details",13,Cinema.MUTED));
+        controls.addView(label("◀ ▶  Tap 10s · Hold to scan      OK  Play / Pause      ↑  Time     ↓  Settings     Back  Hide bar",13,Cinema.MUTED));
         addView(controls,new LayoutParams(-1,-2,Gravity.BOTTOM));
         subtitle=new TextView(context);subtitle.setTextSize(21);subtitle.setTextColor(Color.WHITE);
         subtitle.setGravity(Gravity.CENTER);subtitle.setBackgroundColor(0xd0000000);subtitle.setMaxLines(4);
@@ -143,10 +177,10 @@ final class Screen extends FrameLayout implements SurfaceHolder.Callback {
             if(from>0&&from<duration)seek(from);
             playing=!waitingForParty;if(playing)m.start();show();post(tick);postDelayed(checkpoint,10000);
         });
-        media.setOnSeekCompleteListener(m->{if(!closed){seeking=false;show();}});
+        media.setOnSeekCompleteListener(m->{if(!closed){seeking=false;if(controls.getVisibility()==VISIBLE)show();}});
         media.setOnInfoListener((m,what,extra)->{
             if(!closed&&ready&&(what==MediaPlayer.MEDIA_INFO_BUFFERING_START||what==MediaPlayer.MEDIA_INFO_BUFFERING_END)){
-                buffering=what==MediaPlayer.MEDIA_INFO_BUFFERING_START;if(buffering)stream.delayed();show();
+                buffering=what==MediaPlayer.MEDIA_INFO_BUFFERING_START;if(buffering)stream.delayed();if(buffering||controls.getVisibility()==VISIBLE)show();
             }
             return false;
         });
@@ -161,9 +195,9 @@ final class Screen extends FrameLayout implements SurfaceHolder.Callback {
     public void surfaceChanged(SurfaceHolder h,int f,int w,int height){}
     public void surfaceDestroyed(SurfaceHolder h){if(!closed)finish(false);}
     private void render(){
-        int pos=seeking?target:Math.max(0,media.getCurrentPosition());
+        int pos=held!=0?preview:seeking?target:Math.max(0,media.getCurrentPosition());
         if(duration>0)pos=Math.min(duration,pos);
-        String label=seeking?"Seeking…":!playing?"Paused":buffering||stream.waiting()?"Buffering…":"Now playing";
+        String label=held!=0?(forward?"Forward  ":"Rewind  ")+(rate==0?"10s":rate+"×   ·   Release to seek"):seeking?"Seeking…":!playing?"Paused":buffering||stream.waiting()?"Buffering…":"Now playing";
         if(!label.contentEquals(status.getText()))status.setText(label);
         String value=time(pos)+"  /  "+(duration>0?time(duration):"--:--");
         if(!value.contentEquals(clock.getText()))clock.setText(value);
@@ -172,6 +206,11 @@ final class Screen extends FrameLayout implements SurfaceHolder.Callback {
     private void show(){
         controls.setVisibility(VISIBLE);render();
         removeCallbacks(hide);postDelayed(hide,4500);
+    }
+    boolean dismissControls(){
+        if(held!=0){endScan(false);controls.setVisibility(GONE);return true;}
+        if(controls.getVisibility()!=VISIBLE||!ready)return false;
+        removeCallbacks(hide);controls.setVisibility(GONE);return true;
     }
     private void seek(int ms){
         target=Math.max(0,Math.min(Math.max(0,duration-1),ms));seeking=true;
@@ -194,7 +233,14 @@ final class Screen extends FrameLayout implements SurfaceHolder.Callback {
         boolean right=k==KeyEvent.KEYCODE_DPAD_RIGHT||k==KeyEvent.KEYCODE_MEDIA_FAST_FORWARD;
         boolean info=k==KeyEvent.KEYCODE_DPAD_UP||k==KeyEvent.KEYCODE_DPAD_DOWN||k==KeyEvent.KEYCODE_INFO;
         if(!toggle&&!left&&!right&&!info)return false;
-        if(!ready||closed||e.getAction()!=KeyEvent.ACTION_DOWN)return true;
+        if(!ready||closed)return true;
+        if(e.getAction()==KeyEvent.ACTION_UP){
+            if(k==held)endScan(!e.isCanceled());
+            return true;
+        }
+        if(e.getAction()!=KeyEvent.ACTION_DOWN)return true;
+        if(held==k)return true;
+        if(held!=0)endScan(true);
         if(info){show();return true;}
         if(party.state!=null&&!party.can()){
             party.show("Only the host controls playback");return true;
@@ -204,9 +250,10 @@ final class Screen extends FrameLayout implements SurfaceHolder.Callback {
             playing=k==KeyEvent.KEYCODE_MEDIA_PLAY||(k!=KeyEvent.KEYCODE_MEDIA_PAUSE&&!playing);
             if(playing)media.start();else{media.pause();save(seeking?target:media.getCurrentPosition());}
         }else if(duration>0){
-            if(e.getRepeatCount()>0&&e.getEventTime()-lastSkip<300)return true;
-            lastSkip=e.getEventTime();
-            seek((seeking?target:media.getCurrentPosition())+(left?-10000:10000));
+            if(e.getRepeatCount()>0)return true;
+            held=k;forward=right;down=e.getEventTime();origin=position();
+            if(playing)media.pause();
+            scan.run();return true;
         }
         if(party.state!=null&&!party.host())party.send("control","","",null);
         show();return true;
@@ -214,7 +261,7 @@ final class Screen extends FrameLayout implements SurfaceHolder.Callback {
     private final Runnable tick=new Runnable(){
         public void run(){
             if(closed||!ready)return;
-            if(playing&&stream.waiting())show();
+            if(playing&&stream.waiting()&&controls.getVisibility()==VISIBLE)show();
             else if(playing&&controls.getVisibility()==VISIBLE)render();
             updateSubtitles();postDelayed(this,captions==null?250:100);
         }
@@ -222,7 +269,7 @@ final class Screen extends FrameLayout implements SurfaceHolder.Callback {
     private final Runnable checkpoint=new Runnable(){
         public void run(){
             if(closed||!ready)return;
-            if(playing&&!seeking)save(media.getCurrentPosition());
+            if(playing&&held==0&&!seeking)save(media.getCurrentPosition());
             postDelayed(this,10000);
         }
     };
@@ -246,7 +293,7 @@ final class Screen extends FrameLayout implements SurfaceHolder.Callback {
     void audio(int id){if(ready&&!closed)media.selectTrack(id);}
     void finish(boolean error){
         if(closed)return;
-        closed=true;party.close();removeCallbacks(hide);removeCallbacks(tick);removeCallbacks(checkpoint);setKeepScreenOn(false);
+        closed=true;removeCallbacks(scan);held=0;party.close();removeCallbacks(hide);removeCallbacks(tick);removeCallbacks(checkpoint);setKeepScreenOn(false);
         if(ready&&!error)save(last==duration?duration:seeking?target:media.getCurrentPosition());
         ready=false;
         stream.close();

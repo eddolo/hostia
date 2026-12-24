@@ -37,7 +37,9 @@ Hostia Cast preview in Cinema shares one browser tab silently from the owner’s
 3. In **Security**, configure an authenticator and save your recovery codes. Make a snapshot in **Backups** and copy it off the host.
 4. To share, create a member or viewer under **People**. Use **Connect** and verify the HTTPS certificate fingerprint with the owner before signing in.
 
-## Hostia TV 0.1.8
+## Hostia TV 0.1.9
+
+Cinema Home has a featured title and horizontal rows. Open Details for other videos in the folder. More includes optional silent motion previews, Cast, Updates and Sign out. Tap Left or Right to skip ten seconds, or hold and release to seek faster. Back hides the time bar before leaving playback. Back on Home backgrounds the app.
 
 Use phone opens a three-minute sign-in request on a verified LAN hub. Scan the QR, enter the separate TV number and sign in from the phone. Existing pairing and authenticator checks still apply. The TV build includes SHA-256 pinned ZXing Core 3.5.3 for QR generation and its Apache 2.0 license.
 
@@ -47,7 +49,7 @@ TV adapts its in-memory buffer to the bitrate, transfer speed and app heap, show
 
 Fire OS 7 and Android 7–9 use bundled Conscrypt for hub TLS 1.3. The build downloads a SHA-256 pinned Conscrypt Android 2.10.0 AAR from Maven Central. Its license is included in the APK.
 
-On launch, TV checks the GitHub Pages APK once per day after a successful check. Check for updates on Connect or Sign in, or Updates in the library, checks immediately. Update Hostia TV opens the system installer for a newer build signed with the same key. Upgrade 0.1.0 in place with Downloader first. Keep the signing key and increment versionCode for each release.
+On launch, TV checks the GitHub Pages APK once per day after a successful check. Check for updates on Connect or Sign in, or More > Updates on Home, checks immediately. Update Hostia TV opens the system installer for a newer build signed with the same key. Upgrade 0.1.0 in place with Downloader first. Keep the signing key and increment versionCode for each release.
 
 The separate native Android TV / Fire OS client in tv connects to a shared Hostia hub. Verify the fingerprint, then sign in with a Viewer or Member account. See Help → Hostia TV for remote controls and troubleshooting. This is a local preview. Vega OS requires a different build.
 

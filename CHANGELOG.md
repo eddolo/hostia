@@ -1,5 +1,10 @@
 # Release history
 
+## Hostia TV 0.1.9
+
+- New Cinema Home and title pages, horizontal browsing rows, silent motion previews and remote-friendly navigation.
+- Tap to skip ten seconds or hold either direction to scan faster. Back dismisses the time bar before leaving playback.
+
 ## Hostia 0.41.0 and Hostia TV 0.1.8
 
 - Automatically retry unsupported linked-folder videos using an optional local FFmpeg cache. Originals stay untouched. TV adds audio track selection and more video extensions.
