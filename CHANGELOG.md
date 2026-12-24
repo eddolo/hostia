@@ -1,5 +1,11 @@
 # Release history
 
+## Hub 0.45.0 and TV 0.1.12
+
+Paired TVs can open More → Cast and wait for the owner to select the TV in Cinema → More → Hostia Cast. No extra Cast code is needed. Choose tab mirrors a Chrome or Edge tab with optional audio. Click Share in the browser. Start TV browser runs a separate, silent Edge or Chrome session on the Windows x64 hub. Keep the whole Windows package together and leave the owner panel open. The TV remote cannot control a mirrored personal tab.
+
+TV now retries saved sessions when the hub restarts. Install over the current app to preserve local settings.
+
 ## Hub 0.44.0 and TV 0.1.11
 
 - Cinema Home and Details now share the TV layout on desktop. Look for full episode names, the season row, matching artwork and progress, and a persistent underline on Home.

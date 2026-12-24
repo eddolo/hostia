@@ -72,6 +72,11 @@ fn cookie_name(user:&str)->String{
 }
 #[derive(Default)]
 pub struct Registry {entries:Vec<Entry>}
+impl Registry {
+    pub fn label(&self,id:&str)->Option<String>{
+        self.entries.iter().find(|e|e.id==id&&e.paired).map(|e|e.label.clone())
+    }
+}
 struct Entry {ip:Option<IpAddr>,
     id:String,user:String,label:String,created:Instant,issued:std::time::SystemTime,
     secret:[u8;32],paired:bool

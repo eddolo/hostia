@@ -150,6 +150,15 @@ public final class Cinema extends Activity {
         }else input.requestFocus();
         line("Use a member or viewer account. For a shared TV, ask the owner for a dedicated viewer.",15,MUTED);
     }
+    private int retries;
+    private void retryHome(String address){
+        connect(address,true);
+        if(!prefs.contains("session")||!address.equals(prefs.getString("address",""))||++retries>8)return;
+        int current=revision;
+        browser.postDelayed(()->{
+            if(!paused&&revision==current&&page==CONNECT&&prefs.contains("session"))openHub(address);
+        },Math.min(12000,1500*retries));
+    }
     private void openHub(String address){
         run("Checking the hub…",()->{
             Hub result=new Hub(address);
@@ -161,14 +170,14 @@ public final class Cinema extends Activity {
                 verify();return;
             }
             if(!hub.token.isEmpty()){
-                username=prefs.getString("user","");hub.cookie=prefs.getString("cookie","");
+                retries=0;username=prefs.getString("user","");hub.cookie=prefs.getString("cookie","");
                 refresh();return;
             }
             boolean expired=prefs.contains("session");
             prefs.edit().remove("session").apply();
             login();
             if(expired)warn("Session ended. Enter your password again. Leave the pairing code blank on a paired TV.");
-        },()->connect(address,true));
+        },()->retryHome(address));
     }
     private void verify(){
         layout(VERIFY,"Check this hub with its owner");
@@ -194,7 +203,8 @@ public final class Cinema extends Activity {
         EditText factor=field("Authenticator or recovery code if enabled","",true);
         LinearLayout r=row();
         CheckBox remember=new CheckBox(this);
-        remember.setText("Stay signed in · 1 hour unless trusted by owner");
+        remember.setChecked(prefs.getBoolean("stay",hub.origin.endsWith(":47832")));
+        remember.setText("Stay signed in on this TV · turn off on shared screens");
         remember.setTextColor(TEXT);remember.setTextSize(15);
         remember.setOnFocusChangeListener((v,on)->v.setBackgroundColor(on?0xff286660:Color.TRANSPARENT));
         panel.addView(remember);
@@ -226,7 +236,7 @@ public final class Cinema extends Activity {
     }
     private void signedIn(Hub h,String user,boolean persist,String sealed){
         username=user;
-        SharedPreferences.Editor edit=prefs.edit().putString("user",user).putString("cookie",h.cookie).remove("session");
+        SharedPreferences.Editor edit=prefs.edit().putBoolean("stay",persist).putString("user",user).putString("cookie",h.cookie).remove("session");
         if(!sealed.isEmpty())edit.putString("session",sealed);
         else if(persist)Toast.makeText(this,"Could not store this session securely. Sign in again after restarting.",Toast.LENGTH_LONG).show();
         edit.apply();refresh();
@@ -330,7 +340,7 @@ public final class Cinema extends Activity {
         connect();
     }
     private void refresh(){
-        Hub h=hub;run("Finding videos…",()->new Library(h),l->{library=l;grid();},this::logout);
+        Hub h=hub;run("Finding videos…",()->new Library(h),l->{library=l;grid();},()->retryHome(h.origin));
     }
     private void filter(int n){filter=n;query="";index=0;grid();}
     private final Handler browser=new Handler(Looper.getMainLooper());
@@ -347,6 +357,14 @@ public final class Cinema extends Activity {
                     JSONArray items=source.get("cinema/media").getJSONArray("items");
                     if(!shown.disk.equals(items.toString()))next=new Library(source,items);
                 }catch(Hub.Rejected denied){
+                    if(denied.expired){
+                        try{
+                            JSONObject restored=source.get("status").optJSONObject("profile");
+                            if(restored!=null&&username.equals(restored.optString("user"))){
+                                runOnUiThread(()->{if(page==GRID&&revision==id&&hub==source)refresh();});return;
+                            }
+                        }catch(Exception retry){runOnUiThread(()->{if(revision==id)schedulePoll();});return;}
+                    }
                     if(denied.expired)runOnUiThread(()->{
                         if(page==GRID&&revision==id&&hub==source){
                             prefs.edit().remove("session").apply();source.token="";library=null;covers.evictAll();
@@ -388,9 +406,11 @@ public final class Cinema extends Activity {
             castSound.write(bytes,8,n,android.media.AudioTrack.WRITE_NON_BLOCKING);
         }catch(Exception ignored){stopSound();}
     }
+    private RemoteBrowser remoteBrowser;
     private String receiver;
     private void endCast(){
         stopSound();
+        if(remoteBrowser!=null){remoteBrowser.release();remoteBrowser=null;}
         Hub source=hub;String path=receiver;receiver=null;
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if(path!=null)tasks.execute(()->{try{source.fetch(path,new JSONObject());}catch(Exception ignored){}});
@@ -403,20 +423,20 @@ public final class Cinema extends Activity {
         Hub source=hub;
         line("On the hub PC, open Cinema in Chrome or Edge and choose More → Hostia Cast.",16,TEXT);
         TextView code=text("Connecting…",30,MINT);panel.addView(code);
-        line("Enter this code within two minutes. Tab audio is optional. Press Back to stop.",15,MUTED);
+        line("Select this paired TV within ten minutes. Choose Start TV browser or Choose tab on the PC.",15,MUTED);
         button(row(),"Back",this::endCast).requestFocus();
         tasks.execute(()->{
             try{
-                String digits=new JSONArray("["+source.api("cast/open",new JSONObject())+"]").getString(0);
-                if(!digits.matches("[0-9]{8}"))throw new Exception();
+                String digits=new JSONArray("["+source.api("cast/ready",new JSONObject())+"]").getString(0);
+                if(!digits.matches("[a-f0-9]{32}"))throw new Exception();
                 String path="cast/view/"+digits;
                 runOnUiThread(()->{
                     if(revision!=id)return;
-                    receiver=path;code.setText(digits.substring(0,4)+" "+digits.substring(4));
+                    receiver=path;code.setText("Ready · "+username+" · no Cast code needed");
                     getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                     pollCast(id,source,path,new ImageView(this));
                 });
-            }catch(Exception e){runOnUiThread(()->{if(revision==id)code.setText("Check LAN sharing and hub 0.38 or later.");});}
+            }catch(Exception e){runOnUiThread(()->{if(revision==id)code.setText("Use hub 0.45 or later with paired home sharing.");});}
         });
     }
     private void pollCast(int id,Hub source,String path,ImageView view){
@@ -424,9 +444,10 @@ public final class Cinema extends Activity {
         tasks.execute(()->{
             try{
                 byte[] data=source.fetch(path,null);
+                boolean interactive=data.length>=4&&java.nio.ByteBuffer.wrap(data).getInt()==0x48544231;
                 int pcm=data.length>=8&&java.nio.ByteBuffer.wrap(data).getInt()==0x48544131?java.nio.ByteBuffer.wrap(data).getInt(4):-1;
                 if(pcm< -1||pcm>24000||pcm>=0&&(pcm%2!=0||pcm+8>=data.length))throw new Exception();
-                int offset=pcm<0?0:8+pcm;
+                int offset=interactive?4:pcm<0?0:8+pcm;
                 Bitmap frame=null;
                 if(data.length>0){
                     BitmapFactory.Options size=new BitmapFactory.Options();size.inJustDecodeBounds=true;
@@ -439,14 +460,22 @@ public final class Cinema extends Activity {
                 runOnUiThread(()->{
                     if(revision!=id)return;
                     if(next!=null){
+                        if(interactive){
+                            if(remoteBrowser==null){
+                                remoteBrowser=new RemoteBrowser(this,source,tasks,path,this::endCast);
+                                setContentView(remoteBrowser);remoteBrowser.requestFocus();
+                            }
+                            remoteBrowser.setImageBitmap(next);
+                        }else{
                         if(view.getParent()==null){view.setBackgroundColor(Color.BLACK);setContentView(view);}
                         if(pcm>0)tabSound(data,pcm);
                         view.setImageBitmap(next);
+                        }
                     }
-                    browser.postDelayed(()->pollCast(id,source,path,view),view.getParent()==null?400:65);
+                    browser.postDelayed(()->pollCast(id,source,path,view),remoteBrowser==null&&view.getParent()==null?400:65);
                 });
             }catch(Exception e){runOnUiThread(()->{
-                if(revision==id){endCast();Toast.makeText(this,"Cast ended. Open Cast for a new code.",Toast.LENGTH_LONG).show();}
+                if(revision==id){endCast();Toast.makeText(this,"Cast ended. Open Cast again to reconnect.",Toast.LENGTH_LONG).show();}
             });}
         });
     }
@@ -1507,6 +1536,7 @@ private Showcase lounge;
         logout();
     }
     public boolean dispatchKeyEvent(KeyEvent e){
+        if(remoteBrowser!=null&&remoteBrowser.key(e))return true;
         if(menu!=null)return super.dispatchKeyEvent(e);
         int key=e.getKeyCode();
         if((page==MUSIC||page==GRID||page==DETAIL)&&!playlist.isEmpty()&&

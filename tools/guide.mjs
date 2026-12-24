@@ -13,7 +13,7 @@ if(/<(?:link|script|iframe|img|object|video|audio)\b/i.test(body)||/@import|url\
  throw Error('Keep guide markup and styles self-contained');
 const digest=paths=>createHash('sha256').update(paths.sort().map(p=>p+'\0'+read(p)).join('\0')).digest('hex');
 const files=dir=>readdirSync(dir,{recursive:true,withFileTypes:true}).filter(d=>d.isFile()).map(d=>(d.parentPath+'/'+d.name).replaceAll('\\','/'));
-const state={version,app:digest([...files('web'),...files('src'),...files('desktop/src'),'desktop/tauri.conf.json','Cargo.toml','desktop/Cargo.toml','package.json','package-lock.json','Dockerfile','compose.yaml',...files('android'),...files('tv'),'tools/cross.sh','hostia.service','hostia-isolation.conf','hostia-isolated.sh',...commands]),guide:digest(['guide/content.html']),support:digest(['guide/guide.css','guide/search.ts','guide/offline.ts'])};
+const state={version,app:digest([...files('web'),...files('src'),...files('desktop/src'),'desktop/tauri.conf.json','Cargo.toml','desktop/Cargo.toml','package.json','package-lock.json','Dockerfile','compose.yaml',...files('android'),...files('tv'),'tools/browser/browser.cjs','tools/browser/package-lock.json','tools/cross.sh','hostia.service','hostia-isolation.conf','hostia-isolated.sh',...commands]),guide:digest(['guide/content.html']),support:digest(['guide/guide.css','guide/search.ts','guide/offline.ts'])};
 const review='guide/review.json';
 if(process.argv.includes('--review')){
  const previous=(()=>{try{return JSON.parse(read(review))}catch(e){if(e.code!=='ENOENT')throw e}})();

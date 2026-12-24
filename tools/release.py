@@ -30,11 +30,26 @@ for folder in [portable,output]:
 shutil.copyfile("README.md",portable/"README.txt")
 for name in ["Start Hostia.cmd","Start Hardened.cmd","Start Cinema.cmd","Protect Hostia.cmd","Check backup.cmd","LICENSE","STORAGE-NOTICES.txt"]:
     shutil.copyfile(root/name,portable/name)
+browser=root/"tools/browser"
+run("npm.cmd","ci","--ignore-scripts","--no-fund","--no-audit",cwd=browser)
+runtime=portable/"TV-Browser"
+runtime.mkdir(exist_ok=True)
+shutil.copy2(browser/"node_modules/node-win-x64/bin/node.exe",runtime/"node.exe")
+for name in ("NODE-LICENSE.txt","browser.cjs"):
+    shutil.copy2(browser/name,runtime/name)
+pw=browser/"node_modules/playwright-core"
+for file in pw.rglob("*"):
+    if file.is_file():
+        target=runtime/file.relative_to(browser)
+        target.parent.mkdir(exist_ok=True,parents=True)
+        shutil.copy2(file,target)
 package=output/f"Hostia-{version}-Windows.zip"
 prefix=f"Hostia-{version}/"
 with zipfile.ZipFile(package,"w",zipfile.ZIP_DEFLATED) as z:
     for n in ["hostia-hub.exe","hostia-desktop.exe","README.txt","Start Hostia.cmd","Start Hardened.cmd","Start Cinema.cmd","Protect Hostia.cmd","Check backup.cmd","LICENSE","STORAGE-NOTICES.txt","QR-NOTICES.txt",guide]:
         z.write(portable/n,prefix+n)
+    for file in [runtime/"node.exe",runtime/"NODE-LICENSE.txt",runtime/"browser.cjs",*(runtime/"node_modules/playwright-core").rglob("*")]:
+        if file.is_file():z.write(file,prefix+file.relative_to(portable).as_posix())
 with zipfile.ZipFile(package) as z:
     assert z.testzip() is None
     assert z.read(prefix+guide)==(output/guide).read_bytes()

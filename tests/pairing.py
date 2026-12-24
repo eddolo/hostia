@@ -102,6 +102,17 @@ call(send,packet,admin,204)
 assert call(view,token=viewer,remote=True)[0]==frame
 call(view,{},viewer,204,remote=True)
 call(send,frame,admin,410)
+call("cast/receivers",status=403)
+call("cast/receivers",token=viewer,remote=True,status=404)
+ready=call("cast/ready",{},viewer,remote=True)[0]
+assert len(ready)==32 and call("cast/receivers",token=admin)[0]["devices"][0]["id"]==ready
+call("cast/browser/"+ready,{},viewer,404,remote=True)
+call("cast/input/"+ready,{"action":"click"},other,403,remote=True)
+call("cast/input/"+ready,{"action":"script"},viewer,400,remote=True)
+call("cast/send/"+ready,frame,admin,204)
+assert call("cast/receivers",token=admin)[0]["devices"]==[]
+assert call("cast/view/"+ready,token=viewer,remote=True)[0]==frame
+call("cast/view/"+ready,{},viewer,204,remote=True)
 def party(t,action,status=200,**kwargs):
     return call("party",dict(action=action,**kwargs),t,status,remote=t!=admin)[0]
 def play(t,i):

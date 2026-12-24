@@ -308,6 +308,8 @@ fn router(h:Shared,lan:Option<(String,internet::Gate,String)>)->Router{
     if remote{
         app=app.route("/api/invitation",post(pairing::preview))
             .route("/api/cast/open",post(cast::open))
+            .route("/api/cast/ready",post(cast::ready))
+            .route("/api/cast/input/{code}",post(cast::browser::input).layer(DefaultBodyLimit::max(4096)))
             .route("/api/cast/view/{code}",get(cast::receive).post(cast::receive))
             .route("/api/tv/start",post(tv_login::start))
             .route("/api/tv/approve",post(tv_login::approve))
@@ -375,7 +377,10 @@ fn router(h:Shared,lan:Option<(String,internet::Gate,String)>)->Router{
         .route("/api/chat",get(chat::read).post(chat::send).layer(DefaultBodyLimit::max(16384)))
         .route("/api/party",post(party::update).layer(DefaultBodyLimit::max(32768)))
         .route("/api/files",post(storage::upload).layer(DefaultBodyLimit::max(storage::MAX_FILE)));
-    if !remote {app=app.route("/api/cast/send/{code}",post(cast::send).layer(DefaultBodyLimit::max(524288))).layer(cors)}
+    if !remote {app=app.route("/api/cast/receivers",get(cast::receivers))
+        .route("/api/cast/browser/{code}",post(cast::browser::start))
+        .route("/api/cast/pulse/{code}",post(cast::browser::pulse))
+        .route("/api/cast/send/{code}",post(cast::send).layer(DefaultBodyLimit::max(524288))).layer(cors)}
     let state=h.clone();
     app.layer(axum::middleware::from_fn(move|mut req:axum::extract::Request,next:axum::middleware::Next|{
         let lan=lan.clone();
