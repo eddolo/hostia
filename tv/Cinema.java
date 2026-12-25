@@ -1228,7 +1228,11 @@ private Showcase lounge;
         final Map<String,List<Film>> sections=new LinkedHashMap<>();
         final ArrayList<Film> visible=new ArrayList<>();
         final ArrayList<ImageView> pictures=new ArrayList<>();
-        final ArrayList<View> tiles=new ArrayList<>();
+        final ArrayList<FilmRow> rows=new ArrayList<>();
+        final ScrollView feed=new ScrollView(Cinema.this){
+            // Reveal a whole row (including its heading) instead of snapping to the focused child.
+            protected int computeScrollDeltaToGetChildRectOnScreen(Rect rect){return 0;}
+        };
         final LinkedHashSet<String> requested=new LinkedHashSet<>();
         final boolean detail;
         final int id=revision;
@@ -1238,11 +1242,10 @@ private Showcase lounge;
         final int small=tall<480?12:15;
         final LinearLayout strip=new LinearLayout(Cinema.this);
         final TextView title=text("",Math.min(54,tall/11),TEXT),group=text("",small,MINT),meta=text("",small+2,TEXT);
-        final TextView heading=text("",small+5,TEXT),counter=text("",small-1,MUTED);
-        List<Film> films;
+
         Film current;
         TextView playButton;
-        int first;
+        int firstLoaded=-1,lastLoaded=-1;
         final Runnable motionStart=()->{if(lounge==this&&!paused&&current!=null&&motion()){if(scanningPoster)browser.postDelayed(this::motionWhenReady,500);else animateFilm(current);}};
         final Runnable fetchArt=this::nextImage;
         LinearLayout lineView(){
@@ -1327,10 +1330,12 @@ private Showcase lounge;
                 if(queue.step(f,1)!=null)button(actions,"Next",()->jump(1));
             }else button(actions,"Details",()->chooseFilm(current,false));
             space();
-            LinearLayout label=lineView();heading.setTypeface(Typeface.DEFAULT_BOLD);label.addView(heading);spacer(label);label.addView(counter);
             strip.setOrientation(LinearLayout.VERTICAL);
             if(!details)title.setTextSize(Math.min(40,tall/16));
-            body.addView(strip,new LinearLayout.LayoutParams(-1,tallPx(details?33:49)));
+            feed.setVerticalScrollBarEnabled(false);feed.setFocusable(false);
+            feed.setOverScrollMode(View.OVER_SCROLL_NEVER);
+            feed.addView(strip,new ScrollView.LayoutParams(-1,-2));
+            body.addView(feed,new LinearLayout.LayoutParams(-1,tallPx(details?38:55)));
             List<Film> watching=new ArrayList<>(),saved=new ArrayList<>(),related=new ArrayList<>(),episodes=new ArrayList<>();
             for(Film f:library.all){
                 if(f.position>0)watching.add(f);
@@ -1357,9 +1362,28 @@ private Showcase lounge;
                 String name=!detail&&sections.containsKey(shelfName)?shelfName:sections.keySet().iterator().next();
                 int pos=0;
                 if(!detail)for(int i=0;i<sections.get(name).size();i++)if(sections.get(name).get(i).key.equals(homeKey))pos=i;
-                populate(name,pos,false);
-                if(!detail)select(films.get(pos));
-            }else{heading.setVisibility(View.GONE);strip.setVisibility(View.GONE);}
+                int initial=0;
+                for(Map.Entry<String,List<Film>> section:sections.entrySet()){
+                    List<Film> titles=section.getValue();
+                    if(section.getKey().equals(name))initial=rows.size()+pos/4;
+                    for(int n=0;n<titles.size();n+=4){
+                        FilmRow row=new FilmRow(section.getKey(),titles,n,rows.size());
+                        rows.add(row);
+                    }
+                }
+                loadAround(initial);
+                if(!detail)select(sections.get(name).get(pos));
+                for(int i=0;i<((ViewGroup)playButton.getParent()).getChildCount();i++){
+                    ((ViewGroup)playButton.getParent()).getChildAt(i).setOnKeyListener((v,k,e)->{
+                        if(k!=KeyEvent.KEYCODE_DPAD_DOWN)return false;
+                        if(e.getAction()==KeyEvent.ACTION_DOWN)rows.get(activeRow).focus(activeColumn);
+                        return true;
+                    });
+                }
+                activeRow=initial;activeColumn=pos%4;
+                feed.post(()->{if(lounge==this)reveal(rows.get(activeRow),false);});
+                browser.postDelayed(fetchArt,180);
+            }else feed.setVisibility(View.GONE);
             if(detail)select(selected);
             playButton.setFocusableInTouchMode(true);
             playButton.requestFocus();
@@ -1378,21 +1402,32 @@ private Showcase lounge;
             art.setImageBitmap(covers.get(f.key));
             browser.removeCallbacks(fetchArt);browser.postDelayed(fetchArt,170);
         }
-        void populate(String section,int pos,boolean focus){
-            if(!detail)shelfName=section;
-            heading.setText(section);
-            films=sections.get(section);
-            int rows=detail?1:2,capacity=rows*4;
-            first=pos/capacity*capacity;
-            LinearLayout gridRow=null;
-            strip.removeAllViews();pictures.clear();visible.clear();tiles.clear();
-            for(int i=first;i<Math.min(first+capacity,films.size());i++){
-                if(i%4==0){
-                    gridRow=new LinearLayout(Cinema.this);
-                    strip.addView(gridRow,new LinearLayout.LayoutParams(-1,tallPx(detail?33:49)/rows));
-                }
-                int which=i;
-                Film f=films.get(i);visible.add(f);
+        int activeRow,activeColumn;
+        final class FilmRow {
+            final String section;
+            final List<Film> titles;
+            final int offset,index;
+            final LinearLayout line=new LinearLayout(Cinema.this);
+            final ArrayList<ImageView> posters=new ArrayList<>();
+            final TextView heading;
+            FilmRow(String section,List<Film> titles,int offset,int index){
+                this.section=section;this.titles=titles;this.offset=offset;this.index=index;
+                if(offset==0){
+                    heading=text(section,small+5,TEXT);heading.setTypeface(Typeface.DEFAULT_BOLD);
+                    heading.setSingleLine();heading.setGravity(Gravity.CENTER_VERTICAL);
+                    strip.addView(heading,new LinearLayout.LayoutParams(-1,dp(small+22)));
+                }else heading=null;
+                strip.addView(line,new LinearLayout.LayoutParams(-1,tallPx(detail?29:22)));
+            }
+            void focus(int column){
+                line.getChildAt(Math.min(column,line.getChildCount()-1)).requestFocus();
+            }
+            void mount(){
+                if(line.getChildCount()>0)return;
+                for(int i=offset;i<Math.min(offset+4,titles.size());i++)addTile(i);
+            }
+            void addTile(int i){
+                Film f=titles.get(i);
                 LinearLayout tile=new LinearLayout(Cinema.this);tile.setOrientation(LinearLayout.VERTICAL);
                 tile.setPadding(dp(5),dp(6),dp(5),0);tile.setFocusable(true);tile.setClickable(true);
                 tile.setOnClickListener(v->chooseFilm(f,false));
@@ -1403,7 +1438,7 @@ private Showcase lounge;
                 TextView fallback=text(f.name,small+1,TEXT);fallback.setMaxLines(2);fallback.setGravity(Gravity.CENTER);
                 fallback.setPadding(dp(10),0,dp(10),0);image.addView(fallback);
                 ImageView pic=new ImageView(Cinema.this);pic.setScaleType(ImageView.ScaleType.CENTER_CROP);pic.setImageBitmap(covers.get(f.key));
-                image.addView(pic,new FrameLayout.LayoutParams(-1,-1));pictures.add(pic);
+                image.addView(pic,new FrameLayout.LayoutParams(-1,-1));posters.add(pic);
                 if(f.position>0&&f.duration>0){
                     ProgressBar bar=new ProgressBar(Cinema.this,null,android.R.attr.progressBarStyleHorizontal);
                     bar.setProgressTintList(android.content.res.ColorStateList.valueOf(MINT));bar.setMax(f.duration);bar.setProgress(f.position);
@@ -1415,40 +1450,56 @@ private Showcase lounge;
                 tile.setOnFocusChangeListener((v,on)->{
                     GradientDrawable border=box(Color.TRANSPARENT);border.setStroke(dp(3),MINT);
                     image.setForeground(on?border:null);name.setTextColor(on?MINT:TEXT);
-                    if(on){if(!detail)select(f);count(which);}
+                    if(on){
+                        activeRow=index;activeColumn=i%4;
+                        if(!detail){shelfName=section;select(f);}
+                        loadAround(index);reveal(this,true);
+                    }
                 });
                 tile.setOnKeyListener((v,k,e)->{
-                    if(e.getAction()!=KeyEvent.ACTION_DOWN)return false;
+                    if(k!=KeyEvent.KEYCODE_DPAD_LEFT&&k!=KeyEvent.KEYCODE_DPAD_RIGHT&&
+                       k!=KeyEvent.KEYCODE_DPAD_UP&&k!=KeyEvent.KEYCODE_DPAD_DOWN)return false;
+                    if(e.getAction()!=KeyEvent.ACTION_DOWN)return true;
                     if(k==KeyEvent.KEYCODE_DPAD_LEFT||k==KeyEvent.KEYCODE_DPAD_RIGHT){
-                        int next=which+(k==KeyEvent.KEYCODE_DPAD_LEFT?-1:1);
-                        if(next>=0&&next<films.size()&&next/4==which/4){
-                            if(next<first||next>=first+tiles.size())populate(section,next,true);
-                            else tiles.get(next-first).requestFocus();
-                        }
-                        return true;
+                        int column=i%4+(k==KeyEvent.KEYCODE_DPAD_LEFT?-1:1);
+                        if(column>=0&&column<line.getChildCount())focus(column);
+                    }else{
+                        int dest=index+(k==KeyEvent.KEYCODE_DPAD_UP?-1:1);
+                        if(dest<0)playButton.requestFocus();
+                        else if(dest<rows.size())rows.get(dest).focus(i%4);
                     }
-                    if(k==KeyEvent.KEYCODE_DPAD_DOWN||k==KeyEvent.KEYCODE_DPAD_UP){
-                        int row=which/4+(k==KeyEvent.KEYCODE_DPAD_DOWN?1:-1);
-                        if(row>=0&&row*4<films.size()){
-                            int dest=Math.min(row*4+which%4,films.size()-1);
-                            if(dest<first||dest>=first+tiles.size())populate(section,dest,true);
-                            else tiles.get(dest-first).requestFocus();
-                            return true;
-                        }
-                        List<String> names=new ArrayList<>(sections.keySet());
-                        int next=names.indexOf(section)+(k==KeyEvent.KEYCODE_DPAD_DOWN?1:-1);
-                        if(next<0)playButton.requestFocus();else if(next<names.size())populate(names.get(next),0,true);
-                        return true;
-                    }
-                    return false;
+                    return true;
                 });
-                tiles.add(tile);gridRow.addView(tile,new LinearLayout.LayoutParams(dp((wide-2*margin)/4),-1));
+                line.addView(tile,new LinearLayout.LayoutParams(dp((wide-2*margin)/4),-1));
             }
-            count(pos);if(focus)tiles.get(pos-first).requestFocus();
-            browser.postDelayed(fetchArt,180);
         }
-        void count(int pos){
-            counter.setText((pos+1)+"  /  "+films.size()+(sections.size()>1?"       ↑ ↓  Browse":""));
+        void reveal(FilmRow row,boolean animate){
+            int top=(row.heading==null?row.line:row.heading).getTop();
+            int bottom=row.line.getBottom(),height=feed.getHeight();
+            if(height==0)return;
+            int dest=feed.getScrollY();
+            if(top<dest)dest=top;
+            else if(bottom>dest+height)dest=bottom-height;
+            if(!animate)feed.scrollTo(0,dest);
+            else feed.smoothScrollTo(0,dest);
+        }
+        void loadAround(int center){
+            // Keep row heights stable, but only allocate artwork and controls close to the viewport.
+            int low=Math.max(0,center-3),high=Math.min(rows.size()-1,center+3);
+            if(firstLoaded==low&&lastLoaded==high)return;
+            for(int i=firstLoaded;i>=0&&i<=lastLoaded;i++)if(i<low||i>high){
+                FilmRow old=rows.get(i);old.line.removeAllViews();old.posters.clear();
+            }
+            firstLoaded=low;lastLoaded=high;
+            visible.clear();pictures.clear();
+            for(int i=low;i<=high;i++){
+                FilmRow row=rows.get(i);row.mount();
+                for(int j=0;j<row.posters.size();j++){
+                    Film title=row.titles.get(row.offset+j);
+                    visible.add(title);pictures.add(row.posters.get(j));
+                }
+            }
+            browser.removeCallbacks(fetchArt);browser.postDelayed(fetchArt,170);
         }
         void repaint(Film f){
             if(lounge!=this)return;

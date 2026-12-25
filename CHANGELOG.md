@@ -1,5 +1,9 @@
 # Release history
 
+## TV 0.1.19
+
+Home and Details scroll through one continuous list. Short sections take only the rows they need.
+
 ## TV 0.1.18
 
 Two upright drives form the new Hostia TV mark. Music uses the desktop layout with a library sidebar, numbered tracks, artwork, Up next and a bottom player. Choose Play next, adjust volume or scrub the timeline using the remote.
