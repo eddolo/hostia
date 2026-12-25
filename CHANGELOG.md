@@ -1,5 +1,9 @@
 # Release history
 
+## TV 0.1.15
+
+With hub 0.51.0 preview and Cast Remote 0.2.0, use Page pointer for navigation on an approved browser page. Older hubs continue to work with their existing controls.
+
 ## TV 0.1.14
 
 Faster Cast polling and connection reuse. Optional remote playback commands require a supporting hub and browser extension.

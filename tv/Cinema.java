@@ -452,32 +452,90 @@ public final class Cinema extends Activity {
     private RemoteBrowser remoteBrowser;
     private String receiver;
     private boolean mirroring;
+    private boolean pointer,heldPointer;
+    private int cursorX=640,cursorY=360;
+    private long moveTime;
+    private Dialog pointerMenu;
+    private void pointerMode(boolean on){
+        if(pointer==on)return;
+        pointer=on;heldPointer=false;
+        if(pointerMenu!=null){pointerMenu.dismiss();pointerMenu=null;}
+        if(on){
+            cursorX=640;cursorY=360;
+            mirrorSend("move","");
+            Toast.makeText(this,"Arrows move · OK clicks · Hold OK for options · Rewind and fast-forward scroll",Toast.LENGTH_LONG).show();
+        }
+    }
+    private void mirrorSend(String action,String text){
+        if(receiver==null||!mirroring)return;
+        Hub source=hub;String endpoint=receiver.replace("cast/view/","cast/input/");
+        int id=revision,x=cursorX,y=cursorY;
+        tasks.execute(()->{
+            try{source.api(endpoint,new JSONObject().put("action",action).put("x",x).put("y",y).put("text",text));}
+            catch(Exception ex){if(!action.equals("move"))runOnUiThread(()->{if(revision==id)Toast.makeText(this,"Check Cast Remote on the PC. Enable controls and connect the extension on the shared page.",Toast.LENGTH_LONG).show();});}
+        });
+    }
+    private void pointerOptions(){
+        String[] labels={"Play / Pause","Back 10 seconds","Forward 10 seconds","Mute / Unmute","Scroll up","Scroll down","Centre pointer","Hide pointer","Fill selected search box","End Cast"};
+        String[] ops={"play","previous10","next10","mute","up","down","move","hide"};
+        pointerMenu=new AlertDialog.Builder(this).setTitle("Hostia · Shared page")
+            .setItems(labels,(d,i)->{
+                if(i==9){endCast();return;}
+                if(i==8){
+                    EditText field=new EditText(this);field.setSingleLine(true);field.setSaveEnabled(false);
+                    field.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(120)});
+                    field.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+                    pointerMenu=new AlertDialog.Builder(this).setTitle("Fill selected search box").setView(field)
+                        .setPositiveButton("Fill",(dlg,v)->mirrorSend("search",field.getText().toString())).setNegativeButton("Cancel",null).show();
+                    field.requestFocus();pointerMenu.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
+                    return;
+                }
+                if(i==6){cursorX=640;cursorY=360;}
+                mirrorSend(ops[i],"");
+            }).show();
+    }
     private boolean mirrorKey(KeyEvent e){
         if(!mirroring||receiver==null||page!=CAST)return false;
+        int key=e.getKeyCode(),repeat=e.getRepeatCount();
+        boolean down=e.getAction()==KeyEvent.ACTION_DOWN;
+        if(pointer){
+            if(key==KeyEvent.KEYCODE_MENU){if(down&&repeat==0)pointerOptions();return true;}
+            if(key==KeyEvent.KEYCODE_DPAD_CENTER||key==KeyEvent.KEYCODE_ENTER){
+                if(down&&repeat==0)heldPointer=false;
+                if(down&&repeat>=4&&!heldPointer){heldPointer=true;pointerOptions();}
+                if(!down&&!heldPointer&&!e.isCanceled())mirrorSend("click","");
+                return true;
+            }
+            if(key>=KeyEvent.KEYCODE_DPAD_UP&&key<=KeyEvent.KEYCODE_DPAD_RIGHT){
+                if(down&&(repeat==0||e.getEventTime()-moveTime>=55)){
+                    moveTime=e.getEventTime();
+                    int step=repeat>9?48:repeat>0?22:9;
+                    if(key==KeyEvent.KEYCODE_DPAD_LEFT)cursorX=Math.max(0,cursorX-step);
+                    if(key==KeyEvent.KEYCODE_DPAD_RIGHT)cursorX=Math.min(1279,cursorX+step);
+                    if(key==KeyEvent.KEYCODE_DPAD_UP)cursorY=Math.max(0,cursorY-step);
+                    if(key==KeyEvent.KEYCODE_DPAD_DOWN)cursorY=Math.min(719,cursorY+step);
+                    mirrorSend("move","");
+                }
+                return true;
+            }
+        }
         String action;
-        switch(e.getKeyCode()){
+        switch(key){
         case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:case KeyEvent.KEYCODE_DPAD_CENTER:action="play";break;
-        case KeyEvent.KEYCODE_DPAD_LEFT:case KeyEvent.KEYCODE_MEDIA_REWIND:action="previous10";break;
-        case KeyEvent.KEYCODE_DPAD_RIGHT:case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD:action="next10";break;
+        case KeyEvent.KEYCODE_DPAD_LEFT:case KeyEvent.KEYCODE_MEDIA_REWIND:action=pointer?"up":"previous10";break;
+        case KeyEvent.KEYCODE_DPAD_RIGHT:case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD:action=pointer?"down":"next10";break;
         case KeyEvent.KEYCODE_DPAD_UP:action="up";break;
         case KeyEvent.KEYCODE_DPAD_DOWN:action="down";break;
         case KeyEvent.KEYCODE_MENU:action="mute";break;
         default:return false;
         }
-        if(e.getAction()==KeyEvent.ACTION_DOWN&&e.getRepeatCount()==0){
-            Hub source=hub;String endpoint=receiver.replace("cast/view/","cast/input/");
-            int id=revision;
-            tasks.execute(()->{
-                try{source.api(endpoint,new JSONObject().put("action",action));}
-                catch(Exception ex){runOnUiThread(()->{if(revision==id)Toast.makeText(this,"Enable TV playback controls on the PC and click Hostia Cast Remote on the video page.",Toast.LENGTH_LONG).show();});}
-            });
-        }
+        if(down&&repeat==0)mirrorSend(action,"");
         return true;
     }
     private void endCast(){
         stopSound();
         if(remoteBrowser!=null){remoteBrowser.release();remoteBrowser=null;}
-        Hub source=hub;String path=receiver;receiver=null;mirroring=false;
+        Hub source=hub;String path=receiver;receiver=null;mirroring=false;pointerMode(false);
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if(path!=null)tasks.execute(()->{try{source.fetch(path,new JSONObject());}catch(Exception ignored){}});
         grid();
@@ -489,7 +547,7 @@ public final class Cinema extends Activity {
         Hub source=hub;
         line("On the PC open Cinema → More → Hostia Cast. Select Share browser window or Choose tab.",16,TEXT);
         TextView code=text("Connecting…",30,MINT);panel.addView(code);
-        line("Select this TV within ten minutes. With Cast Remote use OK to play or pause, Left / Right to seek and Up / Down to scroll.",15,MUTED);
+        line("Select this TV within ten minutes. Select Page pointer in Cast Remote for arrows and OK clicks. Menu shows controls.",15,MUTED);
         button(row(),"Back",this::endCast).requestFocus();
         tasks.execute(()->{
             try{
@@ -511,7 +569,8 @@ public final class Cinema extends Activity {
             try{
                 byte[] data=source.fetch(path,null);
                 boolean interactive=data.length>=4&&java.nio.ByteBuffer.wrap(data).getInt()==0x48544231;
-                int pcm=data.length>=8&&java.nio.ByteBuffer.wrap(data).getInt()==0x48544131?java.nio.ByteBuffer.wrap(data).getInt(4):-1;
+                boolean usePointer=data.length>=8&&java.nio.ByteBuffer.wrap(data).getInt()==0x48545031;
+                int pcm=data.length>=8&&(usePointer||java.nio.ByteBuffer.wrap(data).getInt()==0x48544131)?java.nio.ByteBuffer.wrap(data).getInt(4):-1;
                 if(pcm< -1||pcm>24000||pcm>=0&&(pcm%2!=0||pcm+8>=data.length))throw new Exception();
                 int offset=interactive?4:pcm<0?0:8+pcm;
                 Bitmap frame=null;
@@ -533,7 +592,7 @@ public final class Cinema extends Activity {
                             }
                             remoteBrowser.setImageBitmap(next);
                         }else{
-                        mirroring=true;
+                        mirroring=true;pointerMode(usePointer);
                         if(view.getParent()==null){view.setBackgroundColor(Color.BLACK);setContentView(view);}
                         if(pcm>0)tabSound(data,pcm);
                         view.setImageBitmap(next);

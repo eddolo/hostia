@@ -115,7 +115,7 @@ final class Hub {
     byte[] fetch(String path,JSONObject body)throws IOException{
         HttpsURLConnection c=connection(path);
         boolean reusable=false;
-        if(path.startsWith("cast/view/"))c.setRequestProperty("X-Hostia-Audio","1");
+        if(path.startsWith("cast/view/")){c.setRequestProperty("X-Hostia-Audio","1");c.setRequestProperty("X-Hostia-Pointer","1");}
         try{
             if(body!=null){
                 c.setRequestMethod("POST");c.setDoOutput(true);
