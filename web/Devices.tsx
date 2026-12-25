@@ -3,9 +3,9 @@ import {QRCodeSVG} from 'qrcode.react';
 import {QrCode,MonitorSmartphone,RefreshCw} from 'lucide-react';
 import './devices.css';
 
-type Ticket={ip?:string,code:string,id:string,until:number,user:string,label:string};
+type Ticket={instant:boolean,ip?:string,code:string,id:string,until:number,user:string,label:string};
 type Row={delegate:boolean,remembered:boolean,trusted:boolean,eligible:boolean,sessions:number,seen:number|null,ip?:string,label:string,user:string,id:string,paired:boolean,seconds:number};
-type Props={guests?:string[],url:string,users:{user:string,enabled:boolean}[],request:(path:string,init?:RequestInit)=>Promise<Response>};
+type Props={guests?:string[],url:string,users:{user:string,enabled:boolean,role?:string}[],request:(path:string,init?:RequestInit)=>Promise<Response>};
 const post=(body:object)=>({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
 const problem=(e:unknown)=>e instanceof Error?e.message:'Check the connection.';
 const display=(code:string)=>code.match(/.{1,4}/g)?.join('-').toUpperCase();
@@ -17,7 +17,9 @@ export function Devices({url,users,request,guests}:Props){
  const [copied,report]=useState("");
  const [reveal,showLink]=useState(false);
  const field=useRef<HTMLInputElement>(null);
- const link=ticket?url+"/#pair="+ticket.code+"&id="+ticket.id:"";
+ const [account,selectAccount]=useState("");
+ const viewer=users.some(u=>u.enabled&&u.user===account&&u.role==="viewer");
+ const link=ticket?url+(ticket.instant?"/#instant=":"/#pair=")+ticket.code+"&id="+ticket.id:"";
  async function copy(){
    try{await navigator.clipboard.writeText(link);report("Invitation copied. Send it privately.");showLink(false)}
    catch{showLink(true);report("Copy the selected link manually. Send it privately.");
@@ -48,8 +50,9 @@ export function Devices({url,users,request,guests}:Props){
    wait(true);fail('');tell('');
    try{
      const ip=guests?String(data.get("guest")):undefined;
-     const r=await (await request('devices',post({user,label,ip}))).json();
-     showLink(false);report("");tick(Date.now());set({...r,user,label,ip,until:Date.now()+r.seconds*1000});form.reset();
+     const instant=viewer&&data.get("mode")==="instant";
+     const r=await (await request('devices',post({user,label,ip,instant}))).json();
+     showLink(false);report("");tick(Date.now());selectAccount("");set({...r,user,label,ip,instant,until:Date.now()+r.seconds*1000});form.reset();
      await load();
    }catch(e){fail(problem(e))}finally{wait(false)}
  }
@@ -90,8 +93,8 @@ export function Devices({url,users,request,guests}:Props){
      <QRCodeSVG value={link} size={220} marginSize={4} level="M" title="Hostia pairing invitation"/>
      <div><h3>{ticket.label} · {ticket.user}</h3>
      {ticket.ip&&<p>Guest IP · {ticket.ip}</p>}
-     <p>Share the link privately or scan this QR. The guest only needs their password after verifying the certificate. Manual code</p>
-     <code>{display(ticket.code)}</code>
+     {ticket.instant?<p><strong>Instant access</strong> · Whoever opens this first signs in as {ticket.user}. Show it only to the intended viewer.</p>:<><p>Share the link privately or scan this QR. The guest only needs their password after verifying the certificate. Manual code</p>
+     <code>{display(ticket.code)}</code></>}
      <p>One use · {Math.floor(secs/60)}:{String(secs%60).padStart(2,'0')} left</p>
      <div className="group"><button type="button" className="primary" onClick={copy}>Copy invitation</button>
      <button type="button" onClick={()=>set(undefined)}>Hide code</button></div>
@@ -100,12 +103,15 @@ export function Devices({url,users,request,guests}:Props){
    </div>:available.length?<form onSubmit={invite}>
       {guests&&<label>Guest network<select name="guest" required key={guests.join(",")} defaultValue={guests.length===1?guests[0]:""}>
        <option value="">Choose an address</option>{guests.map(g=><option key={g}>{g}</option>)}</select></label>}
-      <label>Account<select name="account" required defaultValue=""><option value="">Select a person</option>
+      <label>Account<select name="account" required value={account} onChange={e=>selectAccount(e.target.value)}><option value="">Select a person</option>
        {available.map(u=><option key={u.user} value={u.user}>{u.user}</option>)}</select></label>
+      {viewer&&<label>Sign-in<select key={account} name="mode" defaultValue="instant">
+        <option value="instant">Instant access</option><option value="password">Password required</option>
+      </select></label>}
       <label>Browser label<input name="label" maxLength={40} placeholder="Sam’s phone" required/></label>
-      <button className="primary" disabled={busy}><QrCode size={17}/>Create pairing code</button>
+      <button className="primary" disabled={busy}><QrCode size={17}/>{viewer?"Create invitation":"Create pairing code"}</button>
    </form>:<p>Enable or create a Member or Viewer in People first.</p>}
-   <p>Links, QR codes and manual codes share one approval and expire in {guests?.length?"up to five":"30"} minutes. Hiding a code leaves it valid. Cancel invitations you no longer need.</p>
+   <p>Instant access signs in the first person to open the QR or link with the selected Viewer’s permissions. It expires in five minutes. Members and two-step accounts require a password. Password invitations expire in {guests?.length?"up to five":"30"} minutes. Hiding a code leaves it valid. Cancel invitations you no longer need.</p>
    <div className="activity">
     <h3>Guest activity</h3>
     <p>{fresh?"Updated "+new Date(updated).toLocaleTimeString()+" · Refreshes every 4 seconds":updated?"Last update is stale. Refresh browsers to check.":"Waiting for a browser update…"}</p>

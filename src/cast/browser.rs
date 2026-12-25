@@ -18,7 +18,7 @@ impl Input {
     fn valid(&self)->bool{
         self.x<1280 && self.y<720 && self.text.len()<=2048 &&
         !self.text.chars().any(char::is_control) &&
-        matches!(self.action.as_str(),"click"|"context"|"type"|"go"|"back"|"forward"|"enter"|"erase"|"play"|"up"|"down"|"new"|"next"|"close"|"bookmark"|"saved"|"fullscreen"|"reload")
+        matches!(self.action.as_str(),"click"|"context"|"type"|"go"|"back"|"forward"|"enter"|"erase"|"play"|"up"|"down"|"new"|"next"|"close"|"bookmark"|"saved"|"fullscreen"|"reload"|"move"|"hide"|"search"|"previous10"|"next10"|"mute")
     }
 }
 fn engine()->Option<(std::path::PathBuf,std::path::PathBuf)>{
@@ -32,8 +32,13 @@ pub fn available()->bool{engine().is_some()}
 pub async fn input(State(h):State<Shared>,headers:HeaderMap,Path(code):Path<String>,Json(value):Json<Input>)->Result<StatusCode,Failure>{
     if !value.valid(){return Err((StatusCode::BAD_REQUEST,"Unsupported TV action."))}
     access(&h,&headers,true,|rooms|{
-        let room=rooms.0.get(&code).ok_or(GONE)?;
+        let room=rooms.0.get_mut(&code).ok_or(GONE)?;
         if room.tv!=token(&headers){return Err(FORBIDDEN)}
+        if let Some(remote)=room.remote.as_mut(){
+            remote.push(value.action,value.x,value.y,value.text)?;
+            return Ok(StatusCode::NO_CONTENT)
+        }
+        if matches!(value.action.as_str(),"move"|"hide"|"search"|"previous10"|"next10"|"mute"){return Err(FORBIDDEN)}
         room.control.as_ref().ok_or(GONE)?.tx.try_send(value).map_err(|_|LIMIT)?;
         Ok(StatusCode::NO_CONTENT)
     })

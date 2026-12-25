@@ -27,7 +27,7 @@ impl Registry{
     pub fn load(db:&Connection,der:&[u8])->Result<Self,Failure>{
         let mut q=db.prepare("SELECT id,user,label,cookie FROM home_viewers WHERE cert=?1 LIMIT 256").map_err(|_|INTERNAL)?;
         let entries=q.query_map([der],|r|Ok(Entry{
-            ip:None,id:r.get(0)?,user:r.get(1)?,label:r.get(2)?,secret:r.get(3)?,
+            instant:false,ip:None,id:r.get(0)?,user:r.get(1)?,label:r.get(2)?,secret:r.get(3)?,
             paired:true,created:Instant::now(),issued:std::time::SystemTime::now()
         })).map_err(|_|INTERNAL)?.collect::<Result<Vec<_>,_>>().map_err(|_|INTERNAL)?;
         Ok(Self{entries})
@@ -77,14 +77,14 @@ impl Registry {
         self.entries.iter().find(|e|e.id==id&&e.paired).map(|e|e.label.clone())
     }
 }
-struct Entry {ip:Option<IpAddr>,
+struct Entry {instant:bool,ip:Option<IpAddr>,
     id:String,user:String,label:String,created:Instant,issued:std::time::SystemTime,
     secret:[u8;32],paired:bool
 }
 #[derive(Serialize)]
 pub struct Record {delegate:bool,remembered:bool,trusted:bool,eligible:bool,sessions:usize,seen:Option<u64>,ip:Option<IpAddr>,id:String,user:String,label:String,paired:bool,seconds:u64}
 #[derive(Deserialize)]
-pub struct Issue {ip:Option<IpAddr>,user:String,label:String}
+pub struct Issue {#[serde(default)] instant:bool,ip:Option<IpAddr>,user:String,label:String}
 #[derive(Serialize)]
 pub struct Ticket {id:String,code:String,seconds:u64}
 #[derive(Deserialize)]
@@ -92,7 +92,7 @@ pub struct Remove {id:String,#[serde(default)] unused_only:bool,#[serde(default)
 
 impl Entry {
     fn seconds(&self)->u64{
-        let ttl=if self.ip.is_none(){LAN_TTL}else{TTL};
+        let ttl=if !self.instant&&self.ip.is_none(){LAN_TTL}else{TTL};
         let elapsed=self.created.elapsed().max(self.issued.elapsed().unwrap_or(Duration::from_secs(ttl)));
         ttl.saturating_sub(elapsed.as_secs())
     }
@@ -108,7 +108,7 @@ pub async fn preview(State(h):State<Shared>,headers:HeaderMap,Json(input):Json<R
         return Err(INACTIVE)
     }
     let d=n.registry.pending(&input.id)?;
-    if d.ip!=internet::source_ip(&headers){return Err(INACTIVE)}
+    if d.instant||d.ip!=internet::source_ip(&headers){return Err(INACTIVE)}
     let seconds=d.seconds().min(n.scope.remaining().as_secs());
     if seconds==0{return Err(INACTIVE)}
     Ok(Json(Preview{user:d.user.clone(),seconds}))
@@ -120,7 +120,7 @@ impl Registry {
     }
     pub fn check_link(&mut self,id:&str,user:&str,code:Option<&str>)->Result<(),Failure>{
         let d=self.pending(id)?;
-        if user!=d.user||d.secret!=digest(code.ok_or(INACTIVE)?){return Err(INACTIVE)}
+        if d.instant||user!=d.user||d.secret!=digest(code.ok_or(INACTIVE)?){return Err(INACTIVE)}
         Ok(())
     }
     pub fn forget_ip(&mut self,ip:IpAddr){self.entries.retain(|d|d.ip!=Some(ip))}
@@ -140,7 +140,7 @@ impl Registry {
         if self.entries.len()>=256{return Err((StatusCode::CONFLICT,"Remove unused browsers or invitations first."))}
         let code=random(10);
         let id=random(16);
-        self.entries.push(Entry{ip,id:id.clone(),user,label,secret:digest(&code),created:Instant::now(),issued:std::time::SystemTime::now(),paired:false});
+        self.entries.push(Entry{instant:false,ip,id:id.clone(),user,label,secret:digest(&code),created:Instant::now(),issued:std::time::SystemTime::now(),paired:false});
         Ok(Ticket{id,code,seconds:if ip.is_none(){LAN_TTL}else{TTL}})
     }
     pub fn authorize(&mut self,user:&str,code:Option<&str>,headers:&HeaderMap)->Result<(String,Option<String>),Failure>{
@@ -149,13 +149,7 @@ impl Registry {
         let name=cookie_name(user);
         let code=code.unwrap_or("").trim().replace([' ','-'],"").to_ascii_lowercase();
         if !code.is_empty(){
-            let hash=digest(&code);
-            let d=self.entries.iter_mut().find(|e|!e.paired&&e.user==user&&e.ip==ip&&e.secret==hash).ok_or(REQUIRED)?;
-            let value=random(32);
-            d.paired=true;
-            d.created=Instant::now();
-            d.secret=digest(&value);
-            return Ok((d.id.clone(),Some(format!("{name}={value}; Path=/; HttpOnly; Secure; SameSite=Strict"))))
+            return self.consume(user,&code,ip,None)
         }
         let value=headers.get_all(header::COOKIE).iter().filter_map(|s|s.to_str().ok())
             .flat_map(|s|s.split(';')).filter_map(|s|s.trim().split_once('='))
@@ -164,6 +158,44 @@ impl Registry {
         let d=self.entries.iter().find(|e|e.paired&&e.user==user&&e.ip==ip&&e.secret==hash).ok_or(REQUIRED)?;
         Ok((d.id.clone(),None))
     }
+    fn consume(&mut self,user:&str,code:&str,ip:Option<IpAddr>,instant:Option<&str>)->Result<(String,Option<String>),Failure>{
+            let name=cookie_name(user);
+            let hash=digest(&code);
+            let d=self.entries.iter_mut().find(|e|!e.paired&&e.user==user&&e.ip==ip&&e.secret==hash&&match instant{Some(id)=>e.instant&&e.id==id,None=>!e.instant}).ok_or(REQUIRED)?;
+            let value=random(32);
+            d.paired=true;
+            d.created=Instant::now();
+            d.secret=digest(&value);
+            return Ok((d.id.clone(),Some(format!("{name}={value}; Path=/; HttpOnly; Secure; SameSite=Strict"))))
+    }
+}
+fn instant_allowed(db:&Connection,user:&str)->Result<bool,Failure>{
+    let viewer:bool=db.query_row("SELECT EXISTS(SELECT 1 FROM people WHERE user=?1 AND enabled=1 AND role='viewer')",[user],|r|r.get(0)).map_err(|_|INTERNAL)?;
+    Ok(viewer&&!factor::enabled(db,user)?)
+}
+#[derive(Deserialize)]
+pub struct Redeem{id:String,code:String}
+pub async fn redeem(State(h):State<Shared>,headers:HeaderMap,Json(input):Json<Redeem>)->Result<(HeaderMap,Json<Session>),Failure>{
+    if input.code.len()!=64||input.id.len()!=32{return Err(INACTIVE)}
+    let db=h.db.lock().map_err(|_|INTERNAL)?;
+    let mut net=h.network.lock().map_err(|_|INTERNAL)?;
+    let n=net.as_mut().filter(|n|n.info.pairing&&!h.security.locked()&&!n.scope.remaining().is_zero()).ok_or(INACTIVE)?;
+    let ip=internet::source_ip(&headers);
+    if headers.get("x-hostia-lan").and_then(|v|v.to_str().ok())!=Some(&n.info.fingerprint)||
+       (n.info.guest.is_some()&&!n.info.guests.iter().any(|g|Some(g.ip)==ip)){return Err(INACTIVE)}
+    let d=n.registry.pending(&input.id)?;
+    if !d.instant||d.ip!=ip||d.secret!=digest(&input.code)||!instant_allowed(&db,&d.user)?{return Err(INACTIVE)}
+    let user=d.user.clone();
+    let mut sessions=h.sessions.lock().map_err(|_|INTERNAL)?;
+    let (id,cookie)=n.registry.consume(&user,&input.code,ip,Some(&input.id))?;
+    let mut response=HeaderMap::new();
+    response.insert(header::SET_COOKIE,cookie.ok_or(INTERNAL)?.parse().map_err(|_|INTERNAL)?);
+    let token=random(32);
+    sessions.retain(|_,p|p.live());
+    sessions.insert(token.clone(),Principal{media_only:false,until:None,timer:timeouts::Timer::new(Default::default()),trusted:false,
+        audio:None,playback:None,seen:Instant::now(),ip,user,role:"viewer".into(),created:Instant::now(),remote:true,browser:Some(id)});
+    n.timer.touch();
+    Ok((response,Json(Session{token,device:None})))
 }
 
 pub async fn issue(State(h):State<Shared>,headers:HeaderMap,Json(input):Json<Issue>)->Result<Json<Ticket>,Failure>{
@@ -185,7 +217,17 @@ pub async fn issue(State(h):State<Shared>,headers:HeaderMap,Json(input):Json<Iss
         [single] if input.ip.is_none()=>Some(single.ip),
         guests=>Some(guests.iter().find(|g|Some(g.ip)==input.ip).ok_or(GONE)?.ip)
     };
+    if input.instant&&!instant_allowed(&db,&input.user)?{
+        return Err((StatusCode::BAD_REQUEST,"Instant access requires a Viewer without two-step login. Choose Password required."))
+    }
     let mut ticket=n.registry.issue(input.user,label.into(),ip)?;
+    if input.instant{
+        ticket.code=random(32);
+        ticket.seconds=TTL;
+        let entry=n.registry.entries.last_mut().ok_or(INTERNAL)?;
+        entry.instant=true;
+        entry.secret=digest(&ticket.code);
+    }
     ticket.seconds=ticket.seconds.min(remaining);
     Ok(Json(ticket))
 }

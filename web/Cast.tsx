@@ -1,9 +1,14 @@
 import React,{useEffect,useRef,useState} from "react";
 
 type Request=(path:string,init?:RequestInit)=>Promise<Response>;
+const desktop=location.hostname==="tauri.localhost";
 export function Cast({request}:{request:Request}){
  const [code,change]=useState(""),[busy,running]=useState(false),[message,show]=useState("");
  const [audio,include]=useState(false);
+ const [controls,allow]=useState(false);
+ const [connection,status]=useState("waiting");
+ const enabled=useRef(false);
+ function toggleRemote(on:boolean){enabled.current=on;allow(on);status("waiting")}
  const stop=useRef<()=>void>(()=>{});
  useEffect(()=>{const end=()=>stop.current();window.addEventListener("pagehide",end);
   return ()=>{window.removeEventListener("pagehide",end);end()};},[]);
@@ -44,87 +49,238 @@ export function Cast({request}:{request:Request}){
      timer=window.setTimeout(pulse,1200)
    }catch{finish("Could not start the TV browser. Reopen Cast and try again.")}
  }
- async function start(code:string){
+ const preview=useRef<HTMLCanvasElement>(null);
+ const replace=useRef<()=>void>(()=>{});
+ const [rate,measure]=useState(0);
+ const [sharing,shared]=useState(false),[picking,pick]=useState(false);
+ function start(code:string,windowMode=false){
+  const kind=windowMode?"window":"browser";
+  const label=windowMode?"window":"tab";
   const path="cast/send/"+code;
-  let done=false,sent=false,stream:MediaStream|undefined,timer=0;
-  let context:AudioContext|undefined,processor:ScriptProcessorNode|undefined;
-  const chunks:ArrayBuffer[]=[];
-  const video=document.createElement("video"),canvas=document.createElement("canvas");
+  let done=false,sending=false,timer=0,attempting=false;
+  let since=performance.now(),pictures=0;
+  let active:Source|undefined,pending:Source|undefined;
   const finish=(reason:string)=>{
    if(done)return;
-   done=true;clearTimeout(timer);
-   if(processor){processor.onaudioprocess=null;processor.disconnect()}
-   if(context)void context.close().catch(()=>{});
-   chunks.length=0;
-   stream?.getTracks().forEach(t=>t.stop());video.srcObject=null;
-   if(sent)void request(path,{method:"POST",keepalive:true}).catch(()=>{});
-   running(false);show(reason);change("");
+   done=true;measure(0);toggleRemote(false);clearTimeout(timer);pending?.close();active?.close();
+   if(sending)void request(path,{method:"POST",keepalive:true}).catch(()=>{});
+   running(false);shared(false);pick(false);show(reason);change("");list([]);
   };
   stop.current=()=>finish("Casting stopped.");
-  running(true);show("Choose one browser tab to share.");
-  try{
-   stream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:{max:8}},audio});
-   if(done){stream.getTracks().forEach(t=>t.stop());return}
-   const track=stream.getVideoTracks()[0];
-   if(track.getSettings().displaySurface!=="browser"){finish("Choose a browser tab. Window and screen sharing are disabled.");return}
-   track.onended=stop.current;
-   if(audio&&stream.getAudioTracks().length){
-     context=new AudioContext({sampleRate:24000});
-     const source=context.createMediaStreamSource(stream);
-     processor=context.createScriptProcessor(1024,1,1);
-     processor.onaudioprocess=e=>{
-       if(done||track.muted||track.readyState!=="live")return;
-       const input=e.inputBuffer.getChannelData(0),pcm=new DataView(new ArrayBuffer(input.length*2));
-       for(let i=0;i<input.length;i++)pcm.setInt16(i*2,Math.max(-1,Math.min(1,input[i]))*32767,true);
-       if(chunks.length>=10)chunks.shift();
-       chunks.push(pcm.buffer)
-     };
-     source.connect(processor);processor.connect(context.destination);
-     await context.resume();if(done)return
-   }
-   video.muted=true;video.srcObject=stream;await video.play();
-   const ctx=canvas.getContext("2d")!;
-   async function draw(){
+  running(true);
+  async function send(){
+   if(done||!active)return;
+   const source=active;
+   try{
+    const number=source.number;
+    const body=await source.packet();
     if(done)return;
-    try{
-     if(track.readyState!=="live"||track.muted||track.getSettings().displaySurface!=="browser"){stop.current();return}
-     const scale=Math.min(1,1280/video.videoWidth,720/video.videoHeight);
-     canvas.width=Math.floor(video.videoWidth*scale);canvas.height=Math.floor(video.videoHeight*scale);
-     ctx.drawImage(video,0,0,canvas.width,canvas.height);
-     const blob=await new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,"image/jpeg",0.73));
-     if(done)return;
-     if(!blob)throw Error();
-     const pcm=chunks.splice(0);
-     const header=new DataView(new ArrayBuffer(8));
-     header.setUint32(0,0x48544131);header.setUint32(4,pcm.reduce((n,b)=>n+b.byteLength,0));
-     const body=context?new Blob([header,...pcm,blob]):blob;
-     if(!(await request(path,{method:"POST",body,signal:AbortSignal.timeout(5000)})).ok)throw Error();
+    if(source===active&&source.valid()){
+     sending=true;
+     const requested=enabled.current;
+     const response=await request(path,{method:"POST",body,headers:requested?{"Content-Type":"application/x-hostia-controls"}:{},signal:AbortSignal.timeout(5000)});
+     if(!response.ok)throw Error();
+     if(requested&&enabled.current&&!done){
+      const state=response.headers.get("x-hostia-remote");
+      if(state==="expired"||state==="disconnected"){
+       toggleRemote(false);status(state);
+      }else status(state==="connected"||state==="pointer"?state:"waiting")
+     }
      if(done){void request(path,{method:"POST"}).catch(()=>{});return}
-     sent=true;show(context?"Sharing tab and audio. Keep this open.":audio?"Sharing silently. Share tab audio was unavailable or unchecked.":"Sharing one tab without sound. Stay in Cinema.");
-     timer=window.setTimeout(draw,130);
-    }catch{finish("Cast disconnected. Check Network sharing and start again with a new TV code.")}
-   }
-   await draw();
-  }catch{finish("Capture unavailable or cancelled. Try Chrome or Edge on the hub PC.")}
+     if(source===active){
+      if(number!==source.sentNumber){pictures++;source.sentNumber=number}
+      const now=performance.now();
+      if(now-since>=1000){measure(Math.round(pictures*1000/(now-since)));pictures=0;since=now}
+      const canvas=preview.current;
+      if(canvas&&now-source.previewAt>=150){
+       source.previewAt=now;
+       const height=Math.round(320*source.canvas.height/source.canvas.width);
+       if(canvas.height!==height)canvas.height=height;
+       canvas.getContext("2d")?.drawImage(source.canvas,0,0,320,canvas.height)
+      }
+      if(!attempting&&(!source.confirmed||source.audible!==source.sound())){
+       source.audible=source.sound();
+       source.confirmed=true;
+       show(windowMode?(source.sound()?"Sharing window and system audio. Other apps may be heard.":"Sharing window without sound. Switch tabs on the PC to change the picture."):source.sound()?"Sharing tab and audio.":"Sharing tab without sound.");
+      }
+     }
+    }
+    // One upload in flight. Skip stale pictures instead of queueing them.
+    // When the tab is still, keep the audio and receiver lease moving.
+    if(active!==source||source.number!==number){void send();return}
+    const wake=()=>{source.wake=undefined;clearTimeout(timer);void send()};
+    source.wake=wake;
+    timer=window.setTimeout(wake,90);
+   }catch{finish("Cast disconnected. Reopen More → Cast on the TV and select it again.")}
+  }
+  async function choose(){
+   if(done||attempting)return;
+   attempting=true;pick(true);
+   show(active?"Select another "+label+" and press Share. The current "+label+" is still live.":
+     windowMode?"Select your Chrome or Edge window and press Share.":"Select a browser tab and press Share.");
+   let error="Capture cancelled or unavailable.";
+   try{
+    const stream=await navigator.mediaDevices.getDisplayMedia({
+     video:{displaySurface:kind,frameRate:{ideal:60,max:60}},audio,selfBrowserSurface:"exclude",monitorTypeSurfaces:"exclude"
+    } as DisplayMediaStreamOptions);
+    if(done){stream.getTracks().forEach(t=>t.stop());return}
+    error=windowMode?"Select one window. Entire screens cannot be shared.":"Choose a browser tab. Windows and screens are disabled.";
+    if(stream.getVideoTracks()[0]?.getSettings().displaySurface!==kind){
+     stream.getTracks().forEach(t=>t.stop());throw Error()
+    }
+    show(active?"Waiting for the new "+label+". The current "+label+" is still live.":"Waiting for the first frame…");
+    error="No picture received. Bring the selection to the front and try again.";
+    const next=pending=new Source(stream,kind);
+    await next.open(audio);
+    if(done)return;
+    const previous=active;
+    active=next;pending=undefined;
+    next.track.onended=stop.current;
+    if(previous){toggleRemote(false);previous.close()}
+    shared(true);show("Sending the selected "+label+"…");
+    if(!previous)void send();
+   }catch{
+    pending?.close();pending=undefined;
+    if(!done){
+     if(active){active.confirmed=true;show(error+" Still sharing the previous "+label+".")}
+     else finish(error)
+    }
+   }finally{attempting=false;if(!done)pick(false)}
+  }
+  replace.current=choose;
+  void choose();
  }
- const canShare=location.protocol==="http:"&&!!navigator.mediaDevices?.getDisplayMedia;
+ const canCapture=location.protocol==="http:"&&!!navigator.mediaDevices?.getDisplayMedia;
+ const canShare=canCapture&&!desktop;
  return <details className="firstSteps" onToggle={e=>{expand(e.currentTarget.open);if(!e.currentTarget.open)stop.current()}}>
   <summary>Hostia Cast · TV browser and tab sharing</summary>
-  {busy?<button onClick={()=>stop.current()}>Stop casting</button>:<>
+  {busy?<div>
+   {sharing&&<><canvas width="320" height="180" ref={preview} aria-label="Shared tab preview" style={{display:"block",maxWidth:"100%",maxHeight:220,objectFit:"contain",height:"auto",marginBottom:10}}/>
+    <button disabled={picking} onClick={()=>replace.current()}>{desktop?"Change window":"Change tab"}</button>{" "}</>}
+   <button onClick={()=>stop.current()}>Stop casting</button>
+   {sharing&&<><p>PC sending · {rate} fps · up to 60 when moving</p><label><input type="checkbox" style={{width:"auto"}} checked={controls} onChange={e=>toggleRemote(e.target.checked)}/> Allow TV playback controls · pointer optional in extension</label>
+    {controls?<p role="status" style={{color:"#fff"}}>{connection==="pointer"?"Page pointer connected · Arrows move, OK clicks, Menu opens options. Stop before opening private content.":connection==="connected"?"TV controls connected · OK pauses or resumes. Only the approved page accepts controls.":"Waiting for the extension. Open the video tab in Chrome or Edge, click the puzzle piece, then open Hostia Cast Remote and select Page pointer or Playback only within 90 seconds. Look for ON."}</p>:
+     (connection==="expired"||connection==="disconnected")&&<p role="alert" style={{color:"#fff"}}>{connection==="expired"?"No extension connected within 90 seconds.":"The browser extension disconnected."} Check Allow TV playback controls again, then click Hostia Cast Remote on the video tab.</p>}</>}</div>:<>
    <p>On your paired TV, open More → Cast. Select only the TV in front of you. Keep this panel open.</p>
+   {desktop&&canCapture&&<p><strong>Mirror your PC browser</strong><br/>Select only the Chrome or Edge window you want to show. Everything visible in it, including the address bar and every tab you switch to, appears on the TV. Keep it open and unminimized. </p>}
+   {desktop&&canCapture&&<label><input type="checkbox" style={{width:"auto"}} checked={audio} onChange={e=>include(e.target.checked)}/> Include system audio if available · other apps and notifications may be heard</label>}
    {canShare?<label><input type="checkbox" style={{width:"auto"}} checked={audio} onChange={e=>include(e.target.checked)}/> Include tab audio</label>:
-    <p>For mirroring, open http://127.0.0.1:47831 in Chrome or Edge on the hub PC and sign in as owner.</p>}
+    <p>For one tab with sound, open http://127.0.0.1:47831 in the same Chrome or Edge profile and sign in as owner. Go to Cinema → More → Hostia Cast → Choose tab.</p>}
    {!devices.length&&<p>Waiting for a paired TV on your home network…</p>}
    {devices.map(d=><div key={d.id} className="cineBar">
      <strong>{d.name}</strong>
-     {available&&<button onClick={()=>browse(d.id)}>Start TV browser</button>}
+     {desktop&&canCapture&&<button onClick={()=>start(d.id,true)}>Share browser window</button>}
      {canShare&&<button onClick={()=>start(d.id)}>Choose tab</button>}
+     {available&&<button onClick={()=>browse(d.id)}>Start TV browser · separate session</button>}
    </div>)}
-   {available&&<p>TV browser gives the remote control of a temporary, silent Edge or Chrome session. Public HTTPS sites only. Avoid sensitive information. Choose tab mirrors a personal tab without remote control. Select Share in the browser prompt.</p>}
+   {available&&<p>TV browser gives the remote control of a temporary, silent Edge or Chrome session. Public HTTPS sites only. Avoid sensitive information. Mirroring starts with TV controls off.</p>}
    {canShare&&<details><summary>Older TV with an eight-digit code</summary>
     <input aria-label="TV Cast code" placeholder="8-digit TV code" inputMode="numeric" value={code} onChange={e=>change(e.target.value.replace(/\D/g,"").slice(0,8))}/>
     <button disabled={code.length!==8} onClick={()=>start(code)}>Choose tab</button></details>}
   </>}
-  <p role="status">{message}</p>
+  <p role="status" style={{color:"#fff",fontWeight:600}}>{message}</p>
  </details>
+}
+
+// Read tab frames directly so switching focus to the captured tab cannot
+// suspend a background video element and stall the entire sender.
+class Source {
+ readonly canvas=document.createElement("canvas");
+ readonly track:MediaStreamTrack;
+ confirmed=false;
+ audible=false;
+ number=0;
+ sentNumber=0;
+ previewAt=-Infinity;
+ wake?:()=>void;
+ private closed=false;
+ private reader?:ReadableStreamDefaultReader<VideoFrame>;
+ private video?:HTMLVideoElement;
+ private context?:AudioContext;
+ private processor?:ScriptProcessorNode;
+ private chunks:ArrayBuffer[]=[];
+ private cancel?:()=>void;
+ constructor(private stream:MediaStream,private kind:"window"|"browser"){this.track=stream.getVideoTracks()[0]}
+ valid(){return !this.closed&&this.track.readyState==="live"&&!this.track.muted&&this.track.getSettings().displaySurface===this.kind}
+ sound(){return this.context?.state==="running"&&!!this.processor}
+ async open(audio:boolean){
+  const ctx=this.canvas.getContext("2d")!;
+  const Processor=(window as Window & {MediaStreamTrackProcessor?:new(options:{track:MediaStreamTrack})=>{readable:ReadableStream<VideoFrame>}}).MediaStreamTrackProcessor;
+  await new Promise<void>((resolve,reject)=>{
+   const timeout=setTimeout(()=>reject(Error()),9000);
+   this.cancel=()=>{clearTimeout(timeout);reject(Error())};
+   this.track.onended=this.cancel;
+   const draw=(image:CanvasImageSource,w:number,h:number)=>{
+    if(!w||!h||!this.valid())return;
+    const scale=Math.min(1,1280/w,720/h);
+    const width=Math.max(1,Math.floor(w*scale)),height=Math.max(1,Math.floor(h*scale));
+    if(this.canvas.width!==width)this.canvas.width=width;
+    if(this.canvas.height!==height)this.canvas.height=height;
+    ctx.drawImage(image,0,0,this.canvas.width,this.canvas.height);
+    this.number++;this.wake?.();
+    clearTimeout(timeout);resolve();
+   };
+   if(Processor){
+    const reader=this.reader=new Processor({track:this.track}).readable.getReader();
+    const read=async()=>{
+     while(!this.closed){
+      const {value,done}=await reader.read();
+      if(done)break;
+      try{draw(value,value.displayWidth,value.displayHeight)}finally{value.close()}
+     }
+     if(!this.closed)throw Error()
+    };
+    void read().catch(()=>{if(!this.closed)this.track.onended?.call(this.track,new Event("ended"))});
+   }else{
+    const video=this.video=document.createElement("video");
+    video.muted=true;video.playsInline=true;
+    video.srcObject=new MediaStream([this.track]);
+    const frame=()=>{
+     if(this.closed)return;
+     draw(video,video.videoWidth,video.videoHeight);
+     video.requestVideoFrameCallback(frame)
+    };
+    video.requestVideoFrameCallback(frame);void video.play().catch(reject)
+   }
+  });
+  if(!this.valid())throw Error();
+  if(audio&&this.stream.getAudioTracks().length){
+   try{
+    const context=this.context=new AudioContext({sampleRate:24000});
+    const source=context.createMediaStreamSource(this.stream);
+    const processor=this.processor=context.createScriptProcessor(512,1,1);
+    processor.onaudioprocess=e=>{
+     if(!this.valid())return;
+     const input=e.inputBuffer.getChannelData(0),pcm=new DataView(new ArrayBuffer(input.length*2));
+     for(let i=0;i<input.length;i++)pcm.setInt16(i*2,Math.max(-1,Math.min(1,input[i]))*32767,true);
+     if(this.chunks.length>=5)this.chunks.shift();
+     this.chunks.push(pcm.buffer)
+    };
+    source.connect(processor);processor.connect(context.destination);
+    void context.resume().catch(()=>{})
+   }catch{this.closeAudio()}
+  }
+ }
+ async packet(){
+  const jpeg=(quality:number)=>new Promise<Blob>((resolve,reject)=>this.canvas.toBlob(b=>b?resolve(b):reject(Error()),"image/jpeg",quality));
+  let blob=await jpeg(.63);
+  if(blob.size>500000)blob=await jpeg(.4);
+  if(!this.sound())return blob;
+  const pcm=this.chunks.splice(0);
+  const header=new DataView(new ArrayBuffer(8));
+  header.setUint32(0,0x48544131);header.setUint32(4,pcm.reduce((n,b)=>n+b.byteLength,0));
+  return new Blob([header,...pcm,blob])
+ }
+ private closeAudio(){
+  if(this.processor){this.processor.onaudioprocess=null;this.processor.disconnect();this.processor=undefined}
+  if(this.context)void this.context.close().catch(()=>{});
+  this.chunks.length=0
+ }
+ close(){
+  if(this.closed)return;
+  this.closed=true;this.wake=undefined;this.track.onended=null;this.cancel?.();this.closeAudio();
+  void this.reader?.cancel().catch(()=>{});
+  if(this.video)this.video.srcObject=null;
+  this.stream.getTracks().forEach(t=>t.stop())
+ }
 }

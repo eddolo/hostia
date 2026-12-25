@@ -9,6 +9,7 @@ pub struct Rooms(HashMap<String,Room>);
 struct Room {
     interactive:bool,label:String,control:Option<browser::Control>,
     tv:String, sender:Option<String>, opened:Instant, seen:Instant,
+    remote:Option<MirrorRemote>,
     audio:Vec<u8>,frame:Option<(Instant,Bytes)>
 }
 const GONE:Failure=(StatusCode::GONE,"Cast ended. Open Cast on the TV and use the new code.");
@@ -60,7 +61,7 @@ fn create(h:Shared,headers:HeaderMap,interactive:bool)->Result<Json<String>,Fail
         if rooms.0.len()>=16{return Err(LIMIT)}
         let code=if interactive{pairing::random(16)}else{format!("{:08}",OsRng.gen_range(0..100000000u32))};
         if rooms.0.contains_key(&code){return Err(LIMIT)}
-        rooms.0.insert(code.clone(),Room{interactive,label,control:None,tv:tv.into(),sender:None,opened:Instant::now(),seen:Instant::now(),audio:Vec::new(),frame:None});
+        rooms.0.insert(code.clone(),Room{interactive,label,remote:None,control:None,tv:tv.into(),sender:None,opened:Instant::now(),seen:Instant::now(),audio:Vec::new(),frame:None});
         Ok(code)
     })?;
     let weak=Arc::downgrade(&h);
@@ -79,7 +80,7 @@ fn create(h:Shared,headers:HeaderMap,interactive:bool)->Result<Json<String>,Fail
     });
     Ok(Json(code))
 }
-pub async fn send(State(h):State<Shared>,headers:HeaderMap,Path(code):Path<String>,body:Bytes)->Result<StatusCode,Failure>{
+pub async fn send(State(h):State<Shared>,headers:HeaderMap,Path(code):Path<String>,body:Bytes)->Result<Response,Failure>{
     access(&h,&headers,false,|rooms|{
         let room=rooms.0.get_mut(&code).ok_or(GONE)?;
         if room.sender.as_deref().is_some_and(|s|s!=token(&headers)){return Err(FORBIDDEN)}
@@ -99,10 +100,16 @@ pub async fn send(State(h):State<Shared>,headers:HeaderMap,Path(code):Path<Strin
                 if room.audio.len()+pcm.len()>24000{room.audio.clear()}
                 room.audio.extend_from_slice(&pcm);
             }else{room.audio.clear()}
+            if room.interactive && headers.get("content-type").is_some_and(|v|v=="application/x-hostia-controls"){
+                if room.remote.is_none(){
+                    room.remote=Some(MirrorRemote{pointer:false,key:None,last:Instant::now(),queue:Default::default()});
+                }
+            }else{room.remote=None}
             room.sender=Some(token(&headers).into());
             room.frame=Some((Instant::now(),body));
         }
-        Ok(StatusCode::NO_CONTENT)
+        let state=rooms.0.get(&code).and_then(|r|r.remote.as_ref()).map_or("off",MirrorRemote::status);
+        Ok((StatusCode::NO_CONTENT,[("x-hostia-remote",state)]).into_response())
     })
 }
 pub async fn receive(State(h):State<Shared>,headers:HeaderMap,Path(code):Path<String>,method:Method)->Result<Response,Failure>{
@@ -121,9 +128,10 @@ pub async fn receive(State(h):State<Shared>,headers:HeaderMap,Path(code):Path<St
                     return Ok(([(header::CONTENT_TYPE,"application/octet-stream"),(header::CACHE_CONTROL,"no-store")],frame).into_response())
                 }
                 let pcm=std::mem::take(&mut room.audio);
-                if !pcm.is_empty()&&headers.get("x-hostia-audio").is_some_and(|v|v=="1"){
+                let pointer=headers.get("x-hostia-pointer").is_some_and(|v|v=="1")&&room.remote.as_ref().is_some_and(|r|r.status()=="pointer");
+                if pointer||!pcm.is_empty()&&headers.get("x-hostia-audio").is_some_and(|v|v=="1"){
                     let mut packet=Vec::with_capacity(data.len()+8+pcm.len());
-                    packet.extend_from_slice(b"HTA1");
+                    packet.extend_from_slice(if pointer{b"HTP1"}else{b"HTA1"});
                     packet.extend_from_slice(&(pcm.len() as u32).to_be_bytes());
                     packet.extend_from_slice(&pcm);
                     packet.extend_from_slice(&data);
@@ -133,4 +141,58 @@ pub async fn receive(State(h):State<Shared>,headers:HeaderMap,Path(code):Path<St
             }
         })
     })
+}
+
+// Local companion only receives a short allowlist of player commands. It has
+// no hub account, receiver identifiers, media data or browser credentials.
+struct MirrorRemote {
+    pointer:bool,key:Option<String>,last:Instant,queue:std::collections::VecDeque<(Instant,String)>
+}
+impl MirrorRemote {
+    fn status(&self)->&'static str{
+        match self.key {
+            Some(_) if self.last.elapsed().as_secs()<4=>if self.pointer{"pointer"}else{"connected"},
+            Some(_)=>"disconnected",
+            None if self.last.elapsed().as_secs()>=90=>"expired",
+            None=>"waiting"
+        }
+    }
+    fn push(&mut self,action:String,x:u16,y:u16,text:String)->Result<(),Failure>{
+        if self.key.is_none()||self.last.elapsed().as_secs()>=4{return Err(GONE)}
+        let action=match action.as_str(){
+            "play"|"previous10"|"next10"|"up"|"down"|"mute"=>action,
+            "move"|"click" if self.pointer=>format!("{action}:{x}:{y}"),
+            "search" if self.pointer&&text.len()<=500=>format!("search:{text}"),
+            "hide" if self.pointer=>action,
+            _=>return Err(FORBIDDEN)
+        };
+        if action.starts_with("move:")&&self.queue.back().is_some_and(|(_,a)|a.starts_with("move:")){self.queue.pop_back();}
+        if self.queue.len()>=6{return Err(LIMIT)}
+        self.queue.push_back((Instant::now(),action));Ok(())
+    }
+}
+pub async fn companion(State(h):State<Shared>,headers:HeaderMap)->Result<Json<Vec<String>>,Failure>{
+    let key=headers.get("x-hostia-companion").and_then(|v|v.to_str().ok())
+        .filter(|v|v.len()==64&&v.bytes().all(|b|b.is_ascii_hexdigit())).ok_or(FORBIDDEN)?;
+    let join=headers.get("x-hostia-join").is_some_and(|v|v=="1");
+    let mut network=h.network.lock().map_err(|_|INTERNAL)?;
+    let n=network.as_mut().filter(|n|n.info.pairing&&matches!(n.scope,internet::Scope::Lan(..))).ok_or(GONE)?;
+    if h.security.locked(){return Err(FORBIDDEN)}
+    let sessions=h.sessions.lock().map_err(|_|INTERNAL)?;
+    let mut available=n.cast.0.values_mut().filter(|r|r.seen.elapsed().as_secs()<4&&
+        r.frame.as_ref().is_some_and(|(at,_)|at.elapsed().as_secs()<3)&&
+        sessions.get(&r.tv).is_some_and(|s|s.live())&&
+        r.sender.as_ref().is_some_and(|s|sessions.get(s).is_some_and(|p|p.live())))
+        .filter_map(|r|r.remote.as_mut());
+    if join{
+        let remote=available.next().ok_or(GONE)?;
+        if available.next().is_some()||remote.last.elapsed().as_secs()>=90||remote.key.is_some(){return Err(FORBIDDEN)}
+        remote.pointer=headers.get("x-hostia-pointer").is_some_and(|v|v=="1");
+        remote.key=Some(key.to_string());
+        remote.last=Instant::now();
+        return Ok(Json(Vec::new()))
+    }
+    let remote=available.find(|r|r.key.as_deref()==Some(key)&&r.last.elapsed().as_secs()<4).ok_or(GONE)?;
+    remote.last=Instant::now();
+    Ok(Json(remote.queue.drain(..).filter(|(at,_)|at.elapsed().as_millis()<900).map(|(_,s)|s).collect()))
 }

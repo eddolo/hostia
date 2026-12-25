@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "Hostia Browser Input",
+  "version": "0.2.1",
+  "minimum_chrome_version": "106",
+  "description": "Use Chromium mouse and wheel input on one approved, visible webpage during a Hostia cast.",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "debugger"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1/*"
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Hostia Browser Input"
+  },
+  "background": {
+    "service_worker": "remote.js"
+  }
+}

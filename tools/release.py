@@ -32,6 +32,9 @@ for name in ["Start Hostia.cmd","Start Hardened.cmd","Start Cinema.cmd","Protect
     shutil.copyfile(root/name,portable/name)
 browser=root/"tools/browser"
 run("npm.cmd","ci","--ignore-scripts","--no-fund","--no-audit",cwd=browser)
+remote_files=["manifest.json","remote.js","popup.html","popup.js"]
+(portable/"Cast-Remote").mkdir(exist_ok=True)
+for file in remote_files:shutil.copyfile(root/"cast-remote"/file,portable/"Cast-Remote"/file)
 runtime=portable/"TV-Browser"
 runtime.mkdir(exist_ok=True)
 shutil.copy2(browser/"node_modules/node-win-x64/bin/node.exe",runtime/"node.exe")
@@ -48,6 +51,7 @@ prefix=f"Hostia-{version}/"
 with zipfile.ZipFile(package,"w",zipfile.ZIP_DEFLATED) as z:
     for n in ["hostia-hub.exe","hostia-desktop.exe","README.txt","Start Hostia.cmd","Start Hardened.cmd","Start Cinema.cmd","Protect Hostia.cmd","Check backup.cmd","LICENSE","STORAGE-NOTICES.txt","QR-NOTICES.txt",guide]:
         z.write(portable/n,prefix+n)
+    for n in remote_files:z.write(portable/"Cast-Remote"/n,prefix+"Cast-Remote/"+n)
     for file in [runtime/"node.exe",runtime/"NODE-LICENSE.txt",runtime/"browser.cjs",*(runtime/"node_modules/playwright-core").rglob("*")]:
         if file.is_file():z.write(file,prefix+file.relative_to(portable).as_posix())
 with zipfile.ZipFile(package) as z:

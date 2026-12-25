@@ -114,6 +114,44 @@ call("cast/input/"+ready,{"action":"script"},viewer,400,remote=True)
 call("cast/send/"+ready,frame,admin,204)
 assert call("cast/receivers",token=admin)[0]["devices"]==[]
 assert call("cast/view/"+ready,token=viewer,remote=True)[0]==frame
+call("cast/companion",status=403)
+call("cast/companion",token=viewer,status=404,remote=True)
+def companion(key,join=False,status=200,pointer=False):
+    c=http.client.HTTPConnection(local,timeout=5)
+    c.request("GET","/api/cast/companion",headers={"Host":"127.0.0.1:47831","X-Hostia-Companion":key,"X-Hostia-Pointer":str(int(pointer)),"X-Hostia-Join":str(int(join))})
+    res=c.getresponse()
+    data=res.read()
+    c.close()
+    assert res.status==status,(res.status,status)
+    if status==200:return json.loads(data)
+companion("a"*64,True,410)
+def enabled_frame(state):
+    c=http.client.HTTPConnection(local,timeout=5)
+    c.request("POST","/api/cast/send/"+ready,frame,{"Host":"127.0.0.1:47831","Origin":"http://127.0.0.1:47831","Authorization":"Bearer "+admin,"Content-Type":"application/x-hostia-controls"})
+    res=c.getresponse()
+    assert res.status==204 and res.getheader("x-hostia-remote")==state
+    c.close()
+enabled_frame("waiting")
+assert companion("a"*64,True)==[]
+enabled_frame("connected")
+companion("b"*64,True,403)
+call("cast/input/"+ready,{"action":"click"},viewer,403,remote=True)
+call("cast/input/"+ready,{"action":"play"},other,403,remote=True)
+call("cast/input/"+ready,{"action":"play"},viewer,204,remote=True)
+assert companion("a"*64)==["play"]
+assert companion("a"*64)==[]
+call("cast/send/"+ready,frame,admin,204)
+companion("a"*64,status=410)
+enabled_frame("waiting")
+assert companion("c"*64,True,pointer=True)==[]
+enabled_frame("pointer")
+call("cast/input/"+ready,{"action":"move","x":1280},viewer,400,remote=True)
+call("cast/input/"+ready,{"action":"go","text":"invalid"},viewer,403,remote=True)
+call("cast/input/"+ready,{"action":"click"},other,403,remote=True)
+for x in [1,2]:call("cast/input/"+ready,{"action":"move","x":x,"y":3},viewer,204,remote=True)
+call("cast/input/"+ready,{"action":"click","x":2,"y":3},viewer,204,remote=True)
+assert companion("c"*64)==["move:2:3","click:2:3"]
+call("cast/send/"+ready,frame,admin,204)
 call("cast/view/"+ready,{},viewer,204,remote=True)
 def party(t,action,status=200,**kwargs):
     return call("party",dict(action=action,**kwargs),t,status,remote=t!=admin)[0]
@@ -211,6 +249,32 @@ def approval_flow():
     for row in call('devices',token=admin)[0]:
         if row['id']==t['id'] or row['label'].startswith('TV '):call('revoke',dict(id=row['id']),admin,204)
 approval_flow()
+def instant_flow():
+    def create(user='reader',status=200):
+        return call('devices',dict(user=user,label='QR',instant=True),admin,status)[0]
+    create('writer',400)
+    create('owner',400)
+    path='invitation/redeem'
+    normal=issue('reader')
+    call(path,normal,remote=True,status=410)
+    call('revoke',dict(id=normal['id']),admin,204)
+    t=create()
+    assert 0<t['seconds']<=300
+    call(path,t,status=404)
+    call(path,dict(t,code='0'*64),remote=True,status=410)
+    call('invitation',dict(id=t['id']),remote=True,status=410)
+    call('revoke',dict(id=t['id']),admin,204)
+    call(path,t,remote=True,status=410)
+    t=create()
+    auth,cookie=call(path,t,remote=True)
+    assert 'HttpOnly' in cookie and 'SameSite=Strict' in cookie
+    profile=call('status',token=auth['token'],remote=True)[0]['profile']
+    assert profile['user']=='reader' and profile['role']=='viewer'
+    call(path,t,remote=True,status=410)
+    call('revoke',dict(id=t['id']),admin,204)
+    assert not call('status',token=auth['token'],remote=True)[0]['profile']
+instant_flow()
+print("Instant invitation, scope, one use and revocation passed")
 print("Owner and delegated phone approval, denial, replay and revocation passed")
 issue('owner',400)
 call('devices',status=403)

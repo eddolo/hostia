@@ -317,10 +317,11 @@ async fn discard_small(req:axum::extract::Request){
 fn router(h:Shared,lan:Option<(String,internet::Gate,String)>)->Router{
     let remote=lan.is_some();
     let cors=CorsLayer::new().allow_origin([DESKTOP.parse().unwrap(),LOCAL.parse().unwrap()])
-        .expose_headers([sites::SCRIPTS]).allow_methods([Method::GET,Method::POST]).allow_headers([header::AUTHORIZATION,header::CONTENT_TYPE,header::RANGE]);
+        .expose_headers([sites::SCRIPTS,axum::http::HeaderName::from_static("x-hostia-remote")]).allow_methods([Method::GET,Method::POST]).allow_headers([header::AUTHORIZATION,header::CONTENT_TYPE,header::RANGE]);
     let mut app=Router::new();
     if remote{
         app=app.route("/api/invitation",post(pairing::preview))
+            .route("/api/invitation/redeem",post(pairing::redeem))
             .route("/api/cast/open",post(cast::open))
             .route("/api/cast/ready",post(cast::ready))
             .route("/api/cast/input/{code}",post(cast::browser::input).layer(DefaultBodyLimit::max(4096)))
@@ -398,6 +399,7 @@ fn router(h:Shared,lan:Option<(String,internet::Gate,String)>)->Router{
         .route("/api/party",post(party::update).layer(DefaultBodyLimit::max(32768)))
         .route("/api/files",post(storage::upload).layer(DefaultBodyLimit::max(storage::MAX_FILE)));
     if !remote {app=app.route("/api/cast/receivers",get(cast::receivers))
+        .route("/api/cast/companion",get(cast::companion))
         .route("/api/cast/browser/{code}",post(cast::browser::start))
         .route("/api/cast/pulse/{code}",post(cast::browser::pulse))
         .route("/api/cast/send/{code}",post(cast::send).layer(DefaultBodyLimit::max(524288))).layer(cors)}

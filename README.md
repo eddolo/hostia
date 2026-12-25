@@ -1,5 +1,21 @@
 # Hostia
 
+Self-host a personal media library, files and backups on Windows, Linux, Docker or Android. Hostia Cinema brings videos, music and watch parties to a browser or Fire TV.
+
+**Public alpha · Hub 0.52.0 · TV 0.1.16 · Cast Remote 0.2.1**
+
+[Website](https://eddolo.github.io/hostia/) · [Hub downloads and checksums](https://github.com/eddolo/hostia/releases/tag/v0.52.0) · [Fire TV APK](https://eddolo.github.io/hostia/tv.apk) · [TV installation and Cast](https://eddolo.github.io/hostia/tv/) · [Offline guide](https://github.com/eddolo/hostia/releases/download/v0.52.0/Hostia-Guide-0.52.0.html)
+
+For Fire TV, enter **eddolo.github.io/hostia/tv.apk** in Downloader. Keep the app installed when updating. The Android hub APK runs a server and is a separate download.
+
+### What changed
+
+- Viewer invitations now default to single-use instant sign-in. Share the QR or link privately. It expires after five minutes.
+- Cast a Windows browser window or a single Chrome or Edge tab. Switch sources, check the preview and adjust audio sync from the TV remote.
+- [Cast Remote](https://github.com/eddolo/hostia/releases/download/v0.52.0/Hostia-Cast-Remote.zip) adds optional playback controls and a page pointer. For pages that ignore scripted input, the separate [Browser Input](https://eddolo.github.io/hostia/browser-input.html) extension uses Chromium debugging permission. Only use it on a trusted page. Install one extension at a time.
+
+### Cinema setup
+
 Compatible playback can automatically prepare a cached MP4 for unsupported linked files on Windows or Linux with FFmpeg. Enable it in Cinema → More → Manage video folder. See the guide for storage limits and supported inputs.
 
 Control Centre → Settings lets the local owner set independent timers for sign-in and sharing. Both default to Never. Temporary internet windows and guest sign-in rules still apply.
@@ -12,7 +28,7 @@ Hostia Together adds synchronized watch parties, private room codes, TV chat, re
 
 TV 0.1.8 adds per-video picture shape, automatic folder subtitles, track selection and one-time HTTPS captions. It loads stills while browsing and adds Playback settings, Previous, Next and optional eight-second autoplay.
 
-Paired TVs can open More → Cast and wait for the owner to select the TV in Cinema → More → Hostia Cast. No extra Cast code is needed. Choose tab mirrors a Chrome or Edge tab with optional audio. Click Share in the browser. Start TV browser runs a separate, silent Edge or Chrome session on the Windows x64 hub. Keep the whole Windows package together and leave the owner panel open. The TV remote cannot control a mirrored personal tab.
+Paired TVs can open More → Cast and wait for the owner to select the TV in Cinema → More → Hostia Cast. No extra Cast code is needed. In the Windows desktop app, Share browser window mirrors a selected window with optional system audio (other apps may be heard) and follows tab changes on the PC. All visible window contents are shared. Change window keeps the same TV. In Chrome or Edge, Choose tab mirrors a Chrome or Edge tab with optional audio. Click Share in the browser. Check the preview and use Change tab to switch without reconnecting. Cancelling leaves the previous tab live. Start TV browser runs a separate, silent Edge or Chrome session on the Windows x64 hub. Keep the whole Windows package together and leave the owner panel open. The PC reports its sending rate for new frames, up to 60 fps. The TV may display fewer. For optional playback and scrolling load the Cast-Remote folder as an unpacked extension in Chrome or Edge. Select Allow TV playback controls during mirroring, then click Hostia Cast Remote on the intended page within 90 seconds. Reload the unpacked extension after upgrades. Choose Playback only or Page pointer on the video page. Pointer mode allows the TV to click as you on that page. Hold OK for options. Reload Cast Remote 0.2.1 to scroll nested panels and reach supported embedded videos. On TV choose Menu → Audio sync for fine adjustment. Confirm connection on the PC. If the extension disconnects or the invitation expires the checkbox clears. Other pages stay outside its controls. See the guide for limitations.
 
 Windows release builds install pinned dependencies under tools/browser. The TV-Browser folder contains Node.js and Playwright Core with their own licenses. A system installation of Edge or Chrome is required for interactive browsing.
 
@@ -31,7 +47,7 @@ Windows release builds install pinned dependencies under tools/browser. The TV-B
 | --- | --- |
 | Windows x64 | Extract the ZIP. For encryption, run `Protect Hostia.cmd` first. Use `Start Hardened.cmd` or `Start Hostia.cmd`. Keep the console open. The dashboard uses WebView2. |
 | Linux x86-64 or ARM64 | Extract the matching archive on a compatible Ubuntu 24.04 system. Run `./hostia-hub --protect` for encryption, then `./hostia-hub`. |
-| Docker on Linux amd64 | Run `docker load -i Hostia-0.47.0-Docker-amd64.tar.gz`. Save the supplied Compose file as `compose.yaml`. Run `docker compose run --rm hub --protect` for encryption and then `docker compose run --rm hub`. Preserve the named volume. |
+| Docker on Linux amd64 | Run `docker load -i Hostia-0.52.0-Docker-amd64.tar.gz`. Save the supplied Compose file as `compose.yaml`. Run `docker compose run --rm hub --protect` for encryption and then `docker compose run --rm hub`. Preserve the named volume. |
 | Android 7+ | Verify the APK, install it and create a storage phrase. Tap **Start hub** and **Open dashboard** on the phone. This is a separately signed preview. |
 
 1. Open http://127.0.0.1:47831 on the host. Use **Open dashboard** for first setup on Android. Choose a hub name and create the owner.
@@ -42,6 +58,10 @@ Windows release builds install pinned dependencies under tools/browser. The TV-B
 ## Remember this PC
 
 In the Windows desktop app or a browser on the hub PC, choose Stay signed in on this PC when signing in as owner. Set Settings → Sign me out to Never. Anyone using that app or browser profile on the unlocked computer can enter the dashboard. Sign out to forget this profile. Settings → Forget all saved owner sign-ins clears saved access on all profiles and ends other local owner sessions.
+
+## Phone sign-in
+
+Instant access is the default for Viewer invitations in Browser pairing. Opening the QR or private link signs in the first browser as that Viewer. The link expires after five minutes or one use. Choose Password required for manual codes, Members and two-step accounts. Existing manual pairing and TV approval remain separate.
 
 ## Hostia TV 0.1.16
 

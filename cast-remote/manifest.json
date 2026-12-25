@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "Hostia Cast Remote",
+  "version": "0.2.1",
+  "minimum_chrome_version": "106",
+  "description": "Allow one paired Hostia TV to control playback or use a pointer on a page you approve.",
+  "permissions": [
+    "activeTab",
+    "scripting"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1/*"
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Hostia Cast Remote"
+  },
+  "background": {
+    "service_worker": "remote.js"
+  }
+}

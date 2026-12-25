@@ -19,7 +19,7 @@ export function useInvitation(remote:boolean){
  useEffect(()=>{
    if(!remote)return;
    function changed(){
-     if(!location.hash.startsWith("#pair="))return;
+     if(!/^#(pair|instant)=/.test(location.hash))return;
      // A new invitation can target the already open login page.
      location.reload();
    }

@@ -1,16 +1,26 @@
 # Release history
 
-## TV 0.1.16
+## Hub 0.52.0, TV 0.1.16 and Cast Remote 0.2.1
 
-Cast uses queued sound to time pictures. Press Menu for audio sync options. Hold Up or Down at the edge to scroll in pointer mode.
+Cast accounts for queued audio and provides 50 ms sync adjustments. Point at scrolling panels or hold an arrow at a page edge to scroll. Playback supports open shadow roots and accessible same-origin frames.
 
-## TV 0.1.15
+## Hub 0.51.0, TV 0.1.15 and Cast Remote 0.2.0
 
-With hub 0.51.0 preview and Cast Remote 0.2.0, use Page pointer for navigation on an approved browser page. Older hubs continue to work with their existing controls.
+Opt in to a page pointer with accelerated directional movement, clicking and search field entry. Playback-only access stays available separately. The dashboard reports waiting, connected, expired and disconnected states.
 
-## TV 0.1.14
+## Hub 0.50.0 and TV 0.1.14
 
-Faster Cast polling and connection reuse. Optional remote playback commands require a supporting hub and browser extension.
+Window and tab mirroring follow incoming frames at up to 60 fps. The TV polls sooner and can reuse connections. Optional Hostia Cast Remote enables play/pause, ten-second seeking, mute and scrolling for one approved page. It requires local installation in Chrome or Edge and separate consent during each cast.
+
+## Hub 0.49.0
+
+On Windows, Share browser window follows the selected PC window as you switch tabs. System audio is optional where available and may include other apps. Use the browser dashboard for one tab with audio.
+
+Tab mirroring reads frames independently of audio startup. Check the preview in Cinema → More → Hostia Cast and choose Change tab to switch on the same TV. The previous tab stays live until the new tab produces a picture. Cancelling leaves it live.
+
+## Hub 0.48.0
+
+Instant access is the default for Viewer invitations in Browser pairing. Opening the QR or private link signs in the first browser as that Viewer. The link expires after five minutes or one use. Choose Password required for manual codes, Members and two-step accounts. Existing manual pairing and TV approval remain separate.
 
 ## Hub 0.47.0 and TV 0.1.13
 

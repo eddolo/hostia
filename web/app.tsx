@@ -21,6 +21,7 @@ const duration=(s:number)=>[Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(n=>
 function App(){
  const [claim]=useState(()=>!remote?location.hash.match(/^#setup=([0-9a-f]{48})$/i)?.[1]:undefined);
  const invite=useInvitation(remote);
+ const [joining,join]=useState(()=>remote&&location.hash.startsWith("#instant="));
  const [pairCode,code]=useState(()=>remote?location.hash.match(/^#pair=([0-9a-f]{20})$/i)?.[1]??"":"");
  const [sharing,network]=useState(false);
  const [hub,setHub]=useState<Hub>(),[offline,setOffline]=useState(""),[ms,setMs]=useState(0);
@@ -43,7 +44,7 @@ function App(){
      let info:Hub=await res.json();
      if(!res.ok||info.service!=="hostia-hub"||info.address!=="127.0.0.1:47831")throw Error();
      if(pending.current!==controller)return;
-     if(info.version!=="0.47.0"){
+     if(info.version!=="0.52.0"){
        setOffline("An older hub is running. Stop it and start Hostia 0.46.");return;
      }
      if(local&&info.configured&&!info.profile&&(!tried.current||session.current)){
@@ -71,8 +72,21 @@ function App(){
    }
  }
  useEffect(()=>{
-   if(claim||(remote&&location.hash.startsWith("#pair=")))history.replaceState(null,"",location.pathname);
-   poll();
+   const fragment=location.hash;
+   if(claim||joining||(remote&&fragment.startsWith("#pair=")))history.replaceState(null,"",location.pathname);
+   async function enter(){
+     submitting.current=true;
+     try{
+       const match=/^#instant=([a-f0-9]{64})&id=([a-f0-9]{32})$/.exec(fragment);
+       if(!match)throw Error();
+       const res=await fetch("/api/invitation/redeem",{method:"POST",headers:{"Content-Type":"application/json"},
+         body:JSON.stringify({id:match[2],code:match[1]}),signal:AbortSignal.timeout(12000)});
+       if(!res.ok)throw Error();
+       session.current=(await res.json()).token;
+     }catch{setError("Instant access failed. This link may be expired or already used. Ask the owner for a fresh QR.")}
+     finally{submitting.current=false;join(false);await poll(true)}
+   }
+   if(joining)enter();else poll();
    const timer=setInterval(()=>poll(),3000);
    return ()=>{clearInterval(timer);pending.current?.abort()};
  },[]);
@@ -137,7 +151,7 @@ function App(){
  {profile&&receipt.startsWith("Signed in once.")&&<p role="status">{receipt}</p>}{(!profile||offline)&&<section><div><small>{hub?.configured?"ACCOUNT":"LOCAL SETUP"}</small>
  <h1>{profile?.name||"Local hub"}</h1></div>
  <div className="control"><Nearby/><span role="status">{receipt}</span><button type="button" disabled={checking} onClick={check}><RefreshCw size={15}/> {checking?"Checking…":"Check now"}</button></div></section>}
- {offline||!hub?<article className="waiting"><div><h2>{offline?"Hub unavailable":"Checking the hub…"}</h2><p>{offline||"Connecting to this PC."}</p></div></article>:
+ {joining?<article className="waiting" role="status"><h2>Signing in as a viewer…</h2></article>:offline||!hub?<article className="waiting"><div><h2>{offline?"Hub unavailable":"Checking the hub…"}</h2><p>{offline||"Connecting to this PC."}</p></div></article>:
  !profile?<div className="setup"><article><div><span className="badge"><i/>Online</span>
  <h2>{hub.configured?"Welcome back":"Your own server"}</h2><p>{hub.configured?(remote?"Use a member or viewer account.":"Sign in to your hub."):"Start locally. You decide when to share and who can connect."}</p></div>
  <div className="rack" aria-hidden="true"><div/><div/><div/></div></article>
