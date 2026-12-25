@@ -44,6 +44,8 @@ public class HubService extends Service {
         try {
             ProcessBuilder pb=new ProcessBuilder(getApplicationInfo().nativeLibraryDir+"/libhostia.so");
             pb.environment().put("XDG_DATA_HOME",getFilesDir().getAbsolutePath());
+            File cinema=new File(getFilesDir(),"Cinema");
+            if(cinema.isDirectory()||cinema.mkdir())pb.environment().put("HOSTIA_MEDIA_DIR",cinema.getCanonicalPath());
             pb.environment().put("TMPDIR",getCacheDir().getAbsolutePath());
             child=pb.redirectErrorStream(true).start();
             if(stopping)return;

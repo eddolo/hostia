@@ -27,6 +27,13 @@ def login(user,code=None,cookie=None,expected=200,password='dummy-test-pass'):
 admin=call('login',dict(user='owner',password='dummy-test-pass'))[0]['token']
 import os
 call("tv/start",{},remote=True,status=403)
+ticket=call("tv/request",{},remote=True)[0]
+call("tv/requests",dict(id=ticket["id"],digits=ticket["digits"],user="reader",action="approve"),admin)
+grant,_=call("tv/poll",ticket,remote=True)
+assert call("status",token=grant["token"],remote=True)[0]["profile"]["role"]=="viewer"
+row=next(d for d in call("devices",token=admin)[0] if d["label"]=="TV "+ticket["digits"])
+assert not row["trusted"] and row["ip"]=="127.0.0.1"
+call("revoke",dict(id=row["id"]),admin,204)
 call("internet",status=403)
 call("internet",remote=True,status=404)
 rule=dict(router="192.168.1.1",fingerprint=pin,confirm=True)

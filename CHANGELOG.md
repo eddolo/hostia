@@ -1,5 +1,15 @@
 # Release history
 
+## Hub 0.47.0 and TV 0.1.13
+
+Hostia TV 0.1.13 adds Request access. On the owner dashboard compare the six digits, select the Viewer who has access to the linked folder, then choose Approve TV or Deny. A trusted phone browser can also approve by scanning the TV QR after the owner explicitly enables TV approvals for that session. No owner login is exposed remotely.
+
+Cinema on PC and TV now lists only the linked folder and its subfolders. Place audio in Music inside that folder. Drive and Shared Files stay intact and disappear from Cinema, including existing test videos. Check the Music subfolder before sharing. This release also includes optional saved owner sign-in on the hub PC.
+
+## Hub 0.46.0
+
+In the Windows desktop app or a browser on the hub PC, choose Stay signed in on this PC when signing in as owner. Set Settings → Sign me out to Never. Anyone using that app or browser profile on the unlocked computer can enter the dashboard. Sign out to forget this profile. Settings → Forget all saved owner sign-ins clears saved access on all profiles and ends other local owner sessions.
+
 ## Hub 0.45.0 and TV 0.1.12
 
 Paired TVs can open More → Cast and wait for the owner to select the TV in Cinema → More → Hostia Cast. No extra Cast code is needed. Choose tab mirrors a Chrome or Edge tab with optional audio. Click Share in the browser. Start TV browser runs a separate, silent Edge or Chrome session on the Windows x64 hub. Keep the whole Windows package together and leave the owner panel open. The TV remote cannot control a mirrored personal tab.

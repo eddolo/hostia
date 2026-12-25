@@ -4,7 +4,7 @@ import {QrCode,MonitorSmartphone,RefreshCw} from 'lucide-react';
 import './devices.css';
 
 type Ticket={ip?:string,code:string,id:string,until:number,user:string,label:string};
-type Row={remembered:boolean,trusted:boolean,eligible:boolean,sessions:number,seen:number|null,ip?:string,label:string,user:string,id:string,paired:boolean,seconds:number};
+type Row={delegate:boolean,remembered:boolean,trusted:boolean,eligible:boolean,sessions:number,seen:number|null,ip?:string,label:string,user:string,id:string,paired:boolean,seconds:number};
 type Props={guests?:string[],url:string,users:{user:string,enabled:boolean}[],request:(path:string,init?:RequestInit)=>Promise<Response>};
 const post=(body:object)=>({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
 const problem=(e:unknown)=>e instanceof Error?e.message:'Check the connection.';
@@ -51,6 +51,14 @@ export function Devices({url,users,request,guests}:Props){
      const r=await (await request('devices',post({user,label,ip}))).json();
      showLink(false);report("");tick(Date.now());set({...r,user,label,ip,until:Date.now()+r.seconds*1000});form.reset();
      await load();
+   }catch(e){fail(problem(e))}finally{wait(false)}
+ }
+ async function delegate(row:Row){
+   wait(true);fail("");tell("");
+   try{
+     await request("tv/delegate",post({id:row.id,allow:!row.delegate}));
+     ask("");tell(row.delegate?"TV approval turned off. Revoke existing TVs separately.":"This browser may approve TVs while its viewer session is active.");
+     await load()
    }catch(e){fail(problem(e))}finally{wait(false)}
  }
  async function trust(row:Row,remember=false){
@@ -116,6 +124,11 @@ export function Devices({url,users,request,guests}:Props){
      <div><b>{r.label} · {r.user}</b><p>{r.ip&&r.ip+' · '}{r.paired?'Paired browser':'Waiting for sign-in'}</p>
        {fresh&&r.paired&&<p className={recent(r)?"recent":""}>{r.sessions?(recent(r)?"Recent":"Quiet")+" · "+r.sessions+" session"+(r.sessions===1?"":"s")+" · Last request "+age(r)+"s ago":"No current session"}</p>}
      </div>
+     {fresh&&r.paired&&(r.delegate||!r.id.startsWith("tv-")&&r.sessions===1&&users.some(u=>u.user===r.user&&("role" in u&&u.role==="viewer")))&&
+       (r.delegate?<button disabled={busy} onClick={()=>delegate(r)}>Stop TV approvals</button>:confirm==="delegate-"+r.id?
+       <div className="group"><p>Only allow a private phone browser. Anyone using it can approve TVs as {r.user} while this session is active. Revoke any approved TVs separately.</p>
+       <button onClick={()=>ask("")}>Cancel</button><button disabled={busy} onClick={()=>delegate(r)}>Allow this phone</button></div>:
+       <button disabled={busy} onClick={()=>ask("delegate-"+r.id)}>Allow TV approvals</button>)}
      {fresh&&r.remembered&&<p>Remembered across restarts · up to 30 days</p>}
      {fresh&&!r.remembered&&r.trusted&&<p>Trusted viewer · no hourly timeout</p>}
      {fresh&&r.eligible&&!r.remembered&&r.sessions===1&&(confirm==="trust-"+r.id?

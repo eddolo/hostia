@@ -43,8 +43,8 @@ final class Library {
         for(int i=0;i<files.length();i++){
             JSONObject f=files.getJSONObject(i);
             if(f.optBoolean("trash")||f.optLong("size")<=0||f.optLong("received",f.optLong("size"))!=f.optLong("size"))continue;
-            if(!src.equals("disk")&&f.getString("name").matches("(?i).+\\.(mp3|m4a|aac|flac|ogg|opus|wav)")){
-                songs.add(new Film(f,src,group));continue;
+            if(f.getString("name").matches("(?i).+\\.(mp3|m4a|aac|flac|ogg|opus|wav)")){
+                songs.add(new Film(f,src,f.optString("folder","Music")));continue;
             }
             if(!f.getString("name").matches("(?i).+\\.(mp4|m4v|mov|webm|ogv|mkv|avi|mpg|mpeg|ts|m2ts|flv|wmv|3gp)"))continue;
             Film film=new Film(f,src,group==null?f.optString("folder",""):group);
@@ -65,12 +65,6 @@ final class Library {
     Library(Hub hub,JSONArray items)throws Exception{
         disk=items.toString();
         add(items,"disk",null);
-        JSONArray folders=hub.get("drive").getJSONArray("folders");
-        for(int i=0;i<folders.length();i++){
-            JSONObject f=folders.getJSONObject(i);
-            add(f.getJSONArray("files"),"drive",f.getString("name"));
-        }
-        add(hub.get("library").getJSONArray("files"),"files","Shared files");
         HashMap<String,Film> byKey=new HashMap<>();
         for(Film f:all)byKey.put(f.key,f);
         for(Film f:songs)byKey.put(f.key,f);

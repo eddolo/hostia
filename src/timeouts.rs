@@ -14,6 +14,7 @@ impl Default for Limit {
     fn default()->Self{Self{mode:Mode::Never,minutes:60}}
 }
 impl Limit {
+    pub fn never(&self)->bool{self.mode==Mode::Never}
     fn valid(self)->bool{(1..=525600).contains(&self.minutes)}
 }
 #[derive(Clone)]
@@ -53,6 +54,7 @@ pub async fn save(State(h):State<Shared>,headers:HeaderMap,Json(settings):Json<S
     let mut sessions=h.sessions.lock().map_err(|_|INTERNAL)?;
     sessions.retain(|_,p|p.live());
     if !sessions.get(token(&headers)).is_some_and(|p|!p.remote&&p.role=="owner"){return Err(FORBIDDEN)}
+    if !settings.owner.never(){db.execute("DELETE FROM local_devices",[]).map_err(|_|INTERNAL)?;}
     db.execute("INSERT OR REPLACE INTO timeouts VALUES(1,?1)",[serde_json::to_string(&settings).map_err(|_|INTERNAL)?]).map_err(|_|INTERNAL)?;
     for p in sessions.values_mut().filter(|p|!p.remote&&p.role=="owner"){p.timer.update(settings.owner)}
     if let Some(n)=net.as_mut().filter(|n|n.timer.live()){n.timer.update(settings.sharing)}

@@ -37,7 +37,7 @@ impl Registry{
 // Keep the DB -> network -> sessions lock order through validation and insertion.
 pub fn resume(h:&Hub,headers:&HeaderMap)->Result<(),Failure>{
     let bearer=token(headers);
-    if bearer.len()!=64||!headers.contains_key("x-hostia-lan")||internet::source_ip(headers).is_some(){return Ok(())}
+    if bearer.strip_prefix("tv-").unwrap_or(bearer).len()!=64||!headers.contains_key("x-hostia-lan")||internet::source_ip(headers).is_some(){return Ok(())}
     let db=h.db.lock().map_err(|_|INTERNAL)?;
     let net=h.network.lock().map_err(|_|INTERNAL)?;
     let Some(n)=net.as_ref().filter(|n|n.identity.is_some()&&n.info.pairing&&matches!(n.scope,internet::Scope::Lan(..))) else{return Ok(())};
@@ -50,7 +50,7 @@ pub fn resume(h:&Hub,headers:&HeaderMap)->Result<(),Failure>{
         |r|Ok((r.get(0)?,r.get(1)?,r.get(2)?))).optional().map_err(|_|INTERNAL)?;
     if let Some((id,user,until))=row{
         if !n.registry.entries.iter().any(|e|e.id==id&&e.paired&&e.user==user){return Ok(())}
-        h.sessions.lock().map_err(|_|INTERNAL)?.entry(bearer.into()).or_insert_with(||Principal{
+        h.sessions.lock().map_err(|_|INTERNAL)?.entry(bearer.into()).or_insert_with(||Principal{media_only:bearer.starts_with("tv-")||id.starts_with("tv-"),
             timer:timeouts::Timer::new(Default::default()),trusted:true,until:Some(until),audio:None,playback:None,
             seen:Instant::now(),ip:None,created:Instant::now(),role:"viewer".into(),user,remote:true,browser:Some(id)
         });
@@ -65,7 +65,7 @@ pub fn random(size:usize)->String{
     OsRng.fill_bytes(&mut buf);
     buf.iter().map(|b|format!("{b:02x}")).collect()
 }
-fn digest(text:&str)->[u8;32]{Sha256::digest(text.as_bytes()).into()}
+pub fn digest(text:&str)->[u8;32]{Sha256::digest(text.as_bytes()).into()}
 fn cookie_name(user:&str)->String{
     let suffix:String=digest(user)[..12].iter().map(|b|format!("{b:02x}")).collect();
     format!("__Host-hostia-{suffix}")
@@ -82,13 +82,13 @@ struct Entry {ip:Option<IpAddr>,
     secret:[u8;32],paired:bool
 }
 #[derive(Serialize)]
-pub struct Record {remembered:bool,trusted:bool,eligible:bool,sessions:usize,seen:Option<u64>,ip:Option<IpAddr>,id:String,user:String,label:String,paired:bool,seconds:u64}
+pub struct Record {delegate:bool,remembered:bool,trusted:bool,eligible:bool,sessions:usize,seen:Option<u64>,ip:Option<IpAddr>,id:String,user:String,label:String,paired:bool,seconds:u64}
 #[derive(Deserialize)]
 pub struct Issue {ip:Option<IpAddr>,user:String,label:String}
 #[derive(Serialize)]
 pub struct Ticket {id:String,code:String,seconds:u64}
 #[derive(Deserialize)]
-pub struct Remove {id:String,#[serde(default)] remember:bool}
+pub struct Remove {id:String,#[serde(default)] unused_only:bool,#[serde(default)] remember:bool}
 
 impl Entry {
     fn seconds(&self)->u64{
@@ -126,6 +126,15 @@ impl Registry {
     pub fn forget_ip(&mut self,ip:IpAddr){self.entries.retain(|d|d.ip!=Some(ip))}
     pub fn forget(&mut self,user:&str){self.entries.retain(|d|d.user!=user)}
     fn prune(&mut self){self.entries.retain(|d|d.paired||d.seconds()>0)}
+    pub fn approve_tv(&mut self,user:String,label:String,ip:Option<IpAddr>)->Result<String,Failure>{
+        let ticket=self.issue(user,label,ip)?;
+        let entry=self.entries.last_mut().ok_or(INTERNAL)?;
+        entry.paired=true;
+        // A TV grant never issues a reusable browser cookie.
+        entry.secret=digest(&random(32));
+        entry.id=format!("tv-{}",ticket.id);
+        Ok(entry.id.clone())
+    }
     fn issue(&mut self,user:String,label:String,ip:Option<IpAddr>)->Result<Ticket,Failure>{
         self.prune();
         if self.entries.len()>=256{return Err((StatusCode::CONFLICT,"Remove unused browsers or invitations first."))}
@@ -199,7 +208,7 @@ pub async fn list(State(h):State<Shared>,headers:HeaderMap)->Result<Json<Vec<Rec
             row.1=row.1.min(p.seen.elapsed().as_secs());
         }
     }
-    Ok(Json(n.registry.entries.iter().rev().map(|e|Record{remembered:saved.contains(&e.id),ip:e.ip,
+    Ok(Json(n.registry.entries.iter().rev().map(|e|Record{delegate:n.tv.delegated(&e.id,&sessions),remembered:saved.contains(&e.id),ip:e.ip,
         eligible:matches!(n.scope,internet::Scope::Lan(..))&&sessions.values().any(|p|p.browser.as_deref()==Some(&e.id)&&p.role=="viewer"&&p.ip.is_none()),
         trusted:sessions.values().any(|p|p.browser.as_deref()==Some(&e.id)&&p.trusted),
         sessions:activity.get(e.id.as_str()).map_or(0,|r|r.0),
@@ -246,6 +255,7 @@ pub async fn remove(State(h):State<Shared>,headers:HeaderMap,Json(input):Json<Re
     let db=h.db.lock().map_err(|_|INTERNAL)?;
     let mut net=h.network.lock().map_err(|_|INTERNAL)?;
     let n=net.as_mut().ok_or(GONE)?;
+    if input.unused_only&&n.registry.entries.iter().any(|e|e.id==input.id&&e.paired){return Ok(StatusCode::NO_CONTENT)}
     db.execute("DELETE FROM home_viewers WHERE id=?1",[&input.id]).map_err(|_|INTERNAL)?;
     n.registry.entries.retain(|e|e.id!=input.id);
     h.sessions.lock().map_err(|_|INTERNAL)?.retain(|_,p|p.browser.as_deref()!=Some(input.id.as_str()));
@@ -296,7 +306,7 @@ async fn remembered_viewer_restart(){
         let (id,_)=n.registry.authorize("tv",Some(&invitation.code),&HeaderMap::new()).unwrap();
         (id,n.info.fingerprint.clone(),n.info.url.split(':').next_back().unwrap().parse::<u16>().unwrap())
     };
-    let principal_for=|remote:bool|Principal{until:None,timer:timeouts::Timer::new(Default::default()),trusted:false,audio:None,playback:None,seen:Instant::now(),ip:None,created:Instant::now(),role:if remote{"viewer"}else{"owner"}.into(),user:if remote{"tv"}else{"owner"}.into(),remote,browser:remote.then(||id.clone())};
+    let principal_for=|remote:bool|Principal{media_only:false,until:None,timer:timeouts::Timer::new(Default::default()),trusted:false,audio:None,playback:None,seen:Instant::now(),ip:None,created:Instant::now(),role:if remote{"viewer"}else{"owner"}.into(),user:if remote{"tv"}else{"owner"}.into(),remote,browser:remote.then(||id.clone())};
     let bearer=random(32);
     let mut owner_headers=HeaderMap::new();
     owner_headers.insert(header::AUTHORIZATION,"Bearer local".parse().unwrap());
@@ -305,7 +315,7 @@ async fn remembered_viewer_restart(){
     tv.insert("x-hostia-lan",pin.parse().unwrap());
     h.sessions.lock().unwrap().insert("local".into(),principal_for(false));
     h.sessions.lock().unwrap().insert(bearer.clone(),principal_for(true));
-    let input=||Json(Remove{id:id.clone(),remember:true});
+    let input=||Json(Remove{id:id.clone(),remember:true,unused_only:false});
     trust_viewer(State(h.clone()),owner_headers.clone(),input()).await.unwrap();
     let db=h.db.lock().unwrap();
     let saved:Vec<u8>=db.query_row("SELECT session FROM home_viewers",[],|r|r.get(0)).unwrap();

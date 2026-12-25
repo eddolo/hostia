@@ -62,7 +62,7 @@ export function Music({tracks,visible,video,request,url,saved,like,refresh,busy,
      <button aria-pressed={favorites} onClick={()=>fav(!favorites)}>Liked songs</button>
      <button disabled={busy} onClick={refresh}>Refresh</button>{drive&&<button onClick={drive}>Open Drive</button>}
     </div>
-    {error?<p role="alert">Couldn’t load music. Refresh to retry.</p>:!list.length&&<p>{busy?"Loading…":tracks.length?"No matches. Check your filters.":"Add your own music to Drive or Shared Files, then refresh. Create a folder for each album."}</p>}
+    {error?<p role="alert">Couldn’t load music. Refresh to retry.</p>:!list.length&&<p>{busy?"Loading…":tracks.length?"No matches. Check your filters.":"Add songs to Music inside the linked Cinema folder, then refresh."}</p>}
     {list.slice(0,limit).map((t,i)=><div className="songRow" key={t.key}>
       <button aria-pressed={current?.key===t.key} onClick={()=>start(t)}><span>{current?.key===t.key?"♫":i+1}</span><strong>{t.title}</strong><small>{t.folder}</small></button>
       <button aria-label={"Like "+t.title} aria-pressed={saved.includes(t.key)} onClick={()=>like(t)}><Heart fill={saved.includes(t.key)?"currentColor":"none"}/></button>

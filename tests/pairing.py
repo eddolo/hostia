@@ -66,6 +66,8 @@ viewer=grant['token']
 limits=call("timeouts",token=admin)[0]
 assert limits["owner"]["mode"]==limits["sharing"]["mode"]=="never"
 call("timeouts",status=403)
+call("local-login",{},viewer,404,remote=True)
+call("forget-local",{},viewer,404,remote=True)
 call("timeouts",token=viewer,status=404,remote=True)
 call("timeouts",limits,viewer,404,remote=True)
 call("activity",{},status=403,remote=True)
@@ -156,6 +158,60 @@ device=next(d for d in call('devices',token=admin)[0] if d['user']=='reader')
 call('revoke',dict(id=device['id']),admin,204)
 call('tv/poll',proof,status=410,remote=True)
 print('TV number, secret, single use, cookie isolation, cancel and revocation passed')
+def approval_flow():
+    def pending():
+        t=call('tv/request',{},remote=True)[0]
+        return dict(id=t['id'],secret=t['secret']),dict(id=t['id'],digits=t['digits'],user='reader',action='approve')
+    proof,c=pending()
+    call('tv/requests',remote=True,status=404)
+    call('tv/requests',c,status=403)
+    q=call('tv/requests',token=admin)[0]
+    assert q['viewers']==['reader'] and q['rows'][0]['digits']==c['digits'] and 'secret' not in q['rows'][0]
+    call('tv/requests',dict(c,user='owner'),admin,403)
+    call('tv/requests',dict(c,user='writer'),admin,403)
+    call('tv/requests',dict(c,digits='wrong'),admin,410)
+    call('tv/requests',dict(c,action='deny'),admin)
+    call('tv/poll',proof,remote=True,status=410)
+    proof,c=pending()
+    call('tv/requests',c,admin)
+    call('tv/requests',c,admin,410)
+    g,cookie=call('tv/poll',proof,remote=True)
+    assert cookie is None and g['user']=='reader'
+    assert call('status',token=g['token'],remote=True)[0]['profile']['role']=='viewer'
+    row=next(r for r in call('devices',token=admin)[0] if r['label']=='TV '+c['digits'])
+    assert row['trusted']
+    for endpoint in ('chat','sites','factor','files/1'):
+        call(endpoint,token=g['token'],status=403,remote=True)
+    for path in ('library','drive','drive/1/0'):
+        call(path,token=g['token'],remote=True,status=403)
+    for source in ('files','drive'):
+        call('cinema',dict(source=source,id=1),g['token'],403,remote=True)
+    call('cinema/media',token=g['token'],remote=True)
+    call('tv/delegate',dict(id=row['id'],allow=True),admin,403)
+    call('revoke',dict(id=row['id']),admin,204)
+    assert not call('status',token=g['token'],remote=True)[0]['profile']
+    t=issue('reader')
+    auth,cookie=login('reader',t['code'])
+    cookie=cookie.split(';')[0]
+    proof,c=pending()
+    call('tv/phone',c,cookie=cookie,remote=True,status=403)
+    call('revoke',dict(id=t['id'],unused_only=True),admin,204)
+    call('tv/delegate',dict(id=t['id'],allow=True),admin,204)
+    call('tv/phone',c,remote=True,status=403)
+    assert call('tv/phone',dict(c,action='review'),cookie=cookie,remote=True)[0]['digits']==c['digits']
+    call('tv/phone',dict(c,user='owner'),cookie=cookie,remote=True,status=403)
+    call('tv/phone',c,cookie=cookie,remote=True)
+    g,_=call('tv/poll',proof,remote=True)
+    assert g['user']=='reader'
+    call('tv/poll',proof,remote=True,status=410)
+    call('tv/delegate',dict(id=t['id'],allow=False),admin,204)
+    proof,c=pending()
+    call('tv/phone',c,cookie=cookie,remote=True,status=403)
+    call('tv/cancel',proof,status=204,remote=True)
+    for row in call('devices',token=admin)[0]:
+        if row['id']==t['id'] or row['label'].startswith('TV '):call('revoke',dict(id=row['id']),admin,204)
+approval_flow()
+print("Owner and delegated phone approval, denial, replay and revocation passed")
 issue('owner',400)
 call('devices',status=403)
 call('devices',status=404,remote=True)

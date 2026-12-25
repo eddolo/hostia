@@ -143,12 +143,52 @@ public final class Cinema extends Activity {
             openHub(address);
         });
         fields(next,input);
+        button(actions,"Find hubs",()->nearby(input));
         button(actions,"Help",this::help);updateButton(actions);
         if(prefs.contains("address")){
             button(actions,"Forget TV pairing",()->{prefs.edit().clear().apply();connect();});
             if(retry)input.requestFocus();else{next.setFocusableInTouchMode(true);next.requestFocus();}
         }else input.requestFocus();
         line("Use a member or viewer account. For a shared TV, ask the owner for a dedicated viewer.",15,MUTED);
+    }
+    private void nearby(EditText input){
+        int current=revision;
+        warn("Looking for hubs… On the PC select Network → Nearby discovery → Show for 10 minutes.");
+        tasks.execute(()->{
+            Map<String,String> hubs=new LinkedHashMap<>();
+            android.net.wifi.WifiManager.MulticastLock lock=null;
+            try(java.net.MulticastSocket socket=new java.net.MulticastSocket(47833)){
+                android.net.wifi.WifiManager wifi=(android.net.wifi.WifiManager)getApplicationContext().getSystemService(WIFI_SERVICE);
+                if(wifi!=null){
+                    lock=wifi.createMulticastLock("HostiaDiscovery");
+                    lock.acquire();
+                }
+                socket.joinGroup(java.net.InetAddress.getByName("239.255.47.83"));
+                socket.setSoTimeout(450);
+                long end=SystemClock.elapsedRealtime()+4200;
+                while(SystemClock.elapsedRealtime()<end&&hubs.size()<8){
+                    java.net.DatagramPacket packet=new java.net.DatagramPacket(new byte[256],256);
+                    try{socket.receive(packet);}catch(java.net.SocketTimeoutException timeout){continue;}
+                    if(!(packet.getAddress() instanceof java.net.Inet4Address)||!packet.getAddress().isSiteLocalAddress())continue;
+                    String data=new String(packet.getData(),0,packet.getLength(),"UTF-8");
+                    if(!data.startsWith("Hostia/1 "))continue;
+                    String name=data.substring(9).trim();
+                    if(name.isEmpty()||name.length()>48||name.matches("(?s).*[\\p{Cc}\\p{Cf}].*"))continue;
+                    hubs.put(packet.getAddress().getHostAddress(),name);
+                }
+            }catch(Exception unavailable){}finally{if(lock!=null&&lock.isHeld())lock.release();}
+            runOnUiThread(()->{
+                if(current!=revision||paused||page!=CONNECT)return;
+                if(hubs.isEmpty()){warn("No announcement found. Check Nearby discovery and Wi-Fi, or enter the IP address.");return;}
+                connect(input.getText().toString(),true);
+                warn("Choose a hub and verify its fingerprint.");
+                boolean first=true;
+                for(Map.Entry<String,String> item:hubs.entrySet()){
+                    TextView b=button(row(),item.getValue()+"   ·   "+item.getKey(),()->openHub(item.getKey()));
+                    if(first){b.setFocusableInTouchMode(true);b.requestFocus();first=false;}
+                }
+            });
+        });
     }
     private int retries;
     private void retryHome(String address){
@@ -176,7 +216,7 @@ public final class Cinema extends Activity {
             boolean expired=prefs.contains("session");
             prefs.edit().remove("session").apply();
             login();
-            if(expired)warn("Session ended. Enter your password again. Leave the pairing code blank on a paired TV.");
+            if(expired)warn("Session ended. Choose Request access or sign in manually.");
         },()->retryHome(address));
     }
     private void verify(){
@@ -197,12 +237,15 @@ public final class Cinema extends Activity {
     private void login(){
         layout(LOGIN,"Sign in to Cinema");
         line(hub.origin,14,MUTED);
+        CheckBox remember=new CheckBox(this);
+        LinearLayout quick=row();
+        TextView phone=button(quick,"Request access",()->startPhone(remember.isChecked()));
+        quick.addView(text("Approve on the hub or scan with a trusted phone",14,MUTED));
         EditText user=field("Username",prefs.getString("user",""),false);
         EditText pass=field("Password","",true);
         EditText code=field("Pairing code if this TV is new","",true);
         EditText factor=field("Authenticator or recovery code if enabled","",true);
         LinearLayout r=row();
-        CheckBox remember=new CheckBox(this);
         remember.setChecked(prefs.getBoolean("stay",hub.origin.endsWith(":47832")));
         remember.setText("Stay signed in on this TV · turn off on shared screens");
         remember.setTextColor(TEXT);remember.setTextSize(15);
@@ -224,7 +267,7 @@ public final class Cinema extends Activity {
             },sealed->signedIn(h,u,persist,sealed),this::login);
         });
         fields(signIn,user,pass,code,factor);
-        TextView phone=button(r,"Use phone",()->startPhone(remember.isChecked()));
+
         button(r,"Change hub",this::connect);button(r,"Help",this::help);updateButton(r);
         if(getResources().getConfiguration().screenWidthDp<760){
             for(int i=0;i<r.getChildCount();i++){
@@ -249,7 +292,7 @@ public final class Cinema extends Activity {
         run("Creating QR code…",()->new PhoneLogin(h,persist,side),request->{
             if(paused){tasks.execute(request::cancel);login();return;}
             pending=request;
-            layout(PHONE,"Sign in with your phone");
+            layout(PHONE,request.direct?"Request access to Cinema and Music":"Sign in with your phone");
             LinearLayout pair=row();
             ImageView qr=new ImageView(this);
             qr.setImageBitmap(request.qr);qr.setContentDescription("Scan to approve this TV");
@@ -257,10 +300,10 @@ public final class Cinema extends Activity {
             LinearLayout instructions=new LinearLayout(this);instructions.setOrientation(LinearLayout.VERTICAL);
             instructions.setPadding(dp(25),0,0,0);
             pair.addView(instructions,new LinearLayout.LayoutParams(0,-2,1));
-            instructions.addView(text("1   Scan on the same Wi-Fi",18,TEXT));
-            instructions.addView(text("Check the hub address and certificate before entering your details.",14,MUTED));
+            instructions.addView(text(request.direct?"Approve on the owner dashboard":"1   Scan on the same Wi-Fi",18,TEXT));
+            instructions.addView(text(request.direct?"Or scan with a phone authorized for TV approvals.":"Check the hub address and certificate before entering your details.",14,MUTED));
             instructions.addView(text(h.origin,14,MINT));
-            instructions.addView(text("2   Enter these digits on your phone",16,TEXT));
+            instructions.addView(text(request.direct?"Compare these digits before approving":"2   Enter these digits on your phone",16,TEXT));
             TextView digits=text(request.digits.substring(0,3)+" "+request.digits.substring(3),30,MINT);
             digits.setTypeface(Typeface.MONOSPACE);instructions.addView(digits);
             TextView timer=text("Waiting for approval…",14,MUTED);instructions.addView(timer);
@@ -276,7 +319,7 @@ public final class Cinema extends Activity {
     private void pollPhone(PhoneLogin q,TextView timer){
         if(q!=pending||isDestroyed())return;
         long remaining=q.until-SystemClock.elapsedRealtime();
-        if(remaining<=0){cancelPhone();warn("QR code expired. Choose Use phone again.");return;}
+        if(remaining<=0){cancelPhone();warn("QR code expired. Choose Request access again.");return;}
         timer.setText("Expires in "+Screen.time((int)remaining));
         tasks.execute(()->{
             try{
@@ -633,7 +676,7 @@ public final class Cinema extends Activity {
         if(!list.isEmpty())button(filters,"Shuffle",()->{playlist.clear();playlist.addAll(list);Collections.shuffle(playlist);tune(0);});
         button(filters,"Refresh",()->{Hub h=hub;run("Finding songs…",()->new Library(h),l->{library=l;offset=0;music();},this::logout);});
         line(list.size()+" tracks    ·    "+(album.isEmpty()?"All folders":album)+"    "+musicQuery,15,MUTED);
-        if(list.isEmpty())line(library.songs.isEmpty()?"Upload songs to Drive or Shared Files, then refresh.":"No matches. Choose All songs.",17,TEXT);
+        if(list.isEmpty())line(library.songs.isEmpty()?"Add songs to Music inside your linked Cinema folder, then refresh.":"No matches. Choose All songs.",17,TEXT);
         if(offset>=list.size())offset=0;
         if(offset>0)button(row(),"Earlier songs",()->{offset-=40;music();});
         for(int i=offset;i<Math.min(offset+40,list.size());i++){

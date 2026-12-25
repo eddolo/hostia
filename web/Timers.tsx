@@ -1,3 +1,4 @@
+import {forgetLocal} from "./localLogin";
 import React,{useEffect,useState} from "react";
 import type {Props} from "./Drive";
 import "./timers.css";
@@ -52,6 +53,7 @@ export function Timers({request}:{request:Request}){
    wait(true);tell("");
    try{
     await request("timeouts",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});
+    if(data.owner.mode!=="never")await forgetLocal().catch(()=>{});
     tell("Settings saved. Changed timers start now.")
    }catch{tell("Unable to save. Check your connection and use whole minutes or hours up to one year.")}
    finally{wait(false)}
@@ -64,7 +66,14 @@ export function Timers({request}:{request:Request}){
     <LimitPicker title="Stop sharing" detail="Disconnects guests and keeps the local hub running. Temporary internet access can end sooner." value={data.sharing} change={sharing=>{set({...data,sharing});tell("")}}/>
    </fieldset>:null}
    <p>Inactivity counts time since the last interaction or playback in Hostia. Guests can keep sharing active. A fixed timer ends even during playback.</p>
-   <p>On a shared computer, use an idle timeout or sign out before leaving. Restarting the hub ends all sessions.</p>
+   <p>Choose Never and select Stay signed in on this PC when signing in as owner. A timed sign-out clears saved owner sign-ins. On shared computers, sign out before leaving.</p>
+   <button type="button" disabled={pending} onClick={async()=>{
+     if(!window.confirm("Forget all saved owner sign-ins and sign out other local owner sessions? This dashboard stays open."))return;
+     wait(true);
+     try{await request("forget-local",{method:"POST"});await forgetLocal().catch(()=>{});tell("Saved sign-ins cleared. You will need your password next time.")}
+     catch{tell("Could not clear saved sign-ins. Check your connection and try again.")}
+     finally{wait(false)}
+   }}>Forget all saved owner sign-ins</button>
    {data?<button type="submit" disabled={pending}>{pending?"Saving…":"Save settings"}</button>:<button type="button" disabled={pending} onClick={load}>{pending?"Loading…":"Retry"}</button>}
    <span role="status">{msg}</span>
  </form>

@@ -3,7 +3,7 @@ import {Together} from "./Together";
 import {Cast} from "./Cast";
 import React,{useEffect,useState,useRef} from "react";
 import {Ellipsis,Folder,X,Play,RefreshCw,ArrowLeft,Search,SkipForward} from "lucide-react";
-import {fmt,type Props,type Listing} from "./Drive";
+import {fmt,type Props} from "./Drive";
 import "./cinema.css";
 import {Bookmark,BookmarkCheck} from "lucide-react";
 import {Subtitles,episode,companions,type Episode,type Sidecar} from "./Episodes";
@@ -11,7 +11,7 @@ import {Theater,Fullscreen,Shelf,Horizon} from "./Theater";
 import {Cover} from "./Cover";
 
 type Item={compatible?:boolean,description?:string,cover?:boolean,id:number,name:string,size:number,author:string};
-type Disk={settings?:{compatible:boolean,native:boolean,path:string|null,people:string[],revision:number}|null,configured:boolean,online:boolean,scanning:boolean,partial:boolean,guest:string|null,items:(Item&{folder:string})[]};
+type Disk={settings?:{phone:boolean,compatible:boolean,native:boolean,path:string|null,people:string[],revision:number}|null,configured:boolean,online:boolean,scanning:boolean,partial:boolean,guest:string|null,items:(Item&{folder:string})[]};
 export type Movie=Item & {ep?:Episode,subs:Sidecar[],manage:boolean,key:string,title:string,folder:string,source:"drive"|"files"|"disk",location:string};
 type Position={seconds:number,length:number};
 export type History=Map<string,Position>;
@@ -219,7 +219,7 @@ function QuickCard({item,poster,progress,play,details,saved,save}:{item:Movie,po
  </div>
 }
 
-export function Cinema({exit,queue,request,url,history,drive,owner,viewer}:Options){
+export function Cinema({exit,queue,request,url,history,owner}:Options){
  const [syncError,report]=useState(""),[clearing,lock]=useState(false);
  async function clear(){
    lock(true);
@@ -311,14 +311,7 @@ export function Cinema({exit,queue,request,url,history,drive,owner,viewer}:Optio
      history.clear();
      for(const p of progress)history.set(p.key,p);
      report("");
-     const [listing,shared]:[Listing,{files:Item[]}]=await Promise.all(["drive","library"].map(async path=>(await request(path)).json())) as [Listing,{files:Item[]}];
-     const audio=shared.files.filter(song).map(f=>movie(f,"Shared Files","files",owner,[]));
-     const files=shared.files.filter(supported).map(f=>movie(f,"Shared Files","files",owner,shared.files));
-     const folders=listing.folders.flatMap(d=>{
-       const done=d.files.filter(f=>!f.trash&&f.size===f.received);
-       audio.push(...done.filter(song).map(f=>movie(f,d.name,"folder"+d.id,d.manage,[])));
-       return done.filter(supported).map(f=>movie(f,d.name+" · "+d.creator,"folder"+d.id,d.manage,done))
-     });
+     const audio:Movie[]=[];
      const media=await readDisk();
      const groups=new Map<string,Item[]>();
      for(const item of media.items){
@@ -326,10 +319,11 @@ export function Cinema({exit,queue,request,url,history,drive,owner,viewer}:Optio
        group.push({...item,author:"Linked folder"});groups.set(item.folder,group)
      }
      const linked=Array.from(groups).flatMap(([name,group])=>{
-       const subs=group.filter(f=>!supported(f));
+       audio.push(...group.filter(song).map(f=>movie(f,name,"disk:"+name,owner,[])));
+       const subs=group.filter(f=>!supported(f)&&!song(f));
        return group.filter(supported).map(f=>movie(f,name||"Linked folder","disk:"+name,owner,subs))
      });
-     const list=[...folders,...files,...linked];
+     const list=linked;
      tracks(audio.sort((a,b)=>a.title.localeCompare(b.title,undefined,{numeric:true})));set(list);choose("");show(24);
      for(const k of history.keys())if(!list.some(f=>f.key===k))history.delete(k)
    }catch{tracks([]);set([]);fail(true)}finally{wait(false)}
@@ -446,7 +440,7 @@ export function Cinema({exit,queue,request,url,history,drive,owner,viewer}:Optio
    <Fullscreen/><button title="Exit Cinema" aria-label="Exit Cinema" onClick={exit}><X size={19}/></button>
   </div>
  </div>
- <Music tracks={songs} visible={music} video={!!active} request={request} url={url} saved={watchlist} like={bookmark} refresh={refresh} busy={busy} error={error} drive={viewer?undefined:drive}/>
+ <Music tracks={songs} visible={music} video={!!active} request={request} url={url} saved={watchlist} like={bookmark} refresh={refresh} busy={busy} error={error}/>
 
  {syncError&&<p role="alert">{syncError}</p>}
  {music?null:active?<Screening auto={auto} describe={describe} queue={queue} report={report} save={save} key={active.key} item={active} request={request} url={url} history={history} close={back} next={index>=0&&index+1<queueItems.length?()=>open(queueItems[index+1]):undefined}/>:<>
@@ -469,16 +463,17 @@ export function Cinema({exit,queue,request,url,history,drive,owner,viewer}:Optio
      <summary>{disk?.configured?"Manage video folder":"Link a video folder"}</summary>
      <fieldset disabled={!!saving||busy||scanning}>
        {settings.path&&<p><strong>Linked folder</strong> · {settings.path}</p>}
-       <p>Stream videos and captions from one folder and its subfolders. Files stay on disk, outside Hostia backups and encryption. Choosing a folder starts private and replaces any existing link.</p>
+       <p>Stream videos and captions from one folder and its subfolders. Put audio in Music directly inside this folder. Music and video share the same permissions. Files stay on disk, outside Hostia backups and encryption. Choosing a folder starts private and replaces any existing link.</p>
        <div className="cineBar">
          {!settings.native&&<label>Folder on this server <input aria-label="Folder on this server" placeholder="/mnt/movies" value={path} onChange={e=>setPath(e.target.value)}/></label>}
-         <button className="linkVideo" disabled={!settings.native&&!path.startsWith("/")} onClick={()=>configure("link")}>{settings.native?(disk?.configured?"Change folder":"Choose folder"):(disk?.configured?"Change folder":"Link folder")}</button>
+         {settings.phone?<><p>Use Import video or song in the Android hub app.</p>{!disk?.configured&&<button onClick={()=>configure("link")}>Link app Cinema folder</button>}</>:<button className="linkVideo" disabled={!settings.native&&!path.startsWith("/")} onClick={()=>configure("link")}>{settings.native?(disk?.configured?"Change folder":"Choose folder"):(disk?.configured?"Change folder":"Link folder")}</button>}
        </div>
        {!settings.native&&<p>Use an absolute path. For Docker, enter the mounted folder inside the container.</p>}
        {disk?.configured&&<>
-         <p><b>Compatible playback</b> · {settings.compatible?"On":"Off"}. Allow viewers to prepare unsupported linked videos with local FFmpeg. Cached MP4 files use up to 8 GiB on the hub outside encryption and backups. Turning this off deletes cached copies and interrupts those streams.</p>
+         {!settings.phone&&<><p><b>Compatible playback</b> · {settings.compatible?"On":"Off"}. Allow viewers to prepare unsupported linked videos with local FFmpeg. Cached MP4 files use up to 8 GiB on the hub outside encryption and backups. Turning this off deletes cached copies and interrupts those streams.</p>
          <button onClick={compatible}>{settings.compatible?"Disable and clear cache":"Enable compatible playback"}</button>
-         <p>Sharing gives one account access to all current and future videos here. Viewers can save copies.</p>
+         </>}
+         <p>Sharing gives one account access to current and future videos, subtitles and songs here. Viewers can save copies.</p>
          <div className="cineBar">
            {settings.people.length?<><select aria-label="Share video folder with" value={sharing} onChange={e=>share(e.target.value)}>
              <option value="">Choose an account</option>{settings.people.map(u=><option key={u}>{u}</option>)}
@@ -493,8 +488,8 @@ export function Cinema({exit,queue,request,url,history,drive,owner,viewer}:Optio
     <p>Video stills use up to 512 KiB per title for the first 24 matches. Your progress syncs to this account.</p>
    </section>}
    {busy?<p role="status">Finding videos…</p>:error?<p role="alert">Could not load the library. Check your connection and refresh Cinema.</p>:!items.length?
-   <div className="cineWelcome"><h3>Your first screening</h3><p>{viewer?"Ask someone to share a Drive folder with videos.":"Upload a video to a Drive folder, then return here. Files is shared with everyone signed in."}</p>
-   <button onClick={drive}>Open Drive</button>{owner&&!panel&&<button onClick={()=>go("Home","more")}>Link a video folder</button>}</div>:<>
+   <div className="cineWelcome"><h3>Your first screening</h3><p>{!owner?"Ask the owner to share the linked Cinema folder with you.":"Link your Cinema folder. Put songs in its Music subfolder."}</p>
+   {owner&&!panel&&<button onClick={()=>go("Home","more")}>Link a video folder</button>}</div>:<>
 
    {!home&&panel!=="more"&&<>
    <h3>{panel==="search"?"Search":view}</h3>

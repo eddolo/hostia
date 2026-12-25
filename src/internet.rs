@@ -226,6 +226,7 @@ pub async fn change(State(h):State<Shared>,headers:HeaderMap,Json(input):Json<Ch
             _=>return Err(changed)
         }
         n.registry.forget_ip(input.ip);
+        n.tv.forget_ip(input.ip);
         h.sessions.lock().map_err(|_|INTERNAL)?.retain(|_,p|p.ip!=Some(input.ip));
     }
     Ok(StatusCode::NO_CONTENT)

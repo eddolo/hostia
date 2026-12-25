@@ -4,7 +4,7 @@ Compatible playback can automatically prepare a cached MP4 for unsupported linke
 
 Control Centre → Settings lets the local owner set independent timers for sign-in and sharing. Both default to Never. Temporary internet windows and guest sign-in rules still apply.
 
-Cinema now includes Music on TV and web. Add songs to Drive, use folders for albums, and take your favorites between devices. Music continues during browsing and pauses for a movie. The linked video folder is unchanged.
+On Android servers, Import video or song makes an app-private copy outside hub encryption and backups. Keep originals. Put videos inside the linked Cinema folder or its subfolders. For music create a Music subfolder directly inside that folder and add MP3, M4A, AAC, FLAC, Ogg, Opus or WAV tracks there. Albums can be nested inside Music. This audio-only folder shares the same audience as the videos. Check it before upgrading. Refresh Cinema and open Music. Drive and Shared Files are separate. Copy wanted titles into the linked folder yourself. No originals are moved or deleted.
 
 An owner may explicitly extend a single paired LAN viewer session until it ends. Revoke it from Guest activity.
 
@@ -31,7 +31,7 @@ Windows release builds install pinned dependencies under tools/browser. The TV-B
 | --- | --- |
 | Windows x64 | Extract the ZIP. For encryption, run `Protect Hostia.cmd` first. Use `Start Hardened.cmd` or `Start Hostia.cmd`. Keep the console open. The dashboard uses WebView2. |
 | Linux x86-64 or ARM64 | Extract the matching archive on a compatible Ubuntu 24.04 system. Run `./hostia-hub --protect` for encryption, then `./hostia-hub`. |
-| Docker on Linux amd64 | Run `docker load -i Hostia-0.45.0-Docker-amd64.tar.gz`. Save the supplied Compose file as `compose.yaml`. Run `docker compose run --rm hub --protect` for encryption and then `docker compose run --rm hub`. Preserve the named volume. |
+| Docker on Linux amd64 | Run `docker load -i Hostia-0.47.0-Docker-amd64.tar.gz`. Save the supplied Compose file as `compose.yaml`. Run `docker compose run --rm hub --protect` for encryption and then `docker compose run --rm hub`. Preserve the named volume. |
 | Android 7+ | Verify the APK, install it and create a storage phrase. Tap **Start hub** and **Open dashboard** on the phone. This is a separately signed preview. |
 
 1. Open http://127.0.0.1:47831 on the host. Use **Open dashboard** for first setup on Android. Choose a hub name and create the owner.
@@ -39,7 +39,11 @@ Windows release builds install pinned dependencies under tools/browser. The TV-B
 3. In **Security**, configure an authenticator and save your recovery codes. Make a snapshot in **Backups** and copy it off the host.
 4. To share, create a member or viewer under **People**. Use **Connect** and verify the HTTPS certificate fingerprint with the owner before signing in.
 
-## Hostia TV 0.1.12
+## Remember this PC
+
+In the Windows desktop app or a browser on the hub PC, choose Stay signed in on this PC when signing in as owner. Set Settings → Sign me out to Never. Anyone using that app or browser profile on the unlocked computer can enter the dashboard. Sign out to forget this profile. Settings → Forget all saved owner sign-ins clears saved access on all profiles and ends other local owner sessions.
+
+## Hostia TV 0.1.13
 
 Cinema Home and Details share a wide layout on desktop and TV. The mint underline marks Home even when you move to the videos. Open Details for Watchlist and nearby episodes. On a narrow screen, controls wrap to leave room for touch.
 
@@ -49,7 +53,11 @@ Use Downloader by AFTVnews on an Android-based Fire TV Stick. Type https://eddol
 
 Cinema Home has a featured title and horizontal rows. Open Details for other videos in the folder. More includes optional silent motion previews, Cast, Updates and Sign out. Tap Left or Right to skip ten seconds, or hold and release to seek faster. Back hides the time bar before leaving playback. Back on Home backgrounds the app.
 
-On TV 0.1.12 with hub 0.45.0, Use phone opens a ten-minute sign-in request on a verified LAN hub. Scan the QR, enter the separate TV number and sign in from the phone. Existing pairing and authenticator checks still apply. The TV build includes SHA-256 pinned ZXing Core 3.5.3 for QR generation and its Apache 2.0 license.
+Start Network sharing with pairing enabled. In Cinema → More, link a dedicated folder and share it with a Viewer. On TV enter the hub address or select Find hubs while Network → Nearby discovery → Show for 10 minutes is active. Verify the entire fingerprint with the owner. Select Request access. Check the six digits on the owner dashboard against the TV, choose the same Viewer and press Approve TV. Deny unexpected requests. No typing or phone required for approval.
+
+On a private phone, sign in once as the paired Viewer in a normal browser. On the PC open Network → Guest activity, find that phone with exactly one active session and select Allow TV approvals → Allow this phone. Scan the TV QR with that same browser. Verify the hub address, certificate and matching six digits and choose Approve TV. The phone can grant only its viewer’s Cinema and Music access. It gets no admin privileges. Stop TV approvals disables future requests. Revoke previously approved TVs separately. This permission ends at sign-out, expiry or hub restart.
+
+The TV build includes SHA-256 pinned ZXing Core 3.5.3 for QR generation and its Apache 2.0 license.
 
 Hub 0.41.0 watches linked directories for changes. TV Refresh asks for a scan, and the library checks for updates while browsing. Stay signed in optionally restores a valid session on the paired TV. The owner can select Remember for 30 days under Guest activity to let that LAN viewer reconnect after a hub restart. Manual Stop sharing ends this access.
 
@@ -69,7 +77,7 @@ Sign in to open Home. Switch with Apps, use Security for your account and open C
 
 ## What you can do
 
-- **Cinema** opens a full-window home with a featured title, horizontal rows and keyboard navigation. Add shared descriptions and optionally enable episode autoplay per account. Cinema streams completed videos from your accessible Drive folders and shared Files. Search, seek and resume on another device using the same account. Title covers are automatic. Folder managers can use a video frame or upload artwork and add a custom title. Browser codec support varies. Use names like `Coast.S01E02.mp4` to detect series. Save videos to a private watchlist and load matching SRT or VTT captions. For optional offline conversion with a local FFmpeg, run `./hostia-hub --convert "Coast.mov" "Coast.webm"` on Linux or `.\hostia-hub.exe --convert "Coast.mov" "Coast.webm"` in Windows PowerShell.
+- **Cinema** opens a full-window home with a featured title, horizontal rows and keyboard navigation. Add shared descriptions and optionally enable episode autoplay per account. Cinema streams videos from the linked folder. Search, seek and resume on another device using the same account. Title covers are automatic. The hub owner can use a video frame or upload artwork and add a custom title. Browser codec support varies. Use names like `Coast.S01E02.mp4` to detect series. Save videos to a private watchlist and load matching SRT or VTT captions. For optional offline conversion with a local FFmpeg, run `./hostia-hub --convert "Coast.mov" "Coast.webm"` on Linux or `.\hostia-hub.exe --convert "Coast.mov" "Coast.webm"` in Windows PowerShell.
 
 - **Drive and Photos** support private folders, selected recipients, a recycle bin and resumable uploads. The separate **Files** space is visible to every signed-in account.
 - **Android camera backup** copies supported photos from a selected folder into the phone hub while the server is running. Keep another backup off the phone.

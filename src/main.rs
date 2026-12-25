@@ -1,4 +1,5 @@
 mod timeouts;
+mod local_login;
 mod paths;
 mod beacon;
 mod discovery;
@@ -57,9 +58,10 @@ struct Status {
 #[derive(Serialize)]
 struct Profile { name:String, user:String, storage:String,role:String }
 #[derive(Clone)]
-struct Principal {until:Option<u64>,timer:timeouts::Timer,trusted:bool,audio:Option<cinema::Playback>,playback:Option<cinema::Playback>,seen:Instant,ip:Option<std::net::IpAddr>,user:String,role:String,created:Instant,browser:Option<String>,remote:bool}
+struct Principal {media_only:bool,until:Option<u64>,timer:timeouts::Timer,trusted:bool,audio:Option<cinema::Playback>,playback:Option<cinema::Playback>,seen:Instant,ip:Option<std::net::IpAddr>,user:String,role:String,created:Instant,browser:Option<String>,remote:bool}
 const FORBIDDEN:Failure=(StatusCode::FORBIDDEN,"Access denied.");
 impl Principal{
+    fn cinema_only(&self)->bool{self.media_only}
     fn live(&self)->bool{
         if let Some(end)=self.until{let t=pairing::now();if t>=end||end-t>30*86400{return false}}
         if !self.remote&&self.role=="owner"{return self.timer.live()}
@@ -71,6 +73,8 @@ fn principal(h:&Hub,headers:&HeaderMap)->Result<Principal,Failure>{
     let mut sessions=h.sessions.lock().map_err(|_|INTERNAL)?;
     sessions.retain(|_,p|p.live());
     let p=sessions.get_mut(token(headers)).filter(|p|p.ip==internet::source_ip(headers)&&p.remote==headers.contains_key("x-hostia-lan")).ok_or(FORBIDDEN)?;
+    if p.remote&&headers.contains_key("x-hostia-tv"){p.media_only=true;p.role="viewer".into()}
+    if p.cinema_only()&&!headers.contains_key("x-hostia-media-route"){return Err(FORBIDDEN)}
     p.seen=Instant::now();
     Ok(p.clone())
 }
@@ -99,9 +103,9 @@ async fn status(State(h):State<Shared>,headers:HeaderMap)->Result<Json<Status>,F
         profile}))
 }
 #[derive(Deserialize)]
-struct Credentials {factor:Option<String>,name:Option<String>,user:String,password:String,code:Option<String>,invitation:Option<String>}
+struct Credentials {remember:Option<String>,factor:Option<String>,name:Option<String>,user:String,password:String,code:Option<String>,invitation:Option<String>}
 #[derive(Serialize)]
-struct Session {token:String}
+struct Session {token:String,#[serde(skip_serializing_if="Option::is_none")] device:Option<String>}
 fn sign_in_permit(h:&Hub,remote:bool)->Result<tokio::sync::OwnedSemaphorePermit,Failure>{
     let permit=h.busy.clone().try_acquire_owned().map_err(|_|(StatusCode::TOO_MANY_REQUESTS,"Another sign-in is in progress."))?;
     {
@@ -179,12 +183,18 @@ async fn authenticate(h:Shared,input:Credentials,setup:bool,headers:HeaderMap)->
             }
         }
         h.attempts.lock().map_err(|_|INTERNAL)?.retain(|e|e.1!=remote);
-        let token=pairing::random(32);
+        let device=if !remote&&role=="owner"&&limit.never()&&!h.security.locked(){
+            input.remember.as_deref().and_then(|k|local_login::enroll(&db,&h,&headers,k).ok())
+        }else{None};
+        if device.is_some(){browser=device.clone()}
+        let media_only=remote&&headers.contains_key("x-hostia-tv");
+        if media_only{role="viewer".into()}
+        let token=if media_only{format!("tv-{}",pairing::random(32))}else{pairing::random(32)};
         if let Some(n)=net.as_mut(){n.timer.touch()}
         let mut sessions=h.sessions.lock().map_err(|_|INTERNAL)?;
         sessions.retain(|_,p|p.live());
-        sessions.insert(token.clone(),Principal{until:None,timer:timeouts::Timer::new(limit),trusted:false,audio:None,playback:None,seen:Instant::now(),ip,created:Instant::now(),role,user:user.into(),remote,browser});
-        Ok((response,Json(Session{token})))
+        sessions.insert(token.clone(),Principal{media_only,until:None,timer:timeouts::Timer::new(limit),trusted:false,audio:None,playback:None,seen:Instant::now(),ip,created:Instant::now(),role,user:user.into(),remote,browser});
+        Ok((response,Json(Session{token,device})))
     }).await.map_err(|_|INTERNAL)?;
     if remote && matches!(&result,Err((StatusCode::UNAUTHORIZED,_))){
         state.security.failures.fetch_add(1,std::sync::atomic::Ordering::Relaxed);
@@ -196,6 +206,9 @@ async fn logout(State(h):State<Shared>,headers:HeaderMap)->Result<StatusCode,Fai
     if principal(&h,&headers).is_ok(){
         let db=h.db.lock().map_err(|_|INTERNAL)?;
         let mut sessions=h.sessions.lock().map_err(|_|INTERNAL)?;
+        if let Some(p)=sessions.get(token(&headers)).filter(|p|!p.remote&&p.role=="owner"){
+            if let Some(id)=&p.browser{db.execute("DELETE FROM local_devices WHERE id=?1",[id]).map_err(|_|INTERNAL)?;}
+        }
         pairing::sign_out(&db,token(&headers))?;
         sessions.remove(token(&headers));
     }
@@ -206,6 +219,7 @@ mod factor;
 fn init(db:&Connection)->rusqlite::Result<()>{
     db.execute("CREATE TABLE IF NOT EXISTS owner(id INTEGER PRIMARY KEY CHECK(id=1),name TEXT NOT NULL,user TEXT NOT NULL,hash TEXT NOT NULL)",[])?;
     db.execute_batch(storage::SCHEMA)?;
+    db.execute_batch(local_login::SCHEMA)?;
     sites::init(&db)?;
     db.execute_batch(factor::SCHEMA)?;
     db.execute_batch(chat::SCHEMA)?;
@@ -312,6 +326,8 @@ fn router(h:Shared,lan:Option<(String,internet::Gate,String)>)->Router{
             .route("/api/cast/input/{code}",post(cast::browser::input).layer(DefaultBodyLimit::max(4096)))
             .route("/api/cast/view/{code}",get(cast::receive).post(cast::receive))
             .route("/api/tv/start",post(tv_login::start))
+            .route("/api/tv/request",post(tv_login::request))
+            .route("/api/tv/phone",post(tv_login::phone))
             .route("/api/tv/approve",post(tv_login::approve))
             .route("/api/tv/poll",post(tv_login::poll))
             .route("/api/tv/cancel",post(tv_login::cancel));
@@ -330,11 +346,15 @@ fn router(h:Shared,lan:Option<(String,internet::Gate,String)>)->Router{
             .route("/api/internet/guests",post(internet::change))
             .route("/api/internet/forward",post(pcp::create))
             .route("/api/cinema/compatibility",post(media::compat::configure))
+            .route("/api/local-login",post(local_login::restore).layer(DefaultBodyLimit::max(1024)))
+            .route("/api/forget-local",post(local_login::forget))
             .route("/api/timeouts",get(timeouts::read).post(timeouts::save))
             .route("/api/network",post(network::switch))
             .route("/api/discovery",get(discovery::status).post(discovery::change))
             .route("/api/devices",get(pairing::list).post(pairing::issue))
             .route("/api/revoke",post(pairing::remove))
+            .route("/api/tv/requests",get(tv_login::queue).post(tv_login::decide))
+            .route("/api/tv/delegate",post(tv_login::delegate))
             .route("/api/trust-viewer",post(pairing::trust_viewer))
             .route("/api/end-sessions",post(pairing::end_sessions))
             .route("/api/remove/{id}",post(storage::remove));
@@ -386,6 +406,13 @@ fn router(h:Shared,lan:Option<(String,internet::Gate,String)>)->Router{
         let lan=lan.clone();
         let state=state.clone();
         async move{
+            // Rebuild the media marker for every request, including resumed TV sessions.
+            req.headers_mut().remove("x-hostia-media-route");
+            let path=req.uri().path();
+            if matches!(path,"/api/status"|"/api/logout"|"/api/activity"|"/api/cinema"|"/api/party")||
+                path.starts_with("/api/cinema/")||path.starts_with("/api/cast/"){
+                req.headers_mut().insert("x-hostia-media-route","1".parse().unwrap());
+            }
             req.headers_mut().remove("x-hostia-source");
             req.headers_mut().remove("x-hostia-lan");
             let headers=req.headers();

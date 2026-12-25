@@ -135,12 +135,8 @@ async fn direct_permissions(){exercise(true,false,true,false).await;exercise(tru
 #[cfg(test)]
 async fn exercise(pairing:bool,interactive:bool,direct:bool,persistent:bool){
     let db=Connection::open_in_memory().unwrap();
-    db.execute_batch(storage::SCHEMA).unwrap();
-    sites::init(&db).unwrap();
-    db.execute_batch(factor::SCHEMA).unwrap();
-    db.execute_batch(chat::SCHEMA).unwrap();
-    db.execute_batch("CREATE TABLE owner(id INTEGER PRIMARY KEY,name TEXT,user TEXT,hash TEXT);
-        UPDATE settings SET quota=1;").unwrap();
+    init(&db).unwrap();
+    db.execute("UPDATE settings SET quota=1",[]).unwrap();
     let hash=Argon2::default().hash_password(b"dummy-test-pass",&SaltString::generate(&mut OsRng)).unwrap().to_string();
     db.execute("INSERT INTO owner VALUES(1,'Test','owner',?1)",[&hash]).unwrap();
     db.execute("INSERT INTO people(user,role,hash) VALUES('reader','viewer',?1),('writer','member',?1)",[&hash]).unwrap();

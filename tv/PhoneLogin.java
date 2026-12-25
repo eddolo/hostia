@@ -11,11 +11,13 @@ final class PhoneLogin {
     final String digits;
     final long until;
     final Hub h;
-    final boolean remember;
+    final boolean remember,direct;
     PhoneLogin(Hub source,boolean persist,int pixels)throws Exception{
         h=source;remember=persist;
         long start=android.os.SystemClock.elapsedRealtime();
-        JSONObject t=new JSONObject(h.api("tv/start",new JSONObject()));
+        String response=h.api("tv/request",new JSONObject());
+        direct=!response.isEmpty();
+        JSONObject t=new JSONObject(direct?response:h.api("tv/start",new JSONObject()));
         until=start+1000L*Math.min(600,Math.max(1,t.optInt("seconds",180)));
         String id=t.getString("id");
         digits=t.getString("digits");

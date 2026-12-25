@@ -1,3 +1,4 @@
+import {canRemember,prepare,restore,forgetLocal} from "./localLogin";
 import {Companion} from "./Together";
 import {TVApproval} from "./TVApproval";
 import {Hubs} from "./Hubs";
@@ -26,10 +27,12 @@ function App(){
  const [step,setStep]=useState(1),[name,setName]=useState(""),[error,setError]=useState("");
  const [saving,setSaving]=useState(false),[checking,setChecking]=useState(false),[receipt,setReceipt]=useState("");
  const [copied,setCopied]=useState("");
+ const tried=useRef(false),submitting=useRef(false);
+ const local=!remote&&(location.origin===url||location.origin==="http://tauri.localhost")&&canRemember();
  const session=useRef(""),pending=useRef<AbortController|null>(null);
  function headers():Record<string,string>{return session.current?{Authorization:"Bearer "+session.current}:{}}
  async function poll(manual=false){
-   if(pending.current&&!manual)return;
+   if(submitting.current||pending.current&&!manual)return;
    pending.current?.abort();
    const controller=new AbortController();
    pending.current=controller;
@@ -37,11 +40,24 @@ function App(){
    const start=performance.now();
    try{
      const res=await fetch(url+"/api/status",{headers:headers(),signal:controller.signal});
-     const info:Hub=await res.json();
+     let info:Hub=await res.json();
      if(!res.ok||info.service!=="hostia-hub"||info.address!=="127.0.0.1:47831")throw Error();
      if(pending.current!==controller)return;
-     if(info.version!=="0.45.0"){
-       setOffline("An older hub is running. Stop it and start Hostia 0.43.");return;
+     if(info.version!=="0.47.0"){
+       setOffline("An older hub is running. Stop it and start Hostia 0.46.");return;
+     }
+     if(local&&info.configured&&!info.profile&&(!tried.current||session.current)){
+       const value=await restore(url,controller.signal).catch(()=>"");
+       if(pending.current!==controller||controller.signal.aborted)return;
+       tried.current=true;
+       if(value){
+         const check=await fetch(url+"/api/status",{headers:{Authorization:"Bearer "+value},signal:controller.signal});
+         const resumed:Hub=await check.json();
+         if(pending.current!==controller)return;
+         if(check.ok&&resumed.profile?.role==="owner"&&resumed.version===info.version){
+           session.current=value;info=resumed;setError("")
+         }
+       }
      }
      if(!info.profile&&session.current){
        session.current="";setError("Your session ended. Sign in again.");
@@ -76,24 +92,36 @@ function App(){
    const form=new FormData(e.currentTarget);
    const password=form.get("password"),user=form.get("user");
    if(!hub.configured&&password!==form.get("confirm"))return setError("The passwords don’t match.");
+   submitting.current=true;pending.current?.abort();pending.current=null;
    setSaving(true);
    try{
+     const requested=local&&form.has("stay");
+     const enrollment=requested?await prepare().catch(()=>undefined):undefined;
      const res=await fetch(url+(hub.configured?"/api/login":"/api/setup"),{
-       method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name,user,password,factor:form.get("factor")||undefined,code:!hub.configured?claim:remote&&hub.pairing?(invite.link?.code??pairCode):undefined,invitation:invite.link?.id}),
+       method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name,user,password,remember:enrollment?.remember,factor:form.get("factor")||undefined,code:!hub.configured?claim:remote&&hub.pairing?(invite.link?.code??pairCode):undefined,invitation:invite.link?.id}),
        signal:AbortSignal.timeout(15000)
      });
      if(!res.ok){setError(await res.text());return}
-     session.current=(await res.json()).token;code("");invite.clear();
+     const login=await res.json();
+     session.current=login.token;code("");invite.clear();tried.current=true;
+     if(requested){
+       if(enrollment&&login.device){
+         try{await enrollment.save(login.device)}catch{setReceipt("Signed in once. This profile could not save the sign-in key.")}
+       }else setReceipt("Signed in once. Remembering requires an owner account, no lockdown and Sign me out set to Never.")
+     }
+     submitting.current=false;
      await poll(true);
    }catch{setError("Couldn’t confirm your request. Check the hub and try again.")}
-   finally{setSaving(false)}
+   finally{submitting.current=false;setSaving(false)}
  }
  async function logout(){
-   const auth=headers();
+   const auth=headers();tried.current=true;
+   const clear=local&&hub?.profile?.role==="owner"?forgetLocal().catch(()=>setError("Could not clear device storage. Use Settings to forget saved sign-ins.")):Promise.resolve();
    session.current="";pending.current?.abort();pending.current=null;
    setHub(h=>h?{...h,profile:null}:undefined);setError("");
    try{
      const r=await fetch(url+"/api/logout",{method:"POST",headers:auth,signal:AbortSignal.timeout(4000)});
+     await clear;
      if(!r.ok)throw Error();
    }catch{setError("Signed out here. The server couldn’t confirm session removal.")}
  }
@@ -105,7 +133,8 @@ function App(){
  const profile=hub?.profile;
  const first=hub&&!hub.configured&&step===1;
  return <><header><div><b><Server/> Hostia <small className="alpha">ALPHA</small></b><span><LockKeyhole size={15}/> {remote?"HTTPS guest":offline?"Disconnected":sharing?"Sharing on":"Local dashboard"}</span><Hubs/><Help/></div></header>
- <main className={profile?"inside":""}>{(!profile||offline)&&<section><div><small>{hub?.configured?"ACCOUNT":"LOCAL SETUP"}</small>
+ <main className={profile?"inside":""}>
+ {profile&&receipt.startsWith("Signed in once.")&&<p role="status">{receipt}</p>}{(!profile||offline)&&<section><div><small>{hub?.configured?"ACCOUNT":"LOCAL SETUP"}</small>
  <h1>{profile?.name||"Local hub"}</h1></div>
  <div className="control"><Nearby/><span role="status">{receipt}</span><button type="button" disabled={checking} onClick={check}><RefreshCw size={15}/> {checking?"Checking…":"Check now"}</button></div></section>}
  {offline||!hub?<article className="waiting"><div><h2>{offline?"Hub unavailable":"Checking the hub…"}</h2><p>{offline||"Connecting to this PC."}</p></div></article>:
@@ -126,6 +155,8 @@ function App(){
  <label>Pairing code<input name="pairCode" autoComplete="off" spellCheck={false} placeholder="Leave blank if already paired" value={pairCode} onChange={e=>code(e.target.value)} maxLength={32}/></label>
  <p className="pairHelp">Verify the certificate fingerprint with the owner before signing in. New browsers need a one-time code from the owner. A paired browser still needs your password.</p>
  </>}
+ {local&&<label className="stayLocal"><input type="checkbox" name="stay"/>Stay signed in on this PC
+ <small>Owner only. Anyone using this profile can open the dashboard. Sign out to forget it.</small></label>}
  {!hub.configured&&<><p>Use at least 12 characters. Save this password somewhere safe. There’s no password reset yet.</p><label>Confirm password<input type="password" name="confirm" required autoComplete="new-password"/></label></>}</>}
  {error&&<p role="alert">{error}</p>}
  <section>{!first&&!hub.configured&&<button type="button" onClick={()=>{setStep(1);setError("")}}>Back</button>}

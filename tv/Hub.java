@@ -93,6 +93,7 @@ final class Hub {
         c.setSSLSocketFactory(tls);c.setInstanceFollowRedirects(false);c.setUseCaches(false);
         c.setConnectTimeout(7000);c.setReadTimeout(12000);
         c.setRequestProperty("Origin",origin);
+        c.setRequestProperty("X-Hostia-TV","1");
         c.setRequestProperty("Accept-Encoding","identity");
         if(!token.isEmpty())c.setRequestProperty("Authorization","Bearer "+token);
         if(!cookie.isEmpty())c.setRequestProperty("Cookie",cookie);
@@ -121,6 +122,7 @@ final class Hub {
                 try(OutputStream out=c.getOutputStream()){out.write(body.toString().getBytes("UTF-8"));}
             }
             int status=c.getResponseCode();
+            if(status==404&&path.equals("tv/request"))return new byte[0];
             if(status==204)return new byte[0];
             if(status!=200){
                 if(path.equals("cinema/compatible")){
@@ -129,7 +131,7 @@ final class Hub {
                     if(status==404)throw new Rejected("Update the hub to 0.41 or later and check folder access.");
                 }
                 if(path.equals("tv/start")&&(status==404||status==403))throw new Rejected("Use a local network hub on Hostia 0.38 or later. Manual sign-in still works.");
-                if(path.equals("tv/poll")&&status==410)throw new Rejected("That TV request ended. Open a new QR code.");
+                if(path.equals("tv/poll")&&status==410)throw new Rejected("Request denied, expired or cancelled. Check with the owner.");
                 if(status==429)throw new Rejected("Too many attempts. Wait a minute.");
                 if(path.equals("login"))throw new Rejected("Sign-in failed. Check the account, password, pairing code and authenticator.");
                 throw new Rejected("Access unavailable. Refresh Cinema or sign in again.",status==401||status==403);

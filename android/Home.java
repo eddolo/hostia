@@ -84,6 +84,13 @@ public class Home extends Activity {
         option("remind","Remind me after reboot");
         power=text("",14,green,6);
         text("The screen can turn off. Keeping the CPU awake uses extra power. After a restart, unlock your hub manually.",14,ink,6);
+        text("Cinema and Music",19,ink,24).setTypeface(Typeface.DEFAULT_BOLD);
+        text("Copy one video or song into this app’s Cinema folder. Anyone you share that folder with can play it. These copies use phone space outside hub encryption and backups. Keep your originals.",15,ink,6);
+        action("Import video or song",false,v->{
+            Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+            i.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"video/*","audio/*"});
+            try{startActivityForResult(i,8);}catch(Exception e){say("No file picker available.");}
+        });
         text("Camera backup",19,ink,24).setTypeface(Typeface.DEFAULT_BOLD);
         text("Copy photos from one folder into the private Phone camera album on this hub while it runs. Keep a separate copy off this phone.",15,ink,6);
         camera=text("",14,green,8);
@@ -97,7 +104,7 @@ public class Home extends Activity {
         text("Create a backup in the dashboard first. Save it off this phone before clearing data or uninstalling.",15,ink,6);
         action("Export latest backup",false,v->choose());
         action("Help & troubleshooting",false,v->startActivity(new Intent(this,Guide.class)));
-        text("Hostia 0.45.0   ·   Public alpha",13,green,20);
+        text("Hostia 0.47.0   ·   Public alpha",13,green,20);
         if(saved!=null && saved.getString("file")!=null)export=new File(data(),"Backups/"+saved.getString("file"));
     }
     protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);if(export!=null)b.putString("file",export.getName());}
@@ -140,8 +147,45 @@ public class Home extends Activity {
         startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
             .setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE,export.getName()),1);
     }
+    private void importMedia(Uri uri){
+        if(!"content".equals(uri.getScheme())){say("Choose a local media file.");return;}
+        new Thread(()->{
+            File temp=null;
+            try{
+                String name;
+                String column=android.provider.OpenableColumns.DISPLAY_NAME;
+                try(android.database.Cursor c=getContentResolver().query(uri,new String[]{column},null,null,null)){
+                    if(c==null||!c.moveToFirst())throw new IOException();
+                    name=c.getString(0);
+                }
+                if(name==null||name.length()>160||name.startsWith(".")||name.startsWith("$")||name.matches("(?s).*[\\\\/\\p{Cc}\\p{Cf}].*"))throw new IOException();
+                boolean song=name.matches("(?i).+\\.(mp3|m4a|aac|flac|ogg|opus|wav)");
+                if(!song&&!name.matches("(?i).+\\.(mp4|m4v|webm|mov|ogv|avi|mkv|mpg|mpeg|wmv|ts|m2ts|3gp|flv)"))throw new IOException();
+                File root=new File(getFilesDir(),"Cinema");
+                File dir=song?new File(root,"Music"):root;
+                if(!dir.isDirectory()&&!dir.mkdirs())throw new IOException();
+                File target=new File(dir,name);
+                if(target.exists()||!dir.getCanonicalFile().equals(target.getCanonicalFile().getParentFile()))throw new IOException();
+                temp=File.createTempFile(".import-",".part",dir);
+                try(InputStream in=getContentResolver().openInputStream(uri);OutputStream out=new FileOutputStream(temp)){
+                    if(in==null)throw new IOException();
+                    byte[] buf=new byte[131072];int n;long remaining=dir.getUsableSpace()-134217728L;
+                    while((n=in.read(buf))!=-1){remaining-=n;if(remaining<0)throw new IOException();out.write(buf,0,n);}
+                }
+                synchronized(Home.class){
+                    if(temp.length()==0||target.exists()||!temp.renameTo(target))throw new IOException();
+                }
+                temp=null;
+                runOnUiThread(()->say("Imported. Refresh Cinema on the dashboard."));
+            }catch(Exception e){runOnUiThread(()->say("Check the file type, duplicate name and free space."));}
+            finally{if(temp!=null)temp.delete();}
+        },"Cinema import").start();
+    }
     protected void onActivityResult(int req,int result,Intent intent){
         super.onActivityResult(req,result,intent);
+        if(req==8&&result==RESULT_OK&&intent!=null&&intent.getData()!=null){
+            importMedia(intent.getData());return;
+        }
         if(req==7 && result==RESULT_OK && intent!=null && intent.getData()!=null){
             Uri tree=intent.getData();
             new AlertDialog.Builder(this).setTitle("Enable automatic photo copies?")

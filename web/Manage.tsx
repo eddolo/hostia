@@ -10,6 +10,7 @@ import {Sites} from "./Sites";
 import "./sites.css";
 import {Internet} from "./Internet";
 import {Visibility} from "./Nearby";
+import {TVRequests} from "./TVRequests";
 import {Devices} from "./Devices";
 import {Chat} from "./Chat";
 import {Backups} from "./Backups";
@@ -108,6 +109,7 @@ export function Manage({logout,name,overview,url,user,role,auth,onNetwork,window
  const home=page==="Home",admin=owner&&(controls.includes(page)||page==="Control Centre");
  return <div className={"manage shell"+(home?" landing":"")} onKeyDown={e=>{if(e.key==="Escape"&&menu)expand(false)}}>
  <div className="identity"><div><small>{home?(owner?"YOUR HUB":"CONNECTED TO"):name}</small><h1>{home?name:page}</h1></div><div className="userBadge"><span>{user} · {role}</span><button onClick={logout}><LogOut size={15}/>Sign out</button></div></div>
+ {owner&&<TVRequests request={request}/>}
  <div className="switcher">
  <nav aria-label="Hub navigation">
  <button disabled={busy} aria-pressed={home&&!menu} onClick={()=>go("Home")}><House size={18}/>Home</button>

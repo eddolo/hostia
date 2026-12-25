@@ -131,6 +131,18 @@ with tempfile.TemporaryDirectory() as tmp:
         assert not api('cinema/progress',alex)
         assert video.read_bytes()==b'new'
         assert catalog(alex)['settings'] is None and tmp not in str(catalog(alex))
+        album=folder/'Music'/'Album'
+        album.mkdir(parents=True)
+        (album/'song.mp3').write_bytes(b'abc')
+        (album/'ignored.mp4').write_bytes(b'ab')
+        (folder/'unshared.mp3').write_bytes(b'ab')
+        Path(tmp,'outside.mp4').write_bytes(b'ab')
+        catalog(owner,True)
+        tracks=catalog(alex)['items']
+        track=next(f for f in tracks if f['name']=='song.mp3')
+        assert track['folder']=='Music/Album' and not any(f['name'] in ['ignored.mp4','unshared.mp3','outside.mp4'] for f in tracks)
+        song=api('cinema',alex,dict(source='disk',id=track['id']))
+        assert api('cinema/'+song,status=206)==b'ab'
         endpoint = 'cinema/folder'
         api(endpoint,alex,dict(action='disconnect',revision=0),403)
         api(endpoint,owner,dict(action='share',guest='unknown',revision=0),400)

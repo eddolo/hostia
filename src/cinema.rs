@@ -22,6 +22,7 @@ pub(super) fn party_movie(db:&Connection,p:&Principal,v:&Playback)->Result<(i64,
 
 const MISSING:Failure=(StatusCode::NOT_FOUND,"Video unavailable. Refresh Cinema.");
 fn metadata(db:&Connection,p:&Principal,m:&Movie)->Result<(&'static str,i64),Failure>{
+    if p.cinema_only()&&!matches!(m.source,Source::Disk){return Err(FORBIDDEN)}
     let (name,size)=match m.source{
         Source::Disk=>media::video(p,m.id)?,
         Source::Drive=>drive::video(db,p,m.id)?,
@@ -29,6 +30,10 @@ fn metadata(db:&Connection,p:&Principal,m:&Movie)->Result<(&'static str,i64),Fai
             |r|Ok((r.get(0)?,r.get(1)?))).optional().map_err(|_|INTERNAL)?.ok_or(MISSING)?
     };
     if size<=0{return Err(MISSING)}
+    Ok((mime(&name)?,size))
+}
+pub fn audio(name:&str)->bool{mime(name).is_ok_and(|m|m.starts_with("audio/"))}
+fn mime(name:&str)->Result<&'static str,Failure>{
     let mime=match name.rsplit_once('.').ok_or(MISSING)?.1.to_ascii_lowercase().as_str(){
         "mp4"|"m4v"=>"video/mp4","mov"=>"video/quicktime","webm"=>"video/webm",
         "mpg"|"mpeg"=>"video/mpeg","ts"|"m2ts"=>"video/mp2t",
@@ -38,7 +43,7 @@ fn metadata(db:&Connection,p:&Principal,m:&Movie)->Result<(&'static str,i64),Fai
         "flac"=>"audio/flac","ogg"|"opus"=>"audio/ogg","wav"=>"audio/wav",
         _=>return Err(MISSING)
     };
-    Ok((mime,size))
+    Ok(mime)
 }
 
 #[derive(Deserialize)]
@@ -51,6 +56,7 @@ pub struct SaveTitle { source:Source,id:i64,saved:bool }
 pub async fn save_title(State(h):State<Shared>,headers:HeaderMap,Json(c):Json<SaveTitle>)->Result<StatusCode,Failure>{
     let db=h.db.lock().map_err(|_|INTERNAL)?;
     let p=principal(&h,&headers)?;
+    if p.cinema_only()&&!matches!(c.source,Source::Disk){return Err(FORBIDDEN)}
     let drive=c.source.code();
     let sql=if c.saved{
         metadata(&db,&p,&Movie{source:c.source,id:c.id})?;
@@ -158,7 +164,7 @@ pub async fn remember(State(h):State<Shared>,headers:HeaderMap,Json(c):Json<Upda
 pub async fn clear(State(h):State<Shared>,headers:HeaderMap)->Result<StatusCode,Failure>{
     let db=h.db.lock().map_err(|_|INTERNAL)?;
     let p=principal(&h,&headers)?;
-    db.execute("DELETE FROM cinema_progress WHERE user=?1",[p.user]).map_err(|_|INTERNAL)?;
+    db.execute("DELETE FROM cinema_progress WHERE user=?1 AND (?2=0 OR drive=2)",params![p.user,p.cinema_only()]).map_err(|_|INTERNAL)?;
     Ok(StatusCode::NO_CONTENT)
 }
 

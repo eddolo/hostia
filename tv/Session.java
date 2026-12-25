@@ -42,7 +42,7 @@ final class Session {
             cipher.init(Cipher.DECRYPT_MODE,key(false),new GCMParameterSpec(128,Base64.decode(parts[0],Base64.NO_WRAP)));
             cipher.updateAAD((h.origin+"\n"+h.fingerprint+"\n"+user).getBytes(StandardCharsets.UTF_8));
             String token=new String(cipher.doFinal(Base64.decode(parts[1],Base64.NO_WRAP)),StandardCharsets.UTF_8);
-            if(!token.matches("[0-9a-f]{64}"))return false;
+            if(!token.matches("(?:tv-)?[0-9a-f]{64}"))return false;
             h.token=token;
         }catch(Exception e){return false;}
         org.json.JSONObject profile=h.get("status").optJSONObject("profile");

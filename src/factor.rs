@@ -28,7 +28,7 @@ fn digest(code:&str)->String{
     use sha2::{Digest,Sha256};
     format!("{:x}",Sha256::digest(code.as_bytes()))
 }
-fn enabled(db:&Connection,user:&str)->Result<bool,Failure>{
+pub fn enabled(db:&Connection,user:&str)->Result<bool,Failure>{
     db.query_row("SELECT EXISTS(SELECT 1 FROM factors WHERE user=?1 AND enabled=1)",[user],|r|r.get(0)).map_err(|_|INTERNAL)
 }
 
@@ -114,6 +114,7 @@ pub async fn change(State(h):State<Shared>,headers:HeaderMap,Json(input):Json<In
             }
             _=>return Err(STALE)
         }
+        if me.role=="owner"{db.execute("DELETE FROM local_devices",[]).map_err(|_|INTERNAL)?;}
         h.sessions.lock().map_err(|_|INTERNAL)?.retain(|id,p|p.user!=*user || id==token(&headers));
         info(&db,user)
     }).await.map_err(|_|INTERNAL)?

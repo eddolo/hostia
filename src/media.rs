@@ -24,7 +24,7 @@ pub struct Listing {settings:Option<Settings>,configured:bool,online:bool,partia
 struct Item {compatible:bool,id:i64,name:String,folder:String,size:i64,cover:bool,description:Option<String>}
 
 #[derive(Serialize)]
-struct Settings {compatible:bool,native:bool, path:Option<String>, people:Vec<String>,revision:u64}
+struct Settings {phone:bool,compatible:bool,native:bool, path:Option<String>, people:Vec<String>,revision:u64}
 fn allowed(p:&Principal,l:&StateData)->bool{
     (p.role=="owner"&&!p.remote)||l.guest.as_ref()==Some(&p.user)
 }
@@ -70,7 +70,7 @@ fn checked(path:&Path)->Option<(File,i64,i64)>{
         if info.nlink()!=1 || info.dev()!=before.dev() || info.ino()!=before.ino(){return None}
         hash.update(info.dev().to_be_bytes());hash.update(info.ino().to_be_bytes());
     }
-    #[cfg(target_os="linux")]{
+    #[cfg(any(target_os="linux",target_os="android"))]{
         use std::os::fd::AsRawFd;
         if fs::read_link(format!("/proc/self/fd/{}",file.as_raw_fd())).ok()?!=path{return None}
     }
@@ -143,7 +143,10 @@ fn scan(raw:&Path,storage:&Path,stamps:&mut Stamps)->Index{
                 if depth<12{stack.push((path,depth+1))}else{out.partial=true}
                 continue
             }
-            let Some(caption)=kind(&name) else{continue};
+            let caption=if dir.strip_prefix(&root).ok().and_then(|p|p.iter().next()).and_then(|p|p.to_str()).is_some_and(|s|s.eq_ignore_ascii_case("Music")){
+                if !cinema::audio(&name){continue}
+                false
+            }else if let Some(c)=kind(&name){c}else{continue};
             if caption&&meta.len()>1048576{continue}
             let Some((_,id,size))=checked(&path) else{out.partial=true;continue};
             let folder=dir.strip_prefix(&root).unwrap().to_string_lossy().replace('\\',"/");
@@ -153,7 +156,7 @@ fn scan(raw:&Path,storage:&Path,stamps:&mut Stamps)->Index{
     out
 }
 pub fn start(storage:&Path,db:&Connection)->rusqlite::Result<()>{
-    if !cfg!(any(windows,target_os="linux")){return Ok(())}
+    if !cfg!(any(windows,target_os="linux",target_os="android")){return Ok(())}
     db.execute_batch("CREATE TABLE IF NOT EXISTS cinema_link(id INTEGER PRIMARY KEY CHECK(id=1),path TEXT,guest TEXT,marker TEXT)")?;
     let saved=db.query_row("SELECT path,guest,marker FROM cinema_link WHERE id=1",[],
         |r|Ok((r.get::<_,Option<String>>(0)?,r.get::<_,Option<String>>(1)?,r.get::<_,String>(2)?))).optional()?;
@@ -179,7 +182,7 @@ pub fn start(storage:&Path,db:&Connection)->rusqlite::Result<()>{
             let mut stamps=Vec::new();
             let mut next=root.map(|path|scan(&path,&l.storage,&mut stamps)).unwrap_or_default();
             // A subtitle must have a companion video in the same directory.
-            let stems:std::collections::HashSet<_>=next.entries.values().filter(|e|!e.caption)
+            let stems:std::collections::HashSet<_>=next.entries.values().filter(|e|!e.caption&&!cinema::audio(&e.name))
                 .map(|e|(&e.folder,e.name.rsplit_once('.').unwrap().0.to_lowercase()))
                 .map(|(folder,name)|(folder.clone(),name)).collect();
             next.entries.retain(|_,e|{
@@ -276,7 +279,7 @@ pub async fn list(State(h):State<Shared>,headers:HeaderMap,axum::extract::Query(
     if p.role=="owner"&&!p.remote{
         let mut q=db.prepare("SELECT user FROM people WHERE enabled=1 ORDER BY user").map_err(|_|INTERNAL)?;
         let people=q.query_map([],|r|r.get(0)).map_err(|_|INTERNAL)?.collect::<rusqlite::Result<Vec<String>>>().map_err(|_|INTERNAL)?;
-        result.settings=Some(Settings{compatible:compat::enabled(),native:cfg!(windows),people,revision:state.revision,
+        result.settings=Some(Settings{phone:cfg!(target_os="android"),compatible:compat::enabled(),native:cfg!(any(windows,target_os="android")),people,revision:state.revision,
             path:state.root.as_ref().map(|s|s.to_string_lossy().into_owned())});
         result.guest=state.guest.clone();
     }
@@ -288,7 +291,7 @@ pub async fn list(State(h):State<Shared>,headers:HeaderMap,axum::extract::Query(
     let compatible=compat::enabled();
     for e in index.entries.values(){
         let (cover,description)=q.query_row([e.id],|r|Ok((r.get(0)?,r.get(1)?))).map_err(|_|INTERNAL)?;
-        result.items.push(Item{compatible,id:e.id,folder:e.folder.clone(),name:e.name.clone(),size:e.size,cover,description});
+        result.items.push(Item{compatible:compatible&&!cinema::audio(&e.name),id:e.id,folder:e.folder.clone(),name:e.name.clone(),size:e.size,cover,description});
     }
     result.items.sort_by(|a,b|(&a.folder,&a.name).cmp(&(&b.folder,&b.name)));
     Ok(Json(result))
@@ -353,7 +356,12 @@ pub async fn configure(State(h):State<Shared>,headers:HeaderMap,Json(change):Jso
                 let Some(path)=picked else{return Ok(StatusCode::NO_CONTENT)};
                 path
             };
-            #[cfg(not(windows))]
+            #[cfg(target_os="android")]
+            let path={
+                if change.path.is_some(){return Err(INVALID)}
+                std::env::var_os("HOSTIA_MEDIA_DIR").map(PathBuf::from).ok_or(INVALID)?
+            };
+            #[cfg(not(any(windows,target_os="android")))]
             let path=PathBuf::from(change.path.ok_or(INVALID)?);
             let path=tokio::task::spawn_blocking(move||{
                 let root=directory(&path,&l.storage).ok_or(INVALID)?;

@@ -78,6 +78,9 @@ pub(crate) fn snapshot(dir:&Path,daily:bool,key:Option<&vault::Key>)->Result<(),
         }
         Backup::new(&src,&mut target).map_err(|_|FAILED)?.run_to_completion(512,Duration::from_millis(5),None).map_err(|_|FAILED)?;
         // Completed backups must not restore a listener key or a remembered session.
+        if target.table_exists(None,"local_devices").map_err(|_|FAILED)?{
+            target.execute_batch("PRAGMA secure_delete=ON; DELETE FROM local_devices;").map_err(|_|FAILED)?;
+        }
         if target.table_exists(None,"home_viewers").map_err(|_|FAILED)?{
             target.execute_batch("PRAGMA secure_delete=ON; DELETE FROM home_viewers;").map_err(|_|FAILED)?;
         }
