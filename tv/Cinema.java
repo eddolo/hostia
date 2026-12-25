@@ -435,26 +435,46 @@ public final class Cinema extends Activity {
         if(page==GRID&&!paused)browser.postDelayed(poll,6000);
     }
     private android.media.AudioTrack castSound;
+    private long samplesWritten;
+    private volatile int soundQueue,correction;
     private void stopSound(){
+        samplesWritten=0;soundQueue=0;
         if(castSound!=null){try{castSound.pause();castSound.flush();}catch(Exception ignored){}castSound.release();castSound=null;}
     }
-    private void tabSound(byte[] bytes,int n){
+    private void tabSound(byte[] bytes){
         try{
+            if(castSound!=null){
+                long played=castSound.getPlaybackHeadPosition()&0xffffffffL;
+                if(played>0&&samplesWritten-played>Math.max(3840,castSound.getBufferSizeInFrames()-512))stopSound();
+            }
             if(castSound==null){
                 int size=android.media.AudioTrack.getMinBufferSize(24000,4,2);
                 if(size<0)return;
-                castSound=new android.media.AudioTrack(3,24000,4,2,Math.max(size,24000),android.media.AudioTrack.MODE_STREAM);
+                castSound=new android.media.AudioTrack(3,24000,4,2,Math.max(size,6144),android.media.AudioTrack.MODE_STREAM);
                 castSound.play();
             }
-            castSound.write(bytes,8,n,android.media.AudioTrack.WRITE_NON_BLOCKING);
+            int n=castSound.write(bytes,0,bytes.length,android.media.AudioTrack.WRITE_NON_BLOCKING);
+            if(n<0){stopSound();return;}
+            samplesWritten+=n/2;
+            soundQueue=(int)Math.max(0,(samplesWritten-(castSound.getPlaybackHeadPosition()&0xffffffffL))/24);
         }catch(Exception ignored){stopSound();}
+    }
+    private void audioOptions(){
+        String desc=correction==0?"Automatic":(correction>0?"Picture delayed ":"Sound delayed ")+Math.abs(correction)+" ms";
+        pointerMenu=new AlertDialog.Builder(this).setTitle("Cast sync · "+desc)
+            .setItems(new String[]{"Sound is late · delay picture 50 ms","Sound is early · delay sound 50 ms","Reset to automatic","Done"},(d,i)->{
+                if(i==3)return;
+                correction=i==2?0:Math.max(-500,Math.min(500,correction+(i==0?50:-50)));
+                prefs.edit().putInt("castSync",correction).apply();stopSound();
+                Toast.makeText(this,correction==0?"Automatic sync":(correction>0?"Picture delayed ":"Sound delayed ")+Math.abs(correction)+" ms",Toast.LENGTH_SHORT).show();
+            }).show();
     }
     private RemoteBrowser remoteBrowser;
     private String receiver;
     private boolean mirroring;
     private boolean pointer,heldPointer;
     private int cursorX=640,cursorY=360;
-    private long moveTime;
+    private long moveTime,scrollTime;
     private Dialog pointerMenu;
     private void pointerMode(boolean on){
         if(pointer==on)return;
@@ -476,11 +496,12 @@ public final class Cinema extends Activity {
         });
     }
     private void pointerOptions(){
-        String[] labels={"Play / Pause","Back 10 seconds","Forward 10 seconds","Mute / Unmute","Scroll up","Scroll down","Centre pointer","Hide pointer","Fill selected search box","End Cast"};
+        String[] labels={"Play / Pause","Back 10 seconds","Forward 10 seconds","Mute / Unmute","Scroll up","Scroll down","Centre pointer","Hide pointer","Fill selected search box","Audio sync","End Cast"};
         String[] ops={"play","previous10","next10","mute","up","down","move","hide"};
         pointerMenu=new AlertDialog.Builder(this).setTitle("Hostia · Shared page")
             .setItems(labels,(d,i)->{
-                if(i==9){endCast();return;}
+                if(i==10){endCast();return;}
+                if(i==9){audioOptions();return;}
                 if(i==8){
                     EditText field=new EditText(this);field.setSingleLine(true);field.setSaveEnabled(false);
                     field.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(120)});
@@ -512,6 +533,10 @@ public final class Cinema extends Activity {
                     int step=repeat>9?48:repeat>0?22:9;
                     if(key==KeyEvent.KEYCODE_DPAD_LEFT)cursorX=Math.max(0,cursorX-step);
                     if(key==KeyEvent.KEYCODE_DPAD_RIGHT)cursorX=Math.min(1279,cursorX+step);
+                    if(repeat>0&&(key==KeyEvent.KEYCODE_DPAD_UP&&cursorY==0||key==KeyEvent.KEYCODE_DPAD_DOWN&&cursorY==719)){
+                        if(e.getEventTime()-scrollTime>260){scrollTime=e.getEventTime();mirrorSend(cursorY==0?"up":"down","");}
+                        return true;
+                    }
                     if(key==KeyEvent.KEYCODE_DPAD_UP)cursorY=Math.max(0,cursorY-step);
                     if(key==KeyEvent.KEYCODE_DPAD_DOWN)cursorY=Math.min(719,cursorY+step);
                     mirrorSend("move","");
@@ -521,21 +546,23 @@ public final class Cinema extends Activity {
         }
         String action;
         switch(key){
-        case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:case KeyEvent.KEYCODE_DPAD_CENTER:action="play";break;
+        case KeyEvent.KEYCODE_MEDIA_PLAY:case KeyEvent.KEYCODE_MEDIA_PAUSE:case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:case KeyEvent.KEYCODE_DPAD_CENTER:action="play";break;
         case KeyEvent.KEYCODE_DPAD_LEFT:case KeyEvent.KEYCODE_MEDIA_REWIND:action=pointer?"up":"previous10";break;
         case KeyEvent.KEYCODE_DPAD_RIGHT:case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD:action=pointer?"down":"next10";break;
         case KeyEvent.KEYCODE_DPAD_UP:action="up";break;
         case KeyEvent.KEYCODE_DPAD_DOWN:action="down";break;
-        case KeyEvent.KEYCODE_MENU:action="mute";break;
+        case KeyEvent.KEYCODE_MENU:
+            if(down&&repeat==0)pointerMenu=new AlertDialog.Builder(this).setTitle("Hostia Cast").setItems(new String[]{"Audio sync","Mute / Unmute","End Cast"},(d,i)->{if(i==0)audioOptions();else if(i==1)mirrorSend("mute","");else endCast();}).show();
+            return true;
         default:return false;
         }
-        if(down&&repeat==0)mirrorSend(action,"");
+        if(down&&(repeat==0||((action.equals("up")||action.equals("down"))&&repeat%5==0)))mirrorSend(action,"");
         return true;
     }
     private void endCast(){
         stopSound();
         if(remoteBrowser!=null){remoteBrowser.release();remoteBrowser=null;}
-        Hub source=hub;String path=receiver;receiver=null;mirroring=false;pointerMode(false);
+        Hub source=hub;String path=receiver;receiver=null;mirroring=false;pointerMode(false);if(pointerMenu!=null){pointerMenu.dismiss();pointerMenu=null;}
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if(path!=null)tasks.execute(()->{try{source.fetch(path,new JSONObject());}catch(Exception ignored){}});
         grid();
@@ -558,12 +585,13 @@ public final class Cinema extends Activity {
                     if(revision!=id)return;
                     receiver=path;code.setText("Ready · "+username+" · no Cast code needed");
                     getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-                    pollCast(id,source,path,new ImageView(this));
+                    correction=prefs.getInt("castSync",0);
+                    pollCast(id,source,path,new ImageView(this),new CastTiming(),Integer.MIN_VALUE);
                 });
             }catch(Exception e){runOnUiThread(()->{if(revision==id)code.setText("Use hub 0.45 or later with paired home sharing.");});}
         });
     }
-    private void pollCast(int id,Hub source,String path,ImageView view){
+    private void pollCast(int id,Hub source,String path,ImageView view,CastTiming timing,int previousCorrection){
         if(revision!=id||paused)return;
         tasks.execute(()->{
             try{
@@ -573,17 +601,27 @@ public final class Cinema extends Activity {
                 int pcm=data.length>=8&&(usePointer||java.nio.ByteBuffer.wrap(data).getInt()==0x48544131)?java.nio.ByteBuffer.wrap(data).getInt(4):-1;
                 if(pcm< -1||pcm>24000||pcm>=0&&(pcm%2!=0||pcm+8>=data.length))throw new Exception();
                 int offset=interactive?4:pcm<0?0:8+pcm;
+                int adjust=correction;
+                if(adjust!=previousCorrection)timing.reset(adjust);
+                long now=SystemClock.elapsedRealtime();
+                timing.put(data,offset,pcm,now,soundQueue);
+                CastTiming.Frame picture=timing.picture(now);
+                ArrayList<byte[]> sounds=new ArrayList<>();
+                for(byte[] audio=timing.sound(now);audio!=null;audio=timing.sound(now))sounds.add(audio);
                 Bitmap frame=null;
-                if(data.length>0){
+                if(picture!=null){
+                    byte[] jpeg=picture.data;
                     BitmapFactory.Options size=new BitmapFactory.Options();size.inJustDecodeBounds=true;
-                    BitmapFactory.decodeByteArray(data,offset,data.length-offset,size);
+                    BitmapFactory.decodeByteArray(jpeg,picture.offset,jpeg.length-picture.offset,size);
                     if(size.outWidth<1||size.outHeight<1||size.outWidth>1280||size.outHeight>720)throw new Exception();
-                    frame=BitmapFactory.decodeByteArray(data,offset,data.length-offset);
+                    frame=BitmapFactory.decodeByteArray(jpeg,picture.offset,jpeg.length-picture.offset);
                     if(frame==null)throw new Exception();
                 }
                 Bitmap next=frame;
                 runOnUiThread(()->{
                     if(revision!=id)return;
+                    if(adjust==correction)for(byte[] audio:sounds)tabSound(audio);
+                    if(data.length>0&&!interactive){mirroring=true;pointerMode(usePointer);}
                     if(next!=null){
                         if(interactive){
                             if(remoteBrowser==null){
@@ -592,13 +630,11 @@ public final class Cinema extends Activity {
                             }
                             remoteBrowser.setImageBitmap(next);
                         }else{
-                        mirroring=true;pointerMode(usePointer);
                         if(view.getParent()==null){view.setBackgroundColor(Color.BLACK);setContentView(view);}
-                        if(pcm>0)tabSound(data,pcm);
                         view.setImageBitmap(next);
                         }
                     }
-                    browser.postDelayed(()->pollCast(id,source,path,view),remoteBrowser==null&&view.getParent()==null?350:remoteBrowser!=null?35:next==null?10:1);
+                    browser.postDelayed(()->pollCast(id,source,path,view,timing,adjust),!mirroring&&remoteBrowser==null?350:remoteBrowser!=null?35:data.length==0?8:1);
                 });
             }catch(Exception e){runOnUiThread(()->{
                 if(revision==id){endCast();Toast.makeText(this,"Cast ended. Open Cast again to reconnect.",Toast.LENGTH_LONG).show();}

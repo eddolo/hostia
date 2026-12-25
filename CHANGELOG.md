@@ -1,5 +1,9 @@
 # Release history
 
+## TV 0.1.16
+
+Cast uses queued sound to time pictures. Press Menu for audio sync options. Hold Up or Down at the edge to scroll in pointer mode.
+
 ## TV 0.1.15
 
 With hub 0.51.0 preview and Cast Remote 0.2.0, use Page pointer for navigation on an approved browser page. Older hubs continue to work with their existing controls.
