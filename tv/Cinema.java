@@ -103,10 +103,16 @@ public final class Cinema extends Activity {
         panel.addView(e,new LinearLayout.LayoutParams(-1,dp(46)));return e;
     }
     private Hub.Stream preview;
+    private ImageView driveMark(){
+        ImageView mark=new ImageView(this);
+        mark.setImageResource(R.drawable.drives);
+        return mark;
+    }
     private void layout(int state,String title){
         if(lounge!=null){lounge.endTrailer();browser.removeCallbacks(lounge.motionStart);browser.removeCallbacks(lounge.fetchArt);lounge=null;}
         scanningPoster=false;attempted.clear();
         if(preview!=null){preview.close();preview=null;}
+        if(page==MUSIC){if(status!=null)status.removeCallbacks(tickAudio);musicDesk=null;status=null;}
         revision++;page=state;
         panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(dp(36),dp(21),dp(36),dp(18));panel.setBackgroundColor(BG);
@@ -115,7 +121,11 @@ public final class Cinema extends Activity {
             ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);
             scroll.setBackgroundColor(BG);scroll.addView(panel);setContentView(scroll);
         }
-        if(state!=GRID)line("▶   H O S T I A    /    "+(state==DETAIL?"C I N E M A":"T V"),14,MINT);
+        if(state!=GRID){
+            LinearLayout brand=row();
+            brand.addView(driveMark(),new LinearLayout.LayoutParams(dp(22),dp(22)));
+            brand.addView(text("   H O S T I A    /    "+(state==DETAIL?"C I N E M A":"T V"),14,MINT));
+        }
         if(!title.isEmpty())line(title,27,TEXT);
         message=text("",15,0xffffc497);message.setVisibility(View.GONE);panel.addView(message);
     }
@@ -373,7 +383,7 @@ public final class Cinema extends Activity {
         });
     }
     private void logout(){
-        stopAudio();playlist.clear();album=musicQuery=musicError="";offset=0;repeatSong=likedOnly=false;status=null;
+        stopAudio();playlist.clear();lastFolder=folder=album=musicQuery=musicError="";offset=0;repeatSong=likedOnly=false;status=null;
         featured=null;backdrop=null;queue=null;retain="";cards=null;poster=null;
         if(player!=null){player.finish(false);player=null;}
         prefs.edit().remove("session").apply();
@@ -642,12 +652,80 @@ public final class Cinema extends Activity {
         });
     }
     private String folder="";
+    private String lastFolder="";
     private void folders(){
-        layout(DETAIL,"Folders");selected=null;
-        TreeSet<String> labels=new TreeSet<>();
-        for(Film f:library.all)labels.add(f.folder.isEmpty()?"Linked folder":f.folder);
-        button(row(),"All videos",()->filter(0)).requestFocus();
-        for(String label:labels)button(row(),label,()->{folder=label;filter(3);});
+        Map<String,Integer> labels=new TreeMap<>();
+        for(Film f:library.all){
+            String path=f.folder.isEmpty()?"Linked folder":f.folder;
+            labels.put(path,labels.getOrDefault(path,0)+1);
+        }
+        collections(labels,false);
+    }
+    private void collections(Map<String,Integer> labels,boolean episodes){
+        layout(DETAIL,"");selected=null;showingSettings=false;
+        panel.removeAllViews();panel.setPadding(dp(28),0,dp(28),dp(18));
+        String heading=episodes?"Series":"Folders";
+        libraryHeader(heading,28);panel.addView(message);
+        LinearLayout top=row();
+        TextView title=text(heading,28,TEXT);title.setTypeface(Typeface.DEFAULT_BOLD);
+        top.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+        TextView all=button(top,episodes?"All episodes":"All videos",()->{
+            if(episodes){seriesFilter="";filter(5);}else{lastFolder="";filter(4);}
+        });
+        if(labels.isEmpty())line(episodes?"Name episodes like Coast S01E02 to group them by season.":"Add videos to your linked Cinema folder to see them here.",16,MUTED);
+        View chosen=all;
+        int col=0;
+        LinearLayout line=null;
+        for(String path:labels.keySet()){
+            if(col++%3==0)line=row();
+            LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);
+            card.setPadding(dp(16),dp(13),dp(16),dp(13));
+            int[] colors={0xff223661,0xff244940,0xff483052,0xff254356,0xff533636,0xff39426a};
+            GradientDrawable backdrop=new GradientDrawable(GradientDrawable.Orientation.TR_BL,
+                new int[]{colors[(col-1)%colors.length],0xff12191e});
+            backdrop.setCornerRadius(dp(12));card.setBackground(backdrop);
+            LinearLayout info=new LinearLayout(this);info.setGravity(Gravity.CENTER_VERTICAL);
+            card.addView(info);
+            View icon=new View(this){
+                protected void onDraw(Canvas c){
+                    Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);paint.setColor(MINT);
+                    c.scale(getWidth()/32f,getHeight()/28f);
+                    if(episodes){
+                        c.drawRoundRect(4,0,28,3,1,1,paint);c.drawRoundRect(0,6,32,27,3,3,paint);
+                        Path play=new Path();play.moveTo(12,11);play.lineTo(22,16);play.lineTo(12,22);play.close();
+                        paint.setColor(BG);c.drawPath(play,paint);
+                    }else{
+                        c.drawRoundRect(0,2,14,14,3,3,paint);c.drawRoundRect(0,6,32,26,3,3,paint);
+                        paint.setColor(0xff56b8a8);c.drawRect(0,9,32,11,paint);
+                    }
+                }
+            };
+            info.addView(icon,new LinearLayout.LayoutParams(dp(30),dp(27)));
+            String unit=episodes?"episode":"video";
+            TextView count=text(labels.get(path)+" "+unit+(labels.get(path)==1?"":"s"),14,MUTED);
+            count.setGravity(Gravity.END);info.addView(count,new LinearLayout.LayoutParams(0,-2,1));
+            int split=Math.max(path.lastIndexOf('/'),path.lastIndexOf((char)92));
+            TextView name=text(path.substring(split+1),18,TEXT);name.setTypeface(Typeface.DEFAULT_BOLD);
+            TextView parent=text(episodes?"Series":split<0?"Cinema":path.substring(0,split),13,MUTED);
+            for(TextView t:new TextView[]{parent,name}){
+                t.setSingleLine();t.setEllipsize(android.text.TextUtils.TruncateAt.MARQUEE);
+                card.addView(t,new LinearLayout.LayoutParams(-1,-2));
+            }
+
+            card.setFocusable(true);card.setClickable(true);
+            card.setOnFocusChangeListener((v,on)->{
+                GradientDrawable frame=box(0x1894f4d4);
+                if(on)frame.setStroke(dp(2),MINT);
+                v.setForeground(on?frame:null);name.setSelected(on);parent.setSelected(on);
+            });
+            card.setOnClickListener(v->{
+                if(episodes){seriesFilter=path;filter(5);}else{lastFolder=folder=path;filter(3);}
+            });
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(dp(4),dp(5),dp(4),dp(5));line.addView(card,lp);
+            if(path.equals(episodes?seriesFilter:lastFolder))chosen=card;
+        }
+        while(col%3!=0){line.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));col++;}
+        chosen.setFocusableInTouchMode(true);chosen.requestFocus();
     }
     private ImageView backdrop;
     private TextView heroName,heroMeta,heroGroup;
@@ -707,21 +785,10 @@ public final class Cinema extends Activity {
         if(readySong&&radio.isPlaying())radio.pause();
         updateAudio();
     }
+    private float songVolume=1;
     private void updateAudio(){
-        if(page!=MUSIC||status==null)return;
-        String now=playlist.isEmpty()?"Choose a song":playlist.get(at).name;
-        if(!musicError.isEmpty())now=musicError;
-        else if(readySong){
-            int t=radio.getCurrentPosition()/1000,d=Math.max(0,radio.getDuration()/1000);
-            now=(radio.isPlaying()?"Playing   ·   ":"Paused   ·   ")+String.format(Locale.ROOT,"%d:%02d / %d:%02d   ·   ",t/60,t%60,d/60,d%60)+playlist.get(at).folder;
-        }else if(!playlist.isEmpty())now="Opening   ·   "+now;
-        songTitle.setText(playlist.isEmpty()?"Music":playlist.get(at).name);
-        sleeve.invalidate();
-        if(playSong!=null)playSong.setText(readySong&&radio.isPlaying()?"Pause":"Play");
-        songProgress.setMax(readySong?Math.max(1,radio.getDuration()):1);
-        songProgress.setProgress(readySong?radio.getCurrentPosition():0);
-        upNext.setText(playlist.isEmpty()?"Select a track to create a queue":at+1<playlist.size()?"Next    ·    "+playlist.get(at+1).name:"End of queue");
-        status.setText(now);
+        if(page!=MUSIC||status==null||musicDesk==null)return;
+        musicDesk.refreshPlayer();
         status.removeCallbacks(tickAudio);
         if(readySong&&radio.isPlaying())status.postDelayed(tickAudio,1000);
     }
@@ -749,7 +816,7 @@ public final class Cinema extends Activity {
                         radio.setOnErrorListener((m,a,b)->{if(m==radio)musicFail();return true;});
                         radio.setOnPreparedListener(m->{
                             if(m!=radio)return;
-                            readySong=true;m.setLooping(repeatSong);
+                            readySong=true;m.setVolume(songVolume,songVolume);m.setLooping(repeatSong);
                             if(startSong&&!paused&&page!=PLAYER)m.start();
                             updateAudio();
                         });
@@ -768,113 +835,368 @@ public final class Cinema extends Activity {
         if(!readySong){if(!playlist.isEmpty())tune(at);return;}
         if(radio.isPlaying())pauseAudio();else{startSong=true;radio.start();updateAudio();}
     }
-    private ProgressBar songProgress;
-    private TextView songTitle,playSong,upNext;
-    private View sleeve;
-    private LinearLayout controls(LinearLayout left){
-        LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
-        left.addView(row,new LinearLayout.LayoutParams(-1,-2));return row;
+    private TextView libraryHeader(String selectedTab,int existingPadding){
+        LinearLayout top=row();
+        int width=getResources().getConfiguration().screenWidthDp;
+        int margin=Math.max(0,width/32-existingPadding);
+        top.setPadding(dp(margin),0,dp(margin),0);
+        top.setLayoutParams(new LinearLayout.LayoutParams(-1,dp(width<960?49:66)));
+        int font=width<900?13:width<1100?15:18;
+        top.addView(driveMark(),new LinearLayout.LayoutParams(dp(font+10),dp(font+10)));
+        top.addView(new View(this),new LinearLayout.LayoutParams(dp(6),1));
+        TextView brand=text("Hostia ",font+5,TEXT);brand.setTypeface(Typeface.DEFAULT_BOLD);top.addView(brand);
+        top.addView(text("Cinema",font,TEXT),new LinearLayout.LayoutParams(0,-2,1));
+        String[] titles={"Home","Movies","Series","Folders","Music","Search","More"};
+        Runnable[] open={()->filter(0),()->filter(4),this::series,this::folders,this::music,()->{if(page==MUSIC&&musicDesk!=null)musicDesk.searchSongs();else search();},this::more};
+        TextView home=null;
+        for(int i=0;i<titles.length;i++){
+            if(i==5)top.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));
+            TextView tab=text(titles[i],font,TEXT);tab.setTypeface(Typeface.DEFAULT_BOLD);
+            tab.setGravity(Gravity.CENTER);tab.setSingleLine();tab.setFocusable(true);
+            if(i==0)home=tab;
+            Runnable target=open[i];
+            tab.setOnClickListener(v->target.run());
+            tab.setOnFocusChangeListener((v,on)->{
+                GradientDrawable outline=box(0x1894f4d4);outline.setStroke(dp(2),MINT);
+                v.setForeground(on?outline:null);
+            });
+            if(selectedTab.equals(titles[i])){
+                tab.setTextColor(MINT);
+                tab.setBackground(new InsetDrawable(box(MINT),0,dp(font+19),0,0));
+            }
+            tab.setPadding(dp(font*2/3),0,dp(font*2/3),0);
+            top.addView(tab,new LinearLayout.LayoutParams(-2,dp(font+22)));
+        }
+        return home;
     }
+    private MusicDesk musicDesk;
     private void music(){
         layout(MUSIC,"");
-        LinearLayout split=row();
-        split.setLayoutParams(new LinearLayout.LayoutParams(-1,dp(getResources().getConfiguration().screenHeightDp-75)));
-        LinearLayout left=new LinearLayout(this);left.setOrientation(LinearLayout.VERTICAL);left.setGravity(Gravity.CENTER);
-        left.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff323783,0xff132f4b,0xff0b1924}));
-        split.addView(left,new LinearLayout.LayoutParams(0,-1,38));
-        ScrollView scroll=new ScrollView(this);
-        split.addView(scroll,new LinearLayout.LayoutParams(0,-1,62));
-        panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(dp(16),0,0,0);
-        scroll.addView(panel);
-        TextView heading=text("N O W   P L A Y I N G",13,MINT);
-        heading.setGravity(Gravity.CENTER);left.addView(heading);
-        sleeve=new View(this){
-            protected void onDraw(android.graphics.Canvas c){
-                float w=getWidth(),h=getHeight(),side=Math.min(w,h)*.9f;
-                c.translate((w-side)/2,(h-side)/2);c.scale(side/100,side/100);
-                android.graphics.Paint brush=new android.graphics.Paint(1);
-                float hue=playlist.isEmpty()?230:Math.abs(playlist.get(at).name.hashCode()%360);
-                brush.setShader(new android.graphics.LinearGradient(0,0,100,100,Color.HSVToColor(new float[]{hue,.75f,1}),Color.HSVToColor(new float[]{(hue+90)%360,.66f,1}),android.graphics.Shader.TileMode.CLAMP));
-                c.drawRoundRect(0,0,100,100,5,5,brush);brush.setShader(null);
-                for(int i=38;i>9;i--){brush.setColor(i%3==0?0xff2b2e44:0xff101525);c.drawCircle(58,45,i,brush);}
-                brush.setColor(0xffffaf72);c.drawCircle(58,45,10,brush);
-                brush.setColor(BG);c.drawCircle(58,45,2,brush);
-            }
-        };
-        left.addView(sleeve,new LinearLayout.LayoutParams(-1,0,1));
-        songTitle=text("",21,TEXT);songTitle.setTypeface(Typeface.DEFAULT_BOLD);
-        status=text("",14,MINT);upNext=text("",13,MUTED);
-        for(TextView label:new TextView[]{songTitle,status,upNext}){
-            label.setSingleLine();label.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            label.setPadding(dp(12),dp(3),dp(12),dp(3));label.setGravity(Gravity.CENTER);
+        panel.removeAllViews();panel.setPadding(0,0,0,0);
+        ((ViewGroup)panel.getParent()).removeView(panel);
+        setContentView(panel);
+        musicDesk=new MusicDesk();
+        musicDesk.build();
+    }
+    private final class MusicDesk {
+        final int surface=0xff121619,base=0xff060d0f,accent=0xff94f4d4;
+        final List<Film> list=new ArrayList<>();
+        final Map<String,LinearLayout> entries=new HashMap<>();
+        final Map<String,TextView> songTitles=new HashMap<>();
+        final Map<String,Integer> groups=new TreeMap<>(String.CASE_INSENSITIVE_ORDER.thenComparing(Comparator.naturalOrder()));
+        final String heading=likedOnly?"Liked songs":album.isEmpty()?"All tracks":clean(album);
+        final float unit=Math.min(getResources().getDisplayMetrics().widthPixels/1280f,
+                getResources().getDisplayMetrics().heightPixels/690f);
+        LinearLayout queue,now,dock;
+        View chosenFolder;
+        TextView play,elapsed,duration;
+        Timeline progress;
+        Film displayed;
+        int cursor=-1;
+        String clean(String name){
+            int split=Math.max(name.lastIndexOf('/'),name.lastIndexOf((char)92));
+            return name.substring(split+1).replace('_',' ');
         }
-        left.addView(songTitle);left.addView(status);
-        songProgress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
-        songProgress.setProgressTintList(android.content.res.ColorStateList.valueOf(MINT));
-        songProgress.setPadding(dp(25),0,dp(25),0);left.addView(songProgress,new LinearLayout.LayoutParams(-1,dp(14)));
-        LinearLayout nav=controls(left);
-        button(nav,"Previous",()->tune(at-1));
-        playSong=button(nav,"Play",this::toggleSong);
-        button(nav,"Next",()->tune(at+1));
-        LinearLayout seek=controls(left);
-        button(seek,"−15s",()->{if(readySong){radio.seekTo(Math.max(0,radio.getCurrentPosition()-15000));status.postDelayed(tickAudio,200);}});
-        button(seek,repeatSong?"Repeat on":"Repeat off",()->{repeatSong=!repeatSong;if(readySong)radio.setLooping(repeatSong);music();});
-        button(seek,"+15s",()->{if(readySong){radio.seekTo(Math.min(radio.getDuration(),radio.getCurrentPosition()+15000));status.postDelayed(tickAudio,200);}});
-        left.addView(upNext);
-        line("Your library",25,TEXT);
-        List<Film> list=new ArrayList<>();
-        Set<String> groups=new TreeSet<>();
-        for(Film t:library.songs){
-            groups.add(t.folder);
-            if((!likedOnly||t.saved)&&(album.isEmpty()||album.equals(t.folder))&&
-               (t.name+" "+t.folder).toLowerCase(Locale.ROOT).contains(musicQuery.toLowerCase(Locale.ROOT)))list.add(t);
+        int px(int n){return Math.round(unit*n);}
+        void pad(View v,int x,int y){v.setPadding(px(x),px(y),px(x),px(y));}
+        <T extends View> T add(LinearLayout parent,T child,int w,int h,float weight){
+            parent.addView(child,new LinearLayout.LayoutParams(w>0?px(w):w,h>0?px(h):h,weight));return child;
         }
-        LinearLayout filters=row();
-        button(filters,"All songs",()->{offset=0;likedOnly=false;album=musicQuery="";music();});
-        button(filters,likedOnly?"Liked ✓":"Liked",()->{offset=0;likedOnly=!likedOnly;music();});
-        button(filters,"Folders",()->{
-            layout(MUSIC,"Music folders");status=null;
-            button(row(),"All folders",()->{offset=0;album="";music();});
-            for(String g:groups)button(row(),g,()->{offset=0;album=g;music();});
-        });
-        button(filters,"Search",()->{
+        LinearLayout group(LinearLayout parent,boolean vertical,int w,int h,float weight){
+            LinearLayout g=new LinearLayout(Cinema.this);
+            g.setOrientation(vertical?LinearLayout.VERTICAL:LinearLayout.HORIZONTAL);
+            g.setGravity(vertical?Gravity.START:Gravity.CENTER_VERTICAL);
+            return parent==null?g:add(parent,g,w,h,weight);
+        }
+        void gap(LinearLayout parent,int w){add(parent,new View(Cinema.this),w,1,0);}
+        TextView label(LinearLayout parent,String name,int size,int color,int width,int height,boolean bold){
+            TextView v=text(name,14,color);v.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,px(size));
+            v.setSingleLine();v.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            v.setGravity(Gravity.CENTER_VERTICAL);pad(v,0,0);
+            if(bold)v.setTypeface(Typeface.DEFAULT_BOLD);
+            return add(parent,v,width,height,width==0?1:0);
+        }
+        void action(View v,String description,Runnable run){
+            v.setFocusable(true);v.setClickable(true);v.setContentDescription(description);
+            v.setOnClickListener(x->run.run());
+            v.setOnFocusChangeListener((a,on)->{
+                GradientDrawable frame=box(0x1894f4d4);
+                frame.setStroke(px(2),accent);
+                a.setForeground(on?frame:null);
+            });
+        }
+        TextView control(LinearLayout g,String symbol,String description,int width,Runnable run){
+            TextView v=label(g,symbol,18,TEXT,width,40,true);v.setGravity(Gravity.CENTER);
+            action(v,description,run);return v;
+        }
+        void round(TextView v,int tint){
+            GradientDrawable bg=box(tint);bg.setShape(GradientDrawable.OVAL);
+            v.setBackground(bg);v.setTextColor(base);
+        }
+        LinearLayout scroll(LinearLayout parent,int w,int h,float weight){
+            ScrollView sc=add(parent,new ScrollView(Cinema.this),w,h,weight);
+            sc.setVerticalScrollBarEnabled(false);sc.setFocusable(false);
+            LinearLayout contents=group(null,true,0,0,0);
+            sc.addView(contents,new ScrollView.LayoutParams(-1,-2));return contents;
+        }
+        void sleeve(LinearLayout parent,String title,int size){
+            add(parent,new View(Cinema.this){
+                final Paint brush=new Paint(Paint.ANTI_ALIAS_FLAG);
+                protected void onDraw(Canvas c){
+                    int hue=0;for(int i=0;i<title.length();i++)hue=(31*hue+title.charAt(i))%360;
+                    c.scale(getWidth()/100f,getHeight()/100f);
+                    Path clip=new Path();clip.addRoundRect(new RectF(0,0,100,100),5,5,Path.Direction.CW);c.clipPath(clip);
+                    int[] colors=new int[5];int[] hues={250,195,20,340,275};
+                    for(int i=0;i<hues.length;i++)colors[i]=Color.HSVToColor(new float[]{(hues[i]+hue)%360,i==1?.37f:.75f,1});
+                    brush.setShader(new LinearGradient(0,0,100,100,colors,new float[]{0,.34f,.345f,.7f,1},Shader.TileMode.CLAMP));
+                    c.drawRect(0,0,100,100,brush);brush.setShader(null);
+                    for(int i=39;i>=10;i--){brush.setColor(i%3==0?0xff393046:0xff17151e);c.drawCircle(60,45,i,brush);}
+                    brush.setColor(Color.HSVToColor(new float[]{(hue+25)%360,.55f,1}));c.drawCircle(60,45,10,brush);
+                    brush.setColor(base);c.drawCircle(60,45,1.6f,brush);
+                    brush.setColor(0x70ffffff);brush.setStrokeWidth(.6f);
+                    for(int i=0;i<4;i++)c.drawLine(0,50+13*i,40-10*i,100,brush);
+                }
+            },size,size,0);
+        }
+        TextView track(LinearLayout g,Film t,int size){
+            sleeve(g,t.name,size);gap(g,10);
+            LinearLayout lines=group(g,true,0,-2,1);
+            TextView title=label(lines,t.name,16,TEXT,-1,21,true);
+            label(lines,clean(t.folder),14,MUTED,-1,18,false);
+            return title;
+        }
+        void collection(LinearLayout bin,String title,String path,boolean liked){
+            boolean selected=liked==likedOnly&&path.equals(album);
+            TextView v=label(bin,title,16,selected?accent:TEXT,-1,44,true);pad(v,10,0);
+            if(selected){chosenFolder=v;v.setBackground(box(0xff1c2827));}
+            action(v,title,()->{offset=0;album=path;likedOnly=liked;musicQuery="";music();});
+        }
+        void choose(int pos,boolean shuffle){
+            if(list.isEmpty())return;
+            playlist.clear();playlist.addAll(list);if(shuffle)Collections.shuffle(playlist);
+            cursor=-1;tune(pos);
+        }
+        void searchSongs(){
             layout(MUSIC,"Search music");status=null;
             EditText q=field("Song or folder",musicQuery,false);
             fields(button(row(),"Search",()->{offset=0;musicQuery=q.getText().toString().trim();music();}),q);q.requestFocus();
-        });
-        LinearLayout extra=row();
-        button(extra,"Cinema",this::grid);
-        if(!list.isEmpty())button(extra,"Shuffle",()->{playlist.clear();playlist.addAll(list);Collections.shuffle(playlist);tune(0);});
-        button(extra,"Refresh",()->{Hub h=hub;run("Finding songs…",()->new Library(h),l->{library=l;offset=0;music();},this::logout);});
-        line(list.size()+" tracks    ·    "+(album.isEmpty()?"All folders":album)+"    "+musicQuery,15,MUTED);
-        if(list.isEmpty())line(library.songs.isEmpty()?"Add songs to Music inside your linked Cinema folder, then refresh.":"No matches. Choose All songs.",17,TEXT);
-        if(offset>=list.size())offset=0;
-        if(offset>0)button(row(),"Earlier songs",()->{offset-=40;music();});
-        for(int i=offset;i<Math.min(offset+40,list.size());i++){
-            Film t=list.get(i);int pos=i;
-            LinearLayout r=row();
-            TextView entry=button(r,(pos+1)+"     "+t.name+"    ·    "+t.folder,()->{playlist.clear();playlist.addAll(list);tune(pos);});
-            entry.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
-            entry.setSingleLine();entry.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            entry.setLayoutParams(new LinearLayout.LayoutParams(0,dp(47),1));
-            TextView star=button(r,t.saved?"Liked ♥":"Like",()->{});
+        }
+        void song(LinearLayout tracks,int pos){
+            Film t=list.get(pos);
+            LinearLayout r=group(tracks,false,-1,56,0);
+            LinearLayout entry=group(r,false,0,54,1);
+            entries.put(t.key,entry);
+            entry.setOnKeyListener((v,k,e)->{
+                if(k==KeyEvent.KEYCODE_DPAD_LEFT&&chosenFolder!=null){
+                    if(e.getAction()==KeyEvent.ACTION_DOWN)chosenFolder.requestFocus();
+                    return true;
+                }
+                return false;
+            });
+            action(entry,t.name,()->{
+                if(!playlist.isEmpty()&&playlist.get(at).key.equals(t.key))toggleSong();else choose(pos,false);
+            });
+            label(entry,""+(pos+1),14,MUTED,44,45,false).setGravity(Gravity.CENTER);
+            songTitles.put(t.key,track(entry,t,40));
+            control(r,"≡+","Play next "+t.name,46,()->{
+                if(playlist.isEmpty()){choose(pos,false);return;}
+                if(playlist.get(at).key.equals(t.key))return;
+                for(int i=playlist.size()-1;i>at;i--)if(playlist.get(i).key.equals(t.key))playlist.remove(i);
+                playlist.add(at+1,t);cursor=-1;updateAudio();
+            });
+            TextView star=control(r,t.saved?"♥":"♡","Like "+t.name,46,()->{});
+            star.setTextColor(t.saved?accent:TEXT);
             star.setOnClickListener(v->{
                 Hub h=hub;star.setEnabled(false);
                 tasks.execute(()->{
                     try{
                         boolean save=!t.saved;h.api("cinema/watchlist",t.json().put("saved",save));
-                        runOnUiThread(()->{t.saved=save;star.setEnabled(true);star.setText(save?"Liked ♥":"Like");});
+                        runOnUiThread(()->{t.saved=save;star.setEnabled(true);star.setText(save?"♥":"♡");star.setTextColor(save?accent:TEXT);
+                            if(page==MUSIC&&musicDesk==this&&likedOnly&&status!=null)music();});
                     }catch(Exception e){runOnUiThread(()->{star.setEnabled(true);if(page==MUSIC)warn("Could not save favorite.");});}
                 });
             });
         }
-        if(offset+40<list.size())button(row(),"More songs",()->{offset+=40;music();});
-        playSong.setOnClickListener(v->{
-            if(playlist.isEmpty()&&!list.isEmpty()){playlist.addAll(list);tune(0);}
-            else toggleSong();
-        });
-        updateAudio();playSong.requestFocus();
+
+        void build(){
+            for(Film t:library.songs){
+                groups.put(t.folder,groups.getOrDefault(t.folder,0)+1);
+                if((!likedOnly||t.saved)&&(album.isEmpty()||album.equals(t.folder))&&
+                    (t.name+" "+t.folder).toLowerCase(Locale.ROOT).contains(musicQuery.toLowerCase(Locale.ROOT)))list.add(t);
+            }
+            panel.setBackgroundColor(base);
+            libraryHeader("Music",0);
+            message=text("",14,0xffffb779);message.setVisibility(View.GONE);panel.addView(message);
+            LinearLayout body=group(panel,false,-1,0,1);pad(body,40,0);body.setGravity(Gravity.TOP);
+            LinearLayout bin=scroll(body,230,-2,0);bin.setBackground(box(surface));pad(bin,14,12);
+            label(bin,"▥  Library",22,TEXT,-1,40,true);
+            collection(bin,"◉   All tracks","",false);collection(bin,"♡   Liked songs","",true);
+            label(bin,"F O L D E R S",12,MUTED,-1,36,true);
+            for(String g:groups.keySet()){
+                String shortName=clean(g);
+                LinearLayout item=group(bin,false,-1,58,0);pad(item,6,0);
+                sleeve(item,g,36);gap(item,9);
+                LinearLayout lines=group(item,true,0,-2,1);
+                boolean selected=g.equals(album);
+                if(selected){chosenFolder=item;item.setBackground(box(0xff1c2827));}
+                TextView folderName=label(lines,shortName,15,selected?accent:TEXT,-1,21,true);
+                folderName.setEllipsize(android.text.TextUtils.TruncateAt.MARQUEE);
+                folderName.setMarqueeRepeatLimit(-1);
+                label(lines,groups.get(g)+(groups.get(g)==1?" track":" tracks"),13,MUTED,-1,18,false);
+                action(item,g,()->{offset=0;album=g;likedOnly=false;musicQuery="";music();});
+                View.OnFocusChangeListener highlight=item.getOnFocusChangeListener();
+                item.setOnFocusChangeListener((view,on)->{highlight.onFocusChange(view,on);folderName.setSelected(on);});
+            }
+            gap(body,10);
+            LinearLayout center=group(body,true,0,-1,1);center.setBackground(box(surface));
+            LinearLayout hero=group(center,false,-1,184,0);pad(hero,23,18);
+            GradientDrawable sky=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff483eb0,0xff245999,0xff12395a});
+            sky.setCornerRadius(px(12));hero.setBackground(sky);
+            sleeve(hero,album.isEmpty()?heading:album,144);gap(hero,24);
+            LinearLayout copy=group(hero,true,0,-2,1);
+            label(copy,"H O S T I A    /    M U S I C",12,TEXT,-1,24,true);
+            TextView title=label(copy,heading,heading.length()>26?24:heading.length()>16?30:50,TEXT,-1,68,true);
+            if(heading.length()>26){title.setSingleLine(false);title.setMaxLines(2);}
+            label(copy,list.size()+" tracks",15,TEXT,-1,25,false);
+            LinearLayout tools=group(center,false,-1,66,0);pad(tools,20,0);
+            tools.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xff1e3155,surface}));
+            TextView start=control(tools,"▶","Play collection",40,()->choose(0,false));round(start,accent);
+            control(tools,"⇄","Shuffle",55,()->choose(0,true));
+            add(tools,new View(Cinema.this),0,1,1);
+            TextView search=control(tools,musicQuery.isEmpty()?"Search songs or folders":musicQuery,"Search music",332,this::searchSongs);
+            search.setBackground(box(0xff233043));search.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,px(15));
+            search.setTextColor(MUTED);search.setGravity(Gravity.CENTER_VERTICAL);pad(search,16,0);
+            control(tools,"↻","Refresh",50,()->{Hub h=hub;run("Finding songs…",()->new Library(h),l->{library=l;offset=0;music();},Cinema.this::logout);});
+            LinearLayout tracks=scroll(center,-1,0,1);pad(tracks,9,0);
+            if(list.isEmpty()){
+                TextView empty=label(tracks,library.songs.isEmpty()?"Add songs to Music inside your linked Cinema folder, then refresh.":"No matches. Select All tracks to reset.",16,MUTED,-1,70,false);
+                empty.setSingleLine(false);
+            }
+            if(offset>=list.size())offset=0;
+            if(offset>0)control(tracks,"Earlier songs","Earlier songs",-1,()->{offset-=40;music();});
+            for(int i=offset;i<Math.min(offset+40,list.size());i++)song(tracks,i);
+            if(offset+40<list.size())control(tracks,"More songs","More songs",-1,()->{offset+=40;music();});
+            gap(body,10);
+            LinearLayout side=group(body,true,268,-1,0);side.setBackground(box(surface));pad(side,16,8);
+            label(side,"Now playing",18,TEXT,-1,46,true);
+            now=group(side,true,-1,-2,0);
+            label(side,"Up next",18,TEXT,-1,48,true);
+            queue=scroll(side,-1,0,1);
+            footer();
+            updateAudio();
+            View first=list.isEmpty()?start:entries.get(list.get(offset).key);
+            first.setFocusableInTouchMode(true);first.requestFocus();
+        }
+        void footer(){
+            LinearLayout bottom=group(panel,false,-1,88,0);bottom.setBackgroundColor(0xff080b0e);pad(bottom,26,5);
+            dock=group(bottom,false,0,-1,1);
+            LinearLayout mid=group(bottom,true,620,-2,0);
+            LinearLayout keys=group(mid,false,-1,46,0);keys.setGravity(Gravity.CENTER);
+
+            control(keys,"|◀","Previous",50,()->tune(at-1));
+            play=control(keys,"▶","Play",40,()->{if(playlist.isEmpty())choose(0,false);else toggleSong();});round(play,TEXT);
+            control(keys,"▶|","Next",50,()->tune(at+1));
+            TextView repeat=control(keys,"↺","Repeat song",47,()->{});
+            repeat.setTextColor(repeatSong?accent:TEXT);
+            repeat.setOnClickListener(v->{repeatSong=!repeatSong;if(readySong)radio.setLooping(repeatSong);repeat.setTextColor(repeatSong?accent:TEXT);});
+            control(keys,"□","Stop",45,()->{stopAudio();playlist.clear();at=0;musicError="";updateAudio();});
+
+            LinearLayout bar=group(mid,false,-1,28,0);
+            elapsed=label(bar,"0:00",13,MUTED,60,28,false);
+            progress=add(bar,new Timeline(),0,31,1);
+            duration=label(bar,"0:00",13,MUTED,60,28,false);duration.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);
+            LinearLayout levels=group(bottom,false,0,-1,1);levels.setGravity(Gravity.CENTER_VERTICAL|Gravity.END);
+            control(levels,"−","Volume down",40,()->changeVolume(-.1f));
+            status=label(levels,"100%",15,TEXT,56,42,false);status.setGravity(Gravity.CENTER);
+            control(levels,"+","Volume up",40,()->changeVolume(.1f));
+            control(levels,"≡","Queue",48,()->{if(queue.getChildCount()>0)queue.getChildAt(0).requestFocus();});
+        }
+        void changeVolume(float delta){
+            songVolume=Math.max(0,Math.min(1,songVolume+delta));
+            if(readySong)radio.setVolume(songVolume,songVolume);
+            status.setText(Math.round(songVolume*100)+"%");
+        }
+        final class Timeline extends View {
+            final Paint ink=new Paint(Paint.ANTI_ALIAS_FLAG);
+            int length,position,pending=-1;
+            Film track;
+            Timeline(){
+                super(Cinema.this);
+                setFocusable(true);setClickable(true);setContentDescription("Seek in song");
+                setOnClickListener(v->{
+                    if(!readySong)return;
+                    if(pending<0){toggleSong();return;}
+                    position=pending;pending=-1;radio.seekTo(position);
+                    sync(track,position,length);
+                    status.postDelayed(tickAudio,250);
+                });
+            }
+            void sync(Film next,int pos,int total){
+                if(track!=next||!readySong)pending=-1;
+                track=next;position=pos;length=total;
+                elapsed.setText(time(pending<0?position:pending));
+                elapsed.setTextColor(pending<0?MUTED:accent);
+                invalidate();
+            }
+            protected void onFocusChanged(boolean on,int direction,Rect old){
+                super.onFocusChanged(on,direction,old);
+                if(!on)pending=-1;
+                sync(track,position,length);
+            }
+            public boolean onKeyDown(int key,KeyEvent e){
+                if(key==KeyEvent.KEYCODE_DPAD_RIGHT||key==KeyEvent.KEYCODE_DPAD_LEFT){
+                    if(readySong&&length>0){
+                        int step=e.getRepeatCount()<5?5000:e.getRepeatCount()<14?10000:20000;
+                        pending=Math.max(0,Math.min(length-1,(pending<0?position:pending)+(key==KeyEvent.KEYCODE_DPAD_RIGHT?step:-step)));
+                        sync(track,position,length);
+                    }
+                    return true;
+                }
+                if(key==KeyEvent.KEYCODE_DPAD_UP){play.requestFocus();return true;}
+                return super.onKeyDown(key,e);
+            }
+            protected void onDraw(Canvas c){
+                float y=getHeight()/2f,edge=px(9),end=getWidth()-edge,half=px(isFocused()?4:2);
+                float x=edge+(end-edge)*(pending<0?position:pending)/Math.max(1f,length);
+                ink.setColor(isFocused()?0xff63757b:0xff374349);c.drawRoundRect(edge,y-half,end,y+half,half,half,ink);
+                ink.setColor(accent);c.drawRoundRect(edge,y-half,x,y+half,half,half,ink);
+                ink.setColor(isFocused()?Color.WHITE:accent);c.drawCircle(x,y,px(isFocused()?9:5),ink);
+            }
+        }
+        String time(int ms){return String.format(Locale.ROOT,"%d:%02d",ms/60000,ms/1000%60);}
+        void refreshPlayer(){
+            Film t=playlist.isEmpty()?null:playlist.get(at);
+            boolean playing=readySong&&radio.isPlaying();
+            String symbol=playing?"Ⅱ":"▶";
+            if(!symbol.contentEquals(play.getText())){
+                play.setText(symbol);play.setContentDescription(playing?"Pause":"Play");
+            }
+            int length=readySong?Math.max(0,radio.getDuration()):0,pos=readySong?radio.getCurrentPosition():0;
+            duration.setText(time(length));progress.sync(t,pos,length);
+            if(cursor<0)status.setText(Math.round(songVolume*100)+"%");
+            if(!musicError.isEmpty())warn(musicError);
+            if(cursor==at&&displayed==t)return;
+            displayed=t;cursor=at;
+            if(musicError.isEmpty())message.setVisibility(View.GONE);
+            now.removeAllViews();dock.removeAllViews();queue.removeAllViews();
+            sleeve(now,t==null?"Hostia":t.name,236);
+            label(now,t==null?"Choose a song":t.name,21,TEXT,-1,40,true);
+            label(now,t==null?"Your queue starts here":clean(t.folder),15,MUTED,-1,20,false);
+            if(t!=null)track(dock,t,49);else label(dock,"Ready to play",16,TEXT,-1,42,true);
+            for(Map.Entry<String,LinearLayout> pair:entries.entrySet()){
+                boolean on=t!=null&&pair.getKey().equals(t.key);
+                LinearLayout row=pair.getValue();
+                row.setBackground(box(on?0xff1c2827:surface));
+                songTitles.get(pair.getKey()).setTextColor(on?accent:TEXT);
+            }
+            for(int i=at+1;i<Math.min(playlist.size(),at+51);i++){
+                int index=i;Film next=playlist.get(i);
+                LinearLayout q=group(queue,false,-1,58,0);track(q,next,40);
+                action(q,"Play "+next.name,()->{play.requestFocus();tune(index);});
+            }
+        }
     }
+
 private Showcase lounge;
     private String shelfName="",homeKey="";
     private boolean motion(){return prefs.getBoolean(preference("motion"),false);}
@@ -966,14 +1288,7 @@ private Showcase lounge;
                 nav(top,"Playback settings",Cinema.this::settings);
                 nav(top,"Watch party",()->{openParty=true;play(selected.position);});
             }else{
-                View logo=new View(Cinema.this){
-                    protected void onDraw(Canvas c){
-                        Paint ink=new Paint(Paint.ANTI_ALIAS_FLAG);ink.setColor(MINT);
-                        Path p=new Path();p.moveTo(0,0);p.lineTo(getWidth(),getHeight()*.5f);p.lineTo(0,getHeight());p.close();c.drawPath(p,ink);
-                        ink.setColor(BG);ink.setStrokeWidth(dp(2));c.drawLine(0,getHeight()*.33f,getWidth()*.67f,getHeight()*.67f,ink);
-                        c.drawLine(0,getHeight()*.67f,getWidth()*.67f,getHeight()*.33f,ink);
-                    }
-                };top.addView(logo,new LinearLayout.LayoutParams(dp(24),dp(26)));
+                top.addView(driveMark(),new LinearLayout.LayoutParams(dp(28),dp(28)));
                 TextView word=text("  Hostia",wide<900?17:22,TEXT);word.setTypeface(Typeface.DEFAULT_BOLD);top.addView(word);
                 top.addView(text(" Cinema",wide<900?17:22,TEXT));spacer(top);
                 nav(top,"Home",()->filter(0),true);
@@ -1249,31 +1564,18 @@ private Showcase lounge;
     }
     private String seriesFilter="";
     private void series(){
-        layout(DETAIL,"Series");selected=null;showingSettings=false;
-        button(row(),"All episodes",()->{seriesFilter="";filter(5);}).requestFocus();
-        Map<String,List<Film>> groups=seasons();
-        if(groups.isEmpty())line("Name episodes like Coast S01E02 to group them by season.",16,MUTED);
-        for(String name:groups.keySet())button(row(),name+"    /    "+groups.get(name).size(),()->{seriesFilter=name;filter(5);});
+        Map<String,Integer> counts=new LinkedHashMap<>();
+        for(Map.Entry<String,List<Film>> entry:seasons().entrySet())counts.put(entry.getKey(),entry.getValue().size());
+        collections(counts,true);
     }
     private boolean episode(Film f){return f.name.matches("(?i).*\\b(S\\d+\\s*E\\d+|Episode\\s*\\d+|Ep\\s*\\d+)\\b.*");}
 
     private void grid(){
         layout(GRID,"");cards=null;schedulePoll();
         if(filter==0&&query.isEmpty()&&!library.all.isEmpty()){new Showcase(false).start();return;}
-        LinearLayout r=row();
-        TextView brand=text("▶  Hostia   ",getResources().getConfiguration().screenWidthDp<960?15:20,TEXT);
-        brand.setTypeface(Typeface.DEFAULT_BOLD);r.addView(brand);
-        TextView all=button(r,"Home",()->filter(0));
-        button(r,"Music",this::music);button(r,"Continue",()->filter(1));button(r,"Watchlist",()->filter(2));
-        button(r,"Folders",this::folders);button(r,"Search",this::search);button(r,"Refresh",this::refresh);button(r,"Cast",this::cast);
-        updates.attach(button(r,"Updates",()->updates.click()),true);
-        button(r,"Sign out",this::logout);
-        if(getResources().getConfiguration().screenWidthDp<1170){
-            for(int j=1;j<r.getChildCount();j++){
-                TextView item=(TextView)r.getChildAt(j);
-                item.setTextSize(getResources().getConfiguration().screenWidthDp<850?11:13);item.setPadding(dp(4),dp(8),dp(4),dp(8));
-            }
-        }
+        panel.removeAllViews();panel.setPadding(dp(28),0,dp(28),dp(12));
+        TextView all=libraryHeader(!query.isEmpty()?"Search":new String[]{"Home","More","More","Folders","Movies","Series"}[filter],28);
+        panel.addView(message);
         ArrayList<Film> list=new ArrayList<>();
         for(Film f:library.all){
             if(filter==5&&(!episode(f)||!seriesFilter.isEmpty()&&!seriesFilter.equalsIgnoreCase(season(f))))continue;
@@ -1764,6 +2066,7 @@ private Showcase lounge;
         if(page==PHONE){cancelPhone();return;}
         if(page==PLAYER){if(!player.dismissControls())player.finish(false);return;}
         if(page==DETAIL){grid();return;}
+        if(page==GRID&&filter==3){filter=0;folders();return;}
         if(page==GRID&&filter==5){filter=0;series();return;}
         if(page==GRID&&(filter!=0||!query.isEmpty())){filter(0);return;}
         if(page==GRID){moveTaskToBack(true);return;}
@@ -1771,6 +2074,17 @@ private Showcase lounge;
         logout();
     }
     public boolean dispatchKeyEvent(KeyEvent e){
+        if(page==MUSIC&&musicDesk!=null){
+            MusicDesk.Timeline bar=musicDesk.progress;
+            if(e.getKeyCode()==KeyEvent.KEYCODE_MENU){
+                if(e.getAction()==KeyEvent.ACTION_DOWN&&e.getRepeatCount()==0)bar.requestFocus();
+                return true;
+            }
+            if(e.getKeyCode()==KeyEvent.KEYCODE_BACK&&bar.pending>=0){
+                if(e.getAction()==KeyEvent.ACTION_UP){bar.pending=-1;updateAudio();}
+                return true;
+            }
+        }
         if(remoteBrowser!=null&&remoteBrowser.key(e))return true;
         if(mirrorKey(e))return true;
         if(menu!=null)return super.dispatchKeyEvent(e);

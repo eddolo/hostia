@@ -2,9 +2,9 @@
 
 Self-host a personal media library, files and backups on Windows, Linux, Docker or Android. Hostia Cinema brings videos, music and watch parties to a browser or Fire TV.
 
-**Public alpha · Hub 0.53.0 · TV 0.1.17 · Cast Remote 0.2.1**
+**Public alpha · Hub 0.53.0 · TV 0.1.18 · Cast Remote 0.2.1**
 
-[Website](https://eddolo.github.io/hostia/) · [Hub downloads and checksums](https://github.com/eddolo/hostia/releases/tag/v0.53.0) · [Fire TV APK](https://eddolo.github.io/hostia/tv.apk) · [TV installation and Cast](https://eddolo.github.io/hostia/tv/) · [Offline guide](https://github.com/eddolo/hostia/releases/download/v0.53.0/Hostia-Guide-0.53.0.html)
+[Website](https://eddolo.github.io/hostia/) · [Hub downloads and checksums](https://github.com/eddolo/hostia/releases/tag/v0.53.0) · [Fire TV APK](https://eddolo.github.io/hostia/tv.apk) · [TV installation and Cast](https://eddolo.github.io/hostia/tv/) · [Offline guide](https://eddolo.github.io/hostia/guide.html)
 
 For Fire TV, enter **eddolo.github.io/hostia/tv.apk** in Downloader. Keep the app installed when updating. The Android hub APK runs a server and is a separate download.
 
@@ -63,7 +63,9 @@ In the Windows desktop app or a browser on the hub PC, choose Stay signed in on 
 
 Instant access is the default for Viewer invitations in Browser pairing. Opening the QR or private link signs in the first browser as that Viewer. The link expires after five minutes or one use. Choose Password required for manual codes, Members and two-step accounts. Existing manual pairing and TV approval remain separate.
 
-## Hostia TV 0.1.17
+## Hostia TV 0.1.18
+
+Look for the mint H formed by two upright drives. Music matches the desktop view with folders on the left, songs in the middle, the queue on the right and playback along the bottom. Select the list-plus icon to play a song next.
 
 Cinema Home and Details share a wide layout on desktop and TV. The mint underline marks Home even when you move to the videos. Open Details for Watchlist and nearby episodes. On a narrow screen, controls wrap to leave room for touch.
 

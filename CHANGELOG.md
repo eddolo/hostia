@@ -1,5 +1,9 @@
 # Release history
 
+## TV 0.1.18
+
+Two upright drives form the new Hostia TV mark. Music uses the desktop layout with a library sidebar, numbered tracks, artwork, Up next and a bottom player. Choose Play next, adjust volume or scrub the timeline using the remote.
+
 ## Hub 0.53.0 and TV 0.1.17
 
 Music gets a persistent player, generated sleeves and a browsable library. The web player includes a queue and Play next. Cinema shows multiple rows of videos with vertical navigation.
