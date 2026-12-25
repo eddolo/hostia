@@ -1,15 +1,75 @@
-.jukebox [hidden],.jukebox[hidden]{display:none}
-.musicHeader,.songRow,.musicDock{display:flex;align-items:center;gap:14px}
-.musicHeader{background:linear-gradient(115deg,#205754,#122332 75%);border-radius:18px;margin:16px 0;padding:clamp(14px,4vw,46px);flex-wrap:wrap;color:#adffda}
-.musicHeader h2{color:white;margin:5px 0;font-size:clamp(24px,4vw,46px)}
-.musicHeader button{margin-left:auto}
-.musicDock{position:sticky;top:0;z-index:4;flex-wrap:wrap;background:#142e30;padding:10px;border-radius:14px;gap:6px}
-.musicDock audio,.musicDock strong{flex:1 1 220px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.jukebox svg{vertical-align:middle}
-.songRow{border-bottom:1px solid #ffffff14;padding:5px 0}
-.jukebox .songRow button:first-child{flex:1;min-width:0;display:grid;grid-template-columns:32px 1fr 30%;text-align:left;gap:8px;background:transparent}
-.songRow small,.songRow strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.songRow small{color:#b4cccf}
-.jukebox .songRow button[aria-pressed=true]{color:#8df4cd;background:#183337}
-.jukebox .songRow button:hover{background:#203c40}
-.jukebox select,.jukebox input{max-width:100%}
+.jukebox[hidden]{display:none}
+.cinema.theater:has(.jukebox:not([hidden])){padding-bottom:130px;scroll-padding-bottom:125px}
+.cinema.theater .jukebox{--accent:#94f4d4;--sub:#b6bfca;color:#fff;text-align:left}
+.jukebox .studio{display:grid;grid-template-columns:clamp(172px,18vw,300px) minmax(0,1fr) clamp(210px,21vw,360px);gap:10px;margin:12px 0;align-items:start}
+.studio>aside,.recordList{background:#121619;border-radius:14px;min-width:0;overflow:hidden}
+.studio>aside{position:sticky;top:78px;padding:16px;max-height:calc(100dvh - 195px);overflow:auto;scrollbar-width:thin}
+.jukebox h3{display:flex;align-items:center;gap:10px;color:white;font-size:17px;margin:8px 0 16px}
+.jukebox p{padding:10px;color:var(--sub)}
+.cinema.theater .jukebox button{display:flex;align-items:center;gap:10px;min-height:36px;min-width:0;padding:8px;border:0;color:#e0e5ec;background:transparent;box-shadow:none;border-radius:8px;font-size:14px;text-align:left;justify-content:flex-start;font-weight:550}
+.cinema.theater .jukebox button:hover,.jukebox .songRow:hover{background:#ffffff10}
+.cinema.theater .jukebox button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.cinema.theater .jukebox button[aria-pressed=true]{color:var(--accent);background:#94f4d412}
+.jukebox svg{width:19px;height:19px;flex:none}
+.jukebox button>span,.jukebox strong,.jukebox small,.songInfo>span{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.jukebox small{font-size:13px;color:var(--sub);font-weight:400;margin-top:3px}
+.jukebox aside button{width:100%;margin:4px 0}
+.jukebox .sleeve{display:block;flex:none;width:40px;aspect-ratio:1;border-radius:6px;background:radial-gradient(circle at 60% 45%,#10141c 1.5%,#ffb277 2% 10%,transparent 10.5%),repeating-radial-gradient(circle at 60% 45%,#191a2a 0 1%,#30334a 1.3% 2%,#10151c 2.3% 3%) 60% 45%/100% 100%;position:relative;isolation:isolate;overflow:hidden}
+.jukebox .sleeve:before{content:"";position:absolute;inset:0;background:linear-gradient(132deg,#6346ef,#95e8ff 34%,#ff9465 34.3%,#ff4979 70%,#7721b7);mask:radial-gradient(circle at 60% 45%,transparent 41%,black 41.5%)}
+.jukebox .sleeve:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(128deg,transparent 0 7%,#fff5 7.2% 7.7%,transparent 8%);clip-path:polygon(0 12%,63% 100%,0 100%)}
+.jukebox .recordHead{background:linear-gradient(125deg,#493bb1,#235599 60%,#123859);padding:clamp(16px,2vw,36px);display:flex;align-items:center;gap:4%;font-size:14px}
+.recordHead>div{min-width:0}
+.jukebox .recordHead small{letter-spacing:2px;font-size:11px;color:#deecff}
+.jukebox .recordHead h2{font-size:clamp(28px,4.2vw,76px);letter-spacing:-.05em;line-height:1.05;overflow-wrap:anywhere;margin:10px 0 14px;color:white}
+.recordHead .sleeve{width:26%;box-shadow:0 12px 30px #030c324f}
+.bigSong .sleeve,.recordQueue>.sleeve{width:100%;margin-bottom:16px}
+.bigSong strong{font-size:20px}
+.bigSong{margin-bottom:24px}
+.recordTools,.songRow,.songInfo,.transport,.levels,.timeline{display:flex;align-items:center;gap:6px;min-width:0}
+.recordTools{background:linear-gradient(#1e3155,transparent);padding:16px 3%}
+.jukebox .recordTools input{border-radius:28px;min-width:0;width:58%;margin-left:auto;background:#ffffff0c;border:1px solid #ffffff24;color:white;padding:10px 14px}
+.jukebox input::placeholder{color:#b8c6d3}
+.jukebox .songRow{padding:0 2%;border-bottom:1px solid #ffffff09;gap:0}
+.jukebox .songRow button:first-child{flex:1}
+.songRow button>small{width:26px;flex:none;text-align:center}
+.jukebox .musicDock{position:fixed;inset:auto 0 0;z-index:14;background:#080b0efc;box-shadow:0 -10px 30px #060a0f66;display:grid;grid-template-columns:1fr 2fr 1fr;align-items:center;padding:12px 2%;gap:16px;border-top:1px solid #ffffff18}
+.songInfo{gap:12px;font-size:14px}
+.transport,.timeline{justify-content:center}
+.levels{justify-content:end}
+.cinema.theater .jukebox button.spin{border-radius:50%;background:var(--accent);color:#071418;justify-content:center;width:44px;height:44px;flex:none}
+.cinema.theater .transport button.spin{background:white;width:38px;height:38px}
+.timeline{font-size:12px;font-variant-numeric:tabular-nums;color:var(--sub);margin-top:4px}
+.cinema.theater .jukebox input[type=range]{accent-color:var(--accent);min-width:0;flex:1;height:18px;margin:0;padding:0;cursor:pointer;max-width:100%}
+.levels input{width:90px}
+.musicDock [role=status]{grid-column:1/-1;color:#ffc9ad;text-align:center}
+@media(min-width:1001px){.studio.queueOpen{grid-template-columns:clamp(172px,18vw,300px) minmax(0,1fr) 0}.queueOpen .recordQueue{display:none}}
+@media(max-width:1000px){
+.jukebox .studio{grid-template-columns:minmax(0,1fr)}
+.jukebox .recordBin{position:static;display:flex;flex-wrap:wrap;padding:4px;max-height:115px}
+.jukebox .recordBin h3,.studio:not(.queueOpen) .recordQueue{display:none}
+.jukebox .recordBin button{width:auto;max-width:100%}
+.studio.queueOpen .recordQueue{position:fixed;inset:auto 10px 105px auto;width:min(340px,92vw);z-index:12;box-shadow:0 0 40px #000}
+.jukebox .musicDock{grid-template-columns:1fr 1.8fr auto;gap:4px}
+.levels input{width:58px}
+}
+@media(max-width:680px){
+.jukebox .musicDock{grid-template-columns:1fr auto;padding:5px 12px}
+.musicDock>div:nth-child(2){grid-row:2;grid-column:1/-1}
+.jukebox .songInfo .sleeve{width:32px}
+.jukebox .songInfo small,.songRow button>small,.levels input[type=range]{display:none}
+.studio.queueOpen .recordQueue{bottom:125px}
+.jukebox .songRow{padding:0}
+.cinema.theater:has(.jukebox:not([hidden])){padding-bottom:170px}
+}
+.cinema.theater .jukebox:not([hidden]){display:block;width:100%}
+.cinema.theater .jukebox .studio{width:100%}
+.jukebox .studio aside{border:none}
+.jukebox .studio .recordQueue{display:block}
+@media(min-width:1001px){.jukebox .studio.queueOpen .recordQueue{display:none}.jukebox .studio .recordBin{display:block}}
+@media(max-width:1000px){.jukebox .studio:not(.queueOpen) .recordQueue{display:none}}
+.jukebox strong{font-size:15px;margin:0;font-weight:600}
+.jukebox small{letter-spacing:0}
+.jukebox .bigSong strong{font-size:21px;margin:0}
+.jukebox .bigSong span{display:block}
+.jukebox .recordQueue h3{font-size:17px;margin:8px 0 16px}
+.jukebox .recordQueue>button{width:100%}

@@ -1,5 +1,9 @@
 # Release history
 
+## Hub 0.53.0 and TV 0.1.17
+
+Music gets a persistent player, generated sleeves and a browsable library. The web player includes a queue and Play next. Cinema shows multiple rows of videos with vertical navigation.
+
 ## Hub 0.52.0, TV 0.1.16 and Cast Remote 0.2.1
 
 Cast accounts for queued audio and provides 50 ms sync adjustments. Point at scrolling panels or hold an arrow at a page edge to scroll. Playback supports open shadow roots and accessible same-origin frames.

@@ -194,3 +194,6 @@
  .theater .filmstrip .cineCard:nth-child(4n) .cineArt:has(strong){background:linear-gradient(135deg,#366557,#101e24)}
  .theater .filmstrip .cineArt :is(.cineSun,.cineRidge){display:none}
 }
+
+.theater .filmstrip{grid-auto-flow:row;grid-template-columns:repeat(auto-fill,minmax(min(232px,100%),1fr));gap:20px 14px;overflow:visible;scroll-snap-type:none}
+@media(max-width:540px){.theater .filmstrip{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 8px}}

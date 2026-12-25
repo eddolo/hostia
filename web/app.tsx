@@ -44,7 +44,7 @@ function App(){
      let info:Hub=await res.json();
      if(!res.ok||info.service!=="hostia-hub"||info.address!=="127.0.0.1:47831")throw Error();
      if(pending.current!==controller)return;
-     if(info.version!=="0.52.0"){
+     if(info.version!=="0.53.0"){
        setOffline("An older hub is running. Stop it and start Hostia 0.46.");return;
      }
      if(local&&info.configured&&!info.profile&&(!tried.current||session.current)){

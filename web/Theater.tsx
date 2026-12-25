@@ -1,5 +1,5 @@
 import React,{useEffect,useRef,useState} from "react";
-import {ChevronLeft,ChevronRight,Maximize,Minimize} from "lucide-react";
+import {Maximize,Minimize} from "lucide-react";
 import "./theater.css";
 
 export function Theater({children,back,playing}:{children:React.ReactNode,back:()=>void,playing:boolean}){
@@ -66,29 +66,9 @@ export function Fullscreen(){
 }
 
 export function Shelf({title,children}:{title:string,children:React.ReactNode}){
- const strip=useRef<HTMLDivElement>(null);
- const [overflow,set]=useState(false);
- const [position,point]=useState(0);
- const count=React.Children.count(children);
- function mark(e:React.SyntheticEvent<HTMLDivElement>){
-   const card=(e.target as Element).closest(".cineCard");
-   if(card)point(Array.from(e.currentTarget.children).indexOf(card))
- }
- useEffect(()=>{
-   const d=strip.current!;
-   const measure=()=>set(d.scrollWidth>d.clientWidth+2);
-   const observer=new ResizeObserver(measure);observer.observe(d);measure();
-   return ()=>observer.disconnect()
- },[children]);
- function slide(sign:number){const d=strip.current!;d.scrollBy({left:sign*d.clientWidth*.84,behavior:"smooth"})}
  return <div className="shelf">
-  <div className="cineBar"><h4>{title}</h4><div className="cineBar">
-    {count>0&&<span className="shelfCount">{Math.min(position+1,count)}  /  {count}</span>}
-    {overflow&&<>
-    <button aria-label={"Previous in "+title} onClick={()=>slide(-1)}><ChevronLeft size={16}/></button>
-    <button aria-label={"More in "+title} onClick={()=>slide(1)}><ChevronRight size={16}/></button>
-  </>}</div></div>
-  <div className="filmstrip" ref={strip} onFocus={mark} onPointerOver={mark}>{children}</div>
+  <div className="cineBar"><h4>{title}</h4></div>
+  <div className="filmstrip">{children}</div>
  </div>
 }
 

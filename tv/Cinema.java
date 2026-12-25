@@ -713,8 +713,14 @@ public final class Cinema extends Activity {
         if(!musicError.isEmpty())now=musicError;
         else if(readySong){
             int t=radio.getCurrentPosition()/1000,d=Math.max(0,radio.getDuration()/1000);
-            now=(radio.isPlaying()?"Playing   ·   ":"Paused   ·   ")+String.format(Locale.ROOT,"%d:%02d / %d:%02d   ·   ",t/60,t%60,d/60,d%60)+now;
+            now=(radio.isPlaying()?"Playing   ·   ":"Paused   ·   ")+String.format(Locale.ROOT,"%d:%02d / %d:%02d   ·   ",t/60,t%60,d/60,d%60)+playlist.get(at).folder;
         }else if(!playlist.isEmpty())now="Opening   ·   "+now;
+        songTitle.setText(playlist.isEmpty()?"Music":playlist.get(at).name);
+        sleeve.invalidate();
+        if(playSong!=null)playSong.setText(readySong&&radio.isPlaying()?"Pause":"Play");
+        songProgress.setMax(readySong?Math.max(1,radio.getDuration()):1);
+        songProgress.setProgress(readySong?radio.getCurrentPosition():0);
+        upNext.setText(playlist.isEmpty()?"Select a track to create a queue":at+1<playlist.size()?"Next    ·    "+playlist.get(at+1).name:"End of queue");
         status.setText(now);
         status.removeCallbacks(tickAudio);
         if(readySong&&radio.isPlaying())status.postDelayed(tickAudio,1000);
@@ -762,16 +768,60 @@ public final class Cinema extends Activity {
         if(!readySong){if(!playlist.isEmpty())tune(at);return;}
         if(radio.isPlaying())pauseAudio();else{startSong=true;radio.start();updateAudio();}
     }
+    private ProgressBar songProgress;
+    private TextView songTitle,playSong,upNext;
+    private View sleeve;
+    private LinearLayout controls(LinearLayout left){
+        LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
+        left.addView(row,new LinearLayout.LayoutParams(-1,-2));return row;
+    }
     private void music(){
-        layout(MUSIC,"Music");
-        status=text("",18,MINT);status.setSingleLine();panel.addView(status);updateAudio();
-        LinearLayout nav=row();
-        button(nav,"Cinema",this::grid);
-        TextView play=button(nav,"Play / Pause",this::toggleSong);
-        button(nav,"Previous",()->tune(at-1));button(nav,"Next",()->tune(at+1));
-        button(nav,"−15s",()->{if(readySong)radio.seekTo(Math.max(0,radio.getCurrentPosition()-15000));});
-        button(nav,"+15s",()->{if(readySong)radio.seekTo(Math.min(radio.getDuration(),radio.getCurrentPosition()+15000));});
-        button(nav,repeatSong?"Repeat on":"Repeat off",()->{repeatSong=!repeatSong;if(readySong)radio.setLooping(repeatSong);music();});
+        layout(MUSIC,"");
+        LinearLayout split=row();
+        split.setLayoutParams(new LinearLayout.LayoutParams(-1,dp(getResources().getConfiguration().screenHeightDp-75)));
+        LinearLayout left=new LinearLayout(this);left.setOrientation(LinearLayout.VERTICAL);left.setGravity(Gravity.CENTER);
+        left.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff323783,0xff132f4b,0xff0b1924}));
+        split.addView(left,new LinearLayout.LayoutParams(0,-1,38));
+        ScrollView scroll=new ScrollView(this);
+        split.addView(scroll,new LinearLayout.LayoutParams(0,-1,62));
+        panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(dp(16),0,0,0);
+        scroll.addView(panel);
+        TextView heading=text("N O W   P L A Y I N G",13,MINT);
+        heading.setGravity(Gravity.CENTER);left.addView(heading);
+        sleeve=new View(this){
+            protected void onDraw(android.graphics.Canvas c){
+                float w=getWidth(),h=getHeight(),side=Math.min(w,h)*.9f;
+                c.translate((w-side)/2,(h-side)/2);c.scale(side/100,side/100);
+                android.graphics.Paint brush=new android.graphics.Paint(1);
+                float hue=playlist.isEmpty()?230:Math.abs(playlist.get(at).name.hashCode()%360);
+                brush.setShader(new android.graphics.LinearGradient(0,0,100,100,Color.HSVToColor(new float[]{hue,.75f,1}),Color.HSVToColor(new float[]{(hue+90)%360,.66f,1}),android.graphics.Shader.TileMode.CLAMP));
+                c.drawRoundRect(0,0,100,100,5,5,brush);brush.setShader(null);
+                for(int i=38;i>9;i--){brush.setColor(i%3==0?0xff2b2e44:0xff101525);c.drawCircle(58,45,i,brush);}
+                brush.setColor(0xffffaf72);c.drawCircle(58,45,10,brush);
+                brush.setColor(BG);c.drawCircle(58,45,2,brush);
+            }
+        };
+        left.addView(sleeve,new LinearLayout.LayoutParams(-1,0,1));
+        songTitle=text("",21,TEXT);songTitle.setTypeface(Typeface.DEFAULT_BOLD);
+        status=text("",14,MINT);upNext=text("",13,MUTED);
+        for(TextView label:new TextView[]{songTitle,status,upNext}){
+            label.setSingleLine();label.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            label.setPadding(dp(12),dp(3),dp(12),dp(3));label.setGravity(Gravity.CENTER);
+        }
+        left.addView(songTitle);left.addView(status);
+        songProgress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+        songProgress.setProgressTintList(android.content.res.ColorStateList.valueOf(MINT));
+        songProgress.setPadding(dp(25),0,dp(25),0);left.addView(songProgress,new LinearLayout.LayoutParams(-1,dp(14)));
+        LinearLayout nav=controls(left);
+        button(nav,"Previous",()->tune(at-1));
+        playSong=button(nav,"Play",this::toggleSong);
+        button(nav,"Next",()->tune(at+1));
+        LinearLayout seek=controls(left);
+        button(seek,"−15s",()->{if(readySong){radio.seekTo(Math.max(0,radio.getCurrentPosition()-15000));status.postDelayed(tickAudio,200);}});
+        button(seek,repeatSong?"Repeat on":"Repeat off",()->{repeatSong=!repeatSong;if(readySong)radio.setLooping(repeatSong);music();});
+        button(seek,"+15s",()->{if(readySong){radio.seekTo(Math.min(radio.getDuration(),radio.getCurrentPosition()+15000));status.postDelayed(tickAudio,200);}});
+        left.addView(upNext);
+        line("Your library",25,TEXT);
         List<Film> list=new ArrayList<>();
         Set<String> groups=new TreeSet<>();
         for(Film t:library.songs){
@@ -792,8 +842,10 @@ public final class Cinema extends Activity {
             EditText q=field("Song or folder",musicQuery,false);
             fields(button(row(),"Search",()->{offset=0;musicQuery=q.getText().toString().trim();music();}),q);q.requestFocus();
         });
-        if(!list.isEmpty())button(filters,"Shuffle",()->{playlist.clear();playlist.addAll(list);Collections.shuffle(playlist);tune(0);});
-        button(filters,"Refresh",()->{Hub h=hub;run("Finding songs…",()->new Library(h),l->{library=l;offset=0;music();},this::logout);});
+        LinearLayout extra=row();
+        button(extra,"Cinema",this::grid);
+        if(!list.isEmpty())button(extra,"Shuffle",()->{playlist.clear();playlist.addAll(list);Collections.shuffle(playlist);tune(0);});
+        button(extra,"Refresh",()->{Hub h=hub;run("Finding songs…",()->new Library(h),l->{library=l;offset=0;music();},this::logout);});
         line(list.size()+" tracks    ·    "+(album.isEmpty()?"All folders":album)+"    "+musicQuery,15,MUTED);
         if(list.isEmpty())line(library.songs.isEmpty()?"Add songs to Music inside your linked Cinema folder, then refresh.":"No matches. Choose All songs.",17,TEXT);
         if(offset>=list.size())offset=0;
@@ -801,7 +853,8 @@ public final class Cinema extends Activity {
         for(int i=offset;i<Math.min(offset+40,list.size());i++){
             Film t=list.get(i);int pos=i;
             LinearLayout r=row();
-            TextView entry=button(r,t.name+"    ·    "+t.folder,()->{playlist.clear();playlist.addAll(list);tune(pos);});
+            TextView entry=button(r,(pos+1)+"     "+t.name+"    ·    "+t.folder,()->{playlist.clear();playlist.addAll(list);tune(pos);});
+            entry.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
             entry.setSingleLine();entry.setEllipsize(android.text.TextUtils.TruncateAt.END);
             entry.setLayoutParams(new LinearLayout.LayoutParams(0,dp(47),1));
             TextView star=button(r,t.saved?"Liked ♥":"Like",()->{});
@@ -816,7 +869,11 @@ public final class Cinema extends Activity {
             });
         }
         if(offset+40<list.size())button(row(),"More songs",()->{offset+=40;music();});
-        play.requestFocus();
+        playSong.setOnClickListener(v->{
+            if(playlist.isEmpty()&&!list.isEmpty()){playlist.addAll(list);tune(0);}
+            else toggleSong();
+        });
+        updateAudio();playSong.requestFocus();
     }
 private Showcase lounge;
     private String shelfName="",homeKey="";
@@ -956,7 +1013,9 @@ private Showcase lounge;
             }else button(actions,"Details",()->chooseFilm(current,false));
             space();
             LinearLayout label=lineView();heading.setTypeface(Typeface.DEFAULT_BOLD);label.addView(heading);spacer(label);label.addView(counter);
-            body.addView(strip,new LinearLayout.LayoutParams(-1,tallPx(33)));
+            strip.setOrientation(LinearLayout.VERTICAL);
+            if(!details)title.setTextSize(Math.min(40,tall/16));
+            body.addView(strip,new LinearLayout.LayoutParams(-1,tallPx(details?33:49)));
             List<Film> watching=new ArrayList<>(),saved=new ArrayList<>(),related=new ArrayList<>(),episodes=new ArrayList<>();
             for(Film f:library.all){
                 if(f.position>0)watching.add(f);
@@ -1007,9 +1066,16 @@ private Showcase lounge;
         void populate(String section,int pos,boolean focus){
             if(!detail)shelfName=section;
             heading.setText(section);
-            films=sections.get(section);first=Math.max(0,Math.min(pos-1,films.size()-4));
+            films=sections.get(section);
+            int rows=detail?1:2,capacity=rows*4;
+            first=pos/capacity*capacity;
+            LinearLayout gridRow=null;
             strip.removeAllViews();pictures.clear();visible.clear();tiles.clear();
-            for(int i=first;i<Math.min(first+4,films.size());i++){
+            for(int i=first;i<Math.min(first+capacity,films.size());i++){
+                if(i%4==0){
+                    gridRow=new LinearLayout(Cinema.this);
+                    strip.addView(gridRow,new LinearLayout.LayoutParams(-1,tallPx(detail?33:49)/rows));
+                }
                 int which=i;
                 Film f=films.get(i);visible.add(f);
                 LinearLayout tile=new LinearLayout(Cinema.this);tile.setOrientation(LinearLayout.VERTICAL);
@@ -1040,13 +1106,20 @@ private Showcase lounge;
                     if(e.getAction()!=KeyEvent.ACTION_DOWN)return false;
                     if(k==KeyEvent.KEYCODE_DPAD_LEFT||k==KeyEvent.KEYCODE_DPAD_RIGHT){
                         int next=which+(k==KeyEvent.KEYCODE_DPAD_LEFT?-1:1);
-                        if(next>=0&&next<films.size()){
+                        if(next>=0&&next<films.size()&&next/4==which/4){
                             if(next<first||next>=first+tiles.size())populate(section,next,true);
                             else tiles.get(next-first).requestFocus();
                         }
                         return true;
                     }
                     if(k==KeyEvent.KEYCODE_DPAD_DOWN||k==KeyEvent.KEYCODE_DPAD_UP){
+                        int row=which/4+(k==KeyEvent.KEYCODE_DPAD_DOWN?1:-1);
+                        if(row>=0&&row*4<films.size()){
+                            int dest=Math.min(row*4+which%4,films.size()-1);
+                            if(dest<first||dest>=first+tiles.size())populate(section,dest,true);
+                            else tiles.get(dest-first).requestFocus();
+                            return true;
+                        }
                         List<String> names=new ArrayList<>(sections.keySet());
                         int next=names.indexOf(section)+(k==KeyEvent.KEYCODE_DPAD_DOWN?1:-1);
                         if(next<0)playButton.requestFocus();else if(next<names.size())populate(names.get(next),0,true);
@@ -1054,13 +1127,13 @@ private Showcase lounge;
                     }
                     return false;
                 });
-                tiles.add(tile);strip.addView(tile,new LinearLayout.LayoutParams(dp((wide-2*margin)/4),-1));
+                tiles.add(tile);gridRow.addView(tile,new LinearLayout.LayoutParams(dp((wide-2*margin)/4),-1));
             }
             count(pos);if(focus)tiles.get(pos-first).requestFocus();
             browser.postDelayed(fetchArt,180);
         }
         void count(int pos){
-            counter.setText((pos+1)+"  /  "+films.size()+(sections.size()>1?"       ↑ ↓  Rows":""));
+            counter.setText((pos+1)+"  /  "+films.size()+(sections.size()>1?"       ↑ ↓  Browse":""));
         }
         void repaint(Film f){
             if(lounge!=this)return;

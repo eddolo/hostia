@@ -371,7 +371,7 @@ export function Cinema({exit,queue,request,url,history,owner}:Options){
    const controller=new AbortController();
    const {signal}=controller;
    const timer=setTimeout(async()=>{
-     const visible=selected?[selected,...seasonPeers.slice(0,12),...related.slice(0,12)]:home?Array.from(new Set([feature,...watching.slice(0,12),...saved.slice(0,12),...items.slice(0,12),...ordered.slice(0,12)])):list.slice(0,limit);
+     const visible=selected?[selected,...seasonPeers.slice(0,12),...related.slice(0,12)]:home?Array.from(new Set([feature,...watching.slice(0,12),...saved.slice(0,12),...items.slice(0,limit),...ordered.slice(0,12)])):list.slice(0,limit);
      for(const [i,f] of visible.entries()){
        if(!f)continue;
        if(signal.aborted)return;
@@ -504,9 +504,11 @@ export function Cinema({exit,queue,request,url,history,owner}:Options){
    {panel==="more"?null:home&&feature?<div className="cineHome">
      {hero(feature,false)}
      {!!watching.length&&<Shelf title="Continue watching">{cards(watching.slice(0,12))}</Shelf>}
-     <Shelf title="All videos">{cards(items.slice(0,12))}</Shelf>
+
      {!!saved.length&&<Shelf title="Watchlist">{cards(saved.slice(0,12))}</Shelf>}
      {!!ordered.length&&<Shelf title="Series">{cards(ordered.slice(0,12))}</Shelf>}
+     <Shelf title="All videos">{cards(items.slice(0,limit))}</Shelf>
+     {items.length>limit&&<button onClick={()=>show(limit+24)}>Show more videos</button>}
      {!!history.size&&<button disabled={clearing} onClick={clear}>Clear progress</button>}
    </div>:<>
    {!!history.size&&<><div className="cineBar"><h4>Continue watching</h4><button disabled={clearing} onClick={clear}>Clear progress</button></div>

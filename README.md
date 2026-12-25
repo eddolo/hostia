@@ -2,9 +2,9 @@
 
 Self-host a personal media library, files and backups on Windows, Linux, Docker or Android. Hostia Cinema brings videos, music and watch parties to a browser or Fire TV.
 
-**Public alpha · Hub 0.52.0 · TV 0.1.16 · Cast Remote 0.2.1**
+**Public alpha · Hub 0.53.0 · TV 0.1.17 · Cast Remote 0.2.1**
 
-[Website](https://eddolo.github.io/hostia/) · [Hub downloads and checksums](https://github.com/eddolo/hostia/releases/tag/v0.52.0) · [Fire TV APK](https://eddolo.github.io/hostia/tv.apk) · [TV installation and Cast](https://eddolo.github.io/hostia/tv/) · [Offline guide](https://github.com/eddolo/hostia/releases/download/v0.52.0/Hostia-Guide-0.52.0.html)
+[Website](https://eddolo.github.io/hostia/) · [Hub downloads and checksums](https://github.com/eddolo/hostia/releases/tag/v0.53.0) · [Fire TV APK](https://eddolo.github.io/hostia/tv.apk) · [TV installation and Cast](https://eddolo.github.io/hostia/tv/) · [Offline guide](https://github.com/eddolo/hostia/releases/download/v0.53.0/Hostia-Guide-0.53.0.html)
 
 For Fire TV, enter **eddolo.github.io/hostia/tv.apk** in Downloader. Keep the app installed when updating. The Android hub APK runs a server and is a separate download.
 
@@ -12,7 +12,7 @@ For Fire TV, enter **eddolo.github.io/hostia/tv.apk** in Downloader. Keep the ap
 
 - Viewer invitations now default to single-use instant sign-in. Share the QR or link privately. It expires after five minutes.
 - Cast a Windows browser window or a single Chrome or Edge tab. Switch sources, check the preview and adjust audio sync from the TV remote.
-- [Cast Remote](https://github.com/eddolo/hostia/releases/download/v0.52.0/Hostia-Cast-Remote.zip) adds optional playback controls and a page pointer. For pages that ignore scripted input, the separate [Browser Input](https://eddolo.github.io/hostia/browser-input.html) extension uses Chromium debugging permission. Only use it on a trusted page. Install one extension at a time.
+- [Cast Remote](https://github.com/eddolo/hostia/releases/download/v0.53.0/Hostia-Cast-Remote.zip) adds optional playback controls and a page pointer. For pages that ignore scripted input, the separate [Browser Input](https://eddolo.github.io/hostia/browser-input.html) extension uses Chromium debugging permission. Only use it on a trusted page. Install one extension at a time.
 
 ### Cinema setup
 
@@ -47,7 +47,7 @@ Windows release builds install pinned dependencies under tools/browser. The TV-B
 | --- | --- |
 | Windows x64 | Extract the ZIP. For encryption, run `Protect Hostia.cmd` first. Use `Start Hardened.cmd` or `Start Hostia.cmd`. Keep the console open. The dashboard uses WebView2. |
 | Linux x86-64 or ARM64 | Extract the matching archive on a compatible Ubuntu 24.04 system. Run `./hostia-hub --protect` for encryption, then `./hostia-hub`. |
-| Docker on Linux amd64 | Run `docker load -i Hostia-0.52.0-Docker-amd64.tar.gz`. Save the supplied Compose file as `compose.yaml`. Run `docker compose run --rm hub --protect` for encryption and then `docker compose run --rm hub`. Preserve the named volume. |
+| Docker on Linux amd64 | Run `docker load -i Hostia-0.53.0-Docker-amd64.tar.gz`. Save the supplied Compose file as `compose.yaml`. Run `docker compose run --rm hub --protect` for encryption and then `docker compose run --rm hub`. Preserve the named volume. |
 | Android 7+ | Verify the APK, install it and create a storage phrase. Tap **Start hub** and **Open dashboard** on the phone. This is a separately signed preview. |
 
 1. Open http://127.0.0.1:47831 on the host. Use **Open dashboard** for first setup on Android. Choose a hub name and create the owner.
@@ -63,7 +63,7 @@ In the Windows desktop app or a browser on the hub PC, choose Stay signed in on 
 
 Instant access is the default for Viewer invitations in Browser pairing. Opening the QR or private link signs in the first browser as that Viewer. The link expires after five minutes or one use. Choose Password required for manual codes, Members and two-step accounts. Existing manual pairing and TV approval remain separate.
 
-## Hostia TV 0.1.16
+## Hostia TV 0.1.17
 
 Cinema Home and Details share a wide layout on desktop and TV. The mint underline marks Home even when you move to the videos. Open Details for Watchlist and nearby episodes. On a narrow screen, controls wrap to leave room for touch.
 
@@ -71,7 +71,7 @@ Cinema Home and Details share a wide layout on desktop and TV. The mint underlin
 
 Use Downloader by AFTVnews on an Android-based Fire TV Stick. Type https://eddolo.github.io/hostia/tv.apk and install or update in place. The Android hub APK is a separate server application. Vega OS is unsupported.
 
-Cinema Home has a featured title and horizontal rows. Open Details for other videos in the folder. More includes optional silent motion previews, Cast, Updates and Sign out. Tap Left or Right to skip ten seconds, or hold and release to seek faster. Back hides the time bar before leaving playback. Back on Home backgrounds the app.
+Cinema Home has a featured title and vertical grids. Open Music for a persistent player, generated sleeves, folder filters, likes and shuffle. On the web use Play next to reorder the queue. Open Details for other videos in the folder. More includes optional silent motion previews, Cast, Updates and Sign out. Tap Left or Right to skip ten seconds, or hold and release to seek faster. Back hides the time bar before leaving playback. Back on Home backgrounds the app.
 
 Start Network sharing with pairing enabled. In Cinema → More, link a dedicated folder and share it with a Viewer. On TV enter the hub address or select Find hubs while Network → Nearby discovery → Show for 10 minutes is active. Verify the entire fingerprint with the owner. Select Request access. Check the six digits on the owner dashboard against the TV, choose the same Viewer and press Approve TV. Deny unexpected requests. No typing or phone required for approval.
 
@@ -97,7 +97,7 @@ Sign in to open Home. Switch with Apps, use Security for your account and open C
 
 ## What you can do
 
-- **Cinema** opens a full-window home with a featured title, horizontal rows and keyboard navigation. Add shared descriptions and optionally enable episode autoplay per account. Cinema streams videos from the linked folder. Search, seek and resume on another device using the same account. Title covers are automatic. The hub owner can use a video frame or upload artwork and add a custom title. Browser codec support varies. Use names like `Coast.S01E02.mp4` to detect series. Save videos to a private watchlist and load matching SRT or VTT captions. For optional offline conversion with a local FFmpeg, run `./hostia-hub --convert "Coast.mov" "Coast.webm"` on Linux or `.\hostia-hub.exe --convert "Coast.mov" "Coast.webm"` in Windows PowerShell.
+- **Cinema** opens a full-window home with a featured title, vertical grids and keyboard navigation. Add shared descriptions and optionally enable episode autoplay per account. Cinema streams videos from the linked folder. Search, seek and resume on another device using the same account. Title covers are automatic. The hub owner can use a video frame or upload artwork and add a custom title. Browser codec support varies. Use names like `Coast.S01E02.mp4` to detect series. Save videos to a private watchlist and load matching SRT or VTT captions. For optional offline conversion with a local FFmpeg, run `./hostia-hub --convert "Coast.mov" "Coast.webm"` on Linux or `.\hostia-hub.exe --convert "Coast.mov" "Coast.webm"` in Windows PowerShell.
 
 - **Drive and Photos** support private folders, selected recipients, a recycle bin and resumable uploads. The separate **Files** space is visible to every signed-in account.
 - **Android camera backup** copies supported photos from a selected folder into the phone hub while the server is running. Keep another backup off the phone.
