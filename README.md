@@ -43,7 +43,7 @@ Windows release builds install pinned dependencies under tools/browser. The TV-B
 
 In the Windows desktop app or a browser on the hub PC, choose Stay signed in on this PC when signing in as owner. Set Settings → Sign me out to Never. Anyone using that app or browser profile on the unlocked computer can enter the dashboard. Sign out to forget this profile. Settings → Forget all saved owner sign-ins clears saved access on all profiles and ends other local owner sessions.
 
-## Hostia TV 0.1.13
+## Hostia TV 0.1.14
 
 Cinema Home and Details share a wide layout on desktop and TV. The mint underline marks Home even when you move to the videos. Open Details for Watchlist and nearby episodes. On a narrow screen, controls wrap to leave room for touch.
 

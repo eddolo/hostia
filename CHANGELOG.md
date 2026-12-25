@@ -1,5 +1,9 @@
 # Release history
 
+## TV 0.1.14
+
+Faster Cast polling and connection reuse. Optional remote playback commands require a supporting hub and browser extension.
+
 ## Hub 0.47.0 and TV 0.1.13
 
 Hostia TV 0.1.13 adds Request access. On the owner dashboard compare the six digits, select the Viewer who has access to the linked folder, then choose Approve TV or Deny. A trusted phone browser can also approve by scanning the TV QR after the owner explicitly enables TV approvals for that session. No owner login is exposed remotely.

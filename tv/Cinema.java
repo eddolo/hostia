@@ -451,10 +451,33 @@ public final class Cinema extends Activity {
     }
     private RemoteBrowser remoteBrowser;
     private String receiver;
+    private boolean mirroring;
+    private boolean mirrorKey(KeyEvent e){
+        if(!mirroring||receiver==null||page!=CAST)return false;
+        String action;
+        switch(e.getKeyCode()){
+        case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:case KeyEvent.KEYCODE_DPAD_CENTER:action="play";break;
+        case KeyEvent.KEYCODE_DPAD_LEFT:case KeyEvent.KEYCODE_MEDIA_REWIND:action="previous10";break;
+        case KeyEvent.KEYCODE_DPAD_RIGHT:case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD:action="next10";break;
+        case KeyEvent.KEYCODE_DPAD_UP:action="up";break;
+        case KeyEvent.KEYCODE_DPAD_DOWN:action="down";break;
+        case KeyEvent.KEYCODE_MENU:action="mute";break;
+        default:return false;
+        }
+        if(e.getAction()==KeyEvent.ACTION_DOWN&&e.getRepeatCount()==0){
+            Hub source=hub;String endpoint=receiver.replace("cast/view/","cast/input/");
+            int id=revision;
+            tasks.execute(()->{
+                try{source.api(endpoint,new JSONObject().put("action",action));}
+                catch(Exception ex){runOnUiThread(()->{if(revision==id)Toast.makeText(this,"Enable TV playback controls on the PC and click Hostia Cast Remote on the video page.",Toast.LENGTH_LONG).show();});}
+            });
+        }
+        return true;
+    }
     private void endCast(){
         stopSound();
         if(remoteBrowser!=null){remoteBrowser.release();remoteBrowser=null;}
-        Hub source=hub;String path=receiver;receiver=null;
+        Hub source=hub;String path=receiver;receiver=null;mirroring=false;
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if(path!=null)tasks.execute(()->{try{source.fetch(path,new JSONObject());}catch(Exception ignored){}});
         grid();
@@ -464,9 +487,9 @@ public final class Cinema extends Activity {
         layout(CAST,"Hostia Cast");
         int id=revision;
         Hub source=hub;
-        line("On the hub PC, open Cinema in Chrome or Edge and choose More → Hostia Cast.",16,TEXT);
+        line("On the PC open Cinema → More → Hostia Cast. Select Share browser window or Choose tab.",16,TEXT);
         TextView code=text("Connecting…",30,MINT);panel.addView(code);
-        line("Select this paired TV within ten minutes. Choose Start TV browser or Choose tab on the PC.",15,MUTED);
+        line("Select this TV within ten minutes. With Cast Remote use OK to play or pause, Left / Right to seek and Up / Down to scroll.",15,MUTED);
         button(row(),"Back",this::endCast).requestFocus();
         tasks.execute(()->{
             try{
@@ -510,12 +533,13 @@ public final class Cinema extends Activity {
                             }
                             remoteBrowser.setImageBitmap(next);
                         }else{
+                        mirroring=true;
                         if(view.getParent()==null){view.setBackgroundColor(Color.BLACK);setContentView(view);}
                         if(pcm>0)tabSound(data,pcm);
                         view.setImageBitmap(next);
                         }
                     }
-                    browser.postDelayed(()->pollCast(id,source,path,view),remoteBrowser==null&&view.getParent()==null?400:65);
+                    browser.postDelayed(()->pollCast(id,source,path,view),remoteBrowser==null&&view.getParent()==null?350:remoteBrowser!=null?35:next==null?10:1);
                 });
             }catch(Exception e){runOnUiThread(()->{
                 if(revision==id){endCast();Toast.makeText(this,"Cast ended. Open Cast again to reconnect.",Toast.LENGTH_LONG).show();}
@@ -1580,6 +1604,7 @@ private Showcase lounge;
     }
     public boolean dispatchKeyEvent(KeyEvent e){
         if(remoteBrowser!=null&&remoteBrowser.key(e))return true;
+        if(mirrorKey(e))return true;
         if(menu!=null)return super.dispatchKeyEvent(e);
         int key=e.getKeyCode();
         if((page==MUSIC||page==GRID||page==DETAIL)&&!playlist.isEmpty()&&

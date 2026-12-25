@@ -114,6 +114,7 @@ final class Hub {
     }
     byte[] fetch(String path,JSONObject body)throws IOException{
         HttpsURLConnection c=connection(path);
+        boolean reusable=false;
         if(path.startsWith("cast/view/"))c.setRequestProperty("X-Hostia-Audio","1");
         try{
             if(body!=null){
@@ -123,7 +124,7 @@ final class Hub {
             }
             int status=c.getResponseCode();
             if(status==404&&path.equals("tv/request"))return new byte[0];
-            if(status==204)return new byte[0];
+            if(status==204){reusable=path.startsWith("cast/view/");return new byte[0];}
             if(status!=200){
                 if(path.equals("cinema/compatible")){
                     if(status==409)throw new Rejected("Enable Compatible playback on the hub in Cinema → More → Manage video folder.");
@@ -146,9 +147,10 @@ final class Hub {
                     if(out.size()+n>(path.startsWith("cinema/cover/")?262144:8388608))throw new Rejected("Response too large.");
                     out.write(buf,0,n);
                 }
+                reusable=path.startsWith("cast/view/");
                 return out.toByteArray();
             }
-        }finally{c.disconnect();}
+        }finally{if(!reusable)c.disconnect();}
     }
     String api(String path,JSONObject data)throws IOException{return new String(fetch(path,data),"UTF-8");}
     JSONObject get(String path)throws Exception{return new JSONObject(api(path,null));}
