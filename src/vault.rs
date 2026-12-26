@@ -297,6 +297,30 @@ pub struct Inspection {
     documents: Option<i64>,
 }
 
+// SQLite integrity_check verifies the database structure, but a missing
+// upload part is still valid SQL. Check each saved prefix, including trash.
+// The (doc,part) primary key makes count + bounds sufficient for continuity.
+pub(crate) fn check_drive(db: &Connection) -> ResultBox<()> {
+    let invalid: bool = db.query_row(
+        "SELECT EXISTS(
+            SELECT 1 FROM documents d LEFT JOIN folders f ON d.folder=f.id
+            WHERE f.id IS NULL OR typeof(d.size)!='integer' OR typeof(d.received)!='integer'
+               OR d.size<1 OR d.received<0 OR d.received>d.size
+               OR (d.received<d.size AND d.received%?1!=0)
+               OR (SELECT count(*) FROM parts WHERE doc=d.id)
+                    != d.received/?1 + (d.received%?1!=0)
+        ) OR EXISTS(
+            SELECT 1 FROM parts p LEFT JOIN documents d ON p.doc=d.id
+            WHERE d.id IS NULL OR typeof(p.part)!='integer' OR p.part<0
+               OR p.part>=d.received/?1 + (d.received%?1!=0)
+               OR typeof(p.bytes)!='blob' OR length(p.bytes)!=min(?1,d.received-p.part*?1)
+        )", [crate::drive::CHUNK as i64], |r| r.get(0))?;
+    if invalid {
+        return Err("Drive records are incomplete. Keep the original and check another backup.".into());
+    }
+    Ok(())
+}
+
 pub fn inspect(file: &Path, key: Option<&Key>) -> ResultBox<Inspection> {
     // macOS temp folders can start at /var, an alias of /private/var.
     // Resolve the parent only. Never resolve a link in place of the backup.
@@ -315,7 +339,11 @@ pub fn inspect(file: &Path, key: Option<&Key>) -> ResultBox<Inspection> {
         |r|Ok((r.get(0)?,r.get(1)?,r.get(2)?)))?;
     if owners!=1{return Err("No single Hostia owner found. Check that this is the correct backup.".into())}
     let drive:bool=db.query_row("SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='documents')",[],|r|r.get(0))?;
+    if !drive && db.table_exists(None, "parts")? {
+        return Err("Drive records are incomplete. Keep the original and check another backup.".into());
+    }
     let documents = if drive {
+        check_drive(&db)?;
         Some(db.query_row("SELECT count(*) FROM documents WHERE trash=0 AND received=size", [], |r| r.get(0))?)
     } else { None };
     Ok(Inspection { encrypted, users, files, documents })

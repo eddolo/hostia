@@ -108,3 +108,48 @@ fn upgrade_and_restore(){
     drop(db);
     fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn drive_parts_in_backups() {
+    let dir = std::env::temp_dir().join(format!("hostia-parts-{:016x}", OsRng.next_u64()));
+    fs::create_dir(&dir).unwrap();
+    let file = dir.join("hub.sqlite3");
+    let db = Connection::open(&file).unwrap();
+    init(&db).unwrap();
+    db.execute_batch("INSERT INTO owner VALUES(1,'Hub','owner','hash');
+        INSERT INTO folders(name,creator) VALUES('Trip','owner');
+        INSERT INTO documents(folder,name,author,size,received) VALUES
+            (1,'done','owner',1048579,1048579),
+            (1,'partial','owner',1048579,1048576),
+            (1,'starting','owner',5,0);
+        INSERT INTO parts VALUES(1,0,zeroblob(1048576)),(1,1,x'010203'),(2,0,zeroblob(1048576));").unwrap();
+    assert_eq!(inspect(&file,None).unwrap().documents,Some(1));
+    let backups = dir.join("Backups");
+    crate::backups::snapshot(&backups,false,None).unwrap();
+    for damage in [
+        "DELETE FROM parts WHERE doc=1 AND part=0",
+        "UPDATE parts SET part=2 WHERE doc=1 AND part=1",
+        "UPDATE parts SET bytes=x'01' WHERE doc=1 AND part=1",
+        "UPDATE documents SET received=1 WHERE id=2",
+        "UPDATE documents SET folder=42 WHERE id=1",
+        "DELETE FROM documents WHERE id=1",
+        "DROP TABLE documents",
+    ] {
+        let broken = dir.join("broken.sqlite3");
+        fs::copy(&file,&broken).unwrap();
+        let copy = Connection::open(&broken).unwrap();
+        copy.execute(damage,[]).unwrap();
+        assert_eq!(copy.query_row("PRAGMA integrity_check",[],|r|r.get::<_,String>(0)).unwrap(),"ok");
+        drop(copy);
+        assert!(inspect(&broken,None).is_err(),"{damage}");
+        assert!(install_backup(&broken,&dir.join("restored"),None,false).is_err());
+        assert!(!dir.join("restored").exists());
+        fs::remove_file(broken).unwrap();
+    }
+    db.execute("DELETE FROM parts WHERE doc=2",[]).unwrap();
+    let error = crate::backups::snapshot(&backups,false,None).unwrap_err();
+    assert!(error.1.contains("Drive records"));
+    assert_eq!(fs::read_dir(&backups).unwrap().count(),1);
+    drop(db);
+    fs::remove_dir_all(dir).unwrap();
+}

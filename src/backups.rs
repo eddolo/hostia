@@ -86,6 +86,8 @@ pub(crate) fn snapshot(dir:&Path,daily:bool,key:Option<&vault::Key>)->Result<(),
         }
         let check:String=target.query_row("PRAGMA integrity_check",[],|r|r.get(0)).map_err(|_|FAILED)?;
         if check!="ok"{return Err(FAILED)}
+        vault::check_drive(&target).map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR,
+            "Backup stopped because Drive records could not be verified. Keep the hub and earlier backups intact. Check another copy before recovery."))?;
         target.close().map_err(|_|FAILED)?;
         if vault::protected(&temp).map_err(|_|FAILED)?!=key.is_some(){return Err(FAILED)}
         let check_db=Connection::open_with_flags(&temp,OpenFlags::SQLITE_OPEN_READ_ONLY).map_err(|_|FAILED)?;

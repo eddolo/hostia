@@ -12,6 +12,8 @@ For Fire TV, enter **eddolo.github.io/hostia/tv.apk** in Downloader. Keep the ap
 
 ### In development · 0.55.0
 
+Backup creation, verification and restore now check Drive folders and file parts. Missing or misnumbered parts and incorrect lengths fail the check. Valid uploads in progress can still be backed up.
+
 In a browser watch party, skipping ten seconds preserves the current play or pause state while controls refresh.
 
 On the host, open **Control Centre → Settings → Hub updates** to check for a public version and verify a downloaded package locally. The check contacts GitHub Pages only on request. Verify a backup before upgrading. Installation and restarts stay under your control.

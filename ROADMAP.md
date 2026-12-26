@@ -10,6 +10,8 @@ The starting point is hub 0.54.0 and TV 0.1.20. A personal hub should survive an
 
 ## 0.55.0 development checks
 
+- [x] Windows loopback rehearsal, Drive backup validation. Reproduced a missing file part that passed SQLite integrity checks and the earlier Hostia inspection. The new Rust test rejects seven structurally valid but inconsistent cases, including missing records and misplaced or truncated parts, while accepting a valid partial upload. In the Windows package, a copy claiming seven received bytes with no stored part failed the owner's check and offline restore. The source stayed unchanged and no live database appeared. This checks part layout and lengths. Compare actual content with originals separately.
+
 - [x] [Windows, Linux and TV regression checks](https://github.com/eddolo/hostia/actions/runs/52010722897) passed at 98162c1, including delayed watch party controls and the packaged Windows upgrade. [Both Mac preview builds](https://github.com/eddolo/hostia/actions/runs/52010726015) passed.
 - [x] Tested Cast Remote 0.2.1 with `tests/remote_browser.cjs` in Edge. Verified pointer clicks, scrolling inside a same-origin frame, search input, media-only click suppression, play, pause, seeking and navigation cleanup. The extension grant and command transport are simulated. Audio sync and the end-to-end physical remote still need testing.
 

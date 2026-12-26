@@ -115,6 +115,17 @@ with tempfile.TemporaryDirectory() as tmp:
         broken.write_bytes(saved_bytes[:128])
         request("backups/check",dict(check,name=broken.name),t,422)
         assert broken.read_bytes()==saved_bytes[:128]
+        broken.write_bytes(saved_bytes)
+        with closing(sqlite3.connect(broken)) as db:
+            db.executescript("""
+                INSERT INTO folders(name,creator) VALUES('Demo','test');
+                INSERT INTO documents(folder,name,author,size,received)
+                    VALUES(last_insert_rowid(),'missing.txt','test',7,7);
+            """)
+            assert db.execute("PRAGMA integrity_check").fetchone()==("ok",)
+        damaged=broken.read_bytes()
+        request("backups/check",dict(check,name=broken.name),t,422)
+        assert broken.read_bytes()==damaged
         broken.unlink()
         assert request("files/1",token=m)==b"restore test"
         request("schedule",{"daily":True},t,204)
@@ -142,6 +153,9 @@ with tempfile.TemporaryDirectory() as tmp:
     broken=root/"incomplete.sqlite3"
     broken.write_bytes(saved_bytes[:128])
     restore(broken)
+    broken.write_bytes(damaged)
+    assert b"Drive records are incomplete" in restore(broken)
+    assert broken.read_bytes()==damaged and not live.exists() and not stage.exists()
     restore(source,b"\n")
     assert not list(folder.iterdir())
     if os.name=="posix":
