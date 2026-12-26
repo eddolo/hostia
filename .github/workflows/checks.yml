@@ -58,6 +58,38 @@ jobs:
           name: windows-preview
           path: releases/*-Windows.zip
           if-no-files-found: error
+  windows-upgrade:
+    needs: windows
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-preview
+          path: candidate
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m pip install --only-binary=:all: pywinpty==3.1.2
+      - name: Upgrade from the published 0.54.0 ZIP and verify recovery
+        shell: pwsh
+        run: |
+          $version = (Get-Content desktop/tauri.conf.json -Raw | ConvertFrom-Json).version
+          $baseline = 'https://github.com/eddolo/hostia/releases/download/v0.54.0/Hostia-0.54.0-Windows.zip'
+          Invoke-WebRequest -Uri $baseline -OutFile baseline.zip
+          if ((Get-FileHash baseline.zip -Algorithm SHA256).Hash -ne '9c1cfdedfe200e36ef2d8c3180f61064261ef5fb520bf0e973338dc471fc3a52') {
+            throw 'Baseline archive does not match the released digest'
+          }
+          Expand-Archive baseline.zip baseline
+          Expand-Archive "candidate/Hostia-$version-Windows.zip" extracted
+          $old = 'baseline/Hostia-0.54.0/hostia-hub.exe'
+          $new = "extracted/Hostia-$version/hostia-hub.exe"
+          python tests/upgrade_windows.py $old $new --version $version --plain
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tests/upgrade_windows.py $old $new --version $version
   tv-playback:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
