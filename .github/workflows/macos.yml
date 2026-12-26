@@ -38,6 +38,24 @@ jobs:
       - run: python3 tests/drive.py
       - run: python3 tests/backups.py
       - run: bash mac/build.sh
+      - name: Check extracted application and upgrade from Mac preview
+        run: |
+          case "$(uname -m)" in
+            arm64) digest=4ffaa5487a1a338081e7a5f078e36e0a804f67242e4692ece9e54ed63936541d ;;
+            x86_64) digest=4e8b52c9843a8ad31c95a46d0e7f7ad62da7aae65e19a23d6fc98225e360d952 ;;
+            *) exit 1 ;;
+          esac
+          file="Hostia-macOS-$(uname -m).zip"
+          curl -fsSL --retry 3 "https://github.com/eddolo/hostia/releases/download/v0.54.0-mac-preview/$file" -o baseline.zip
+          echo "$digest  baseline.zip" | shasum -a 256 --check
+          ditto -x -k baseline.zip old
+          ditto -x -k "releases/$file" new
+          codesign --verify --deep --strict new/Hostia.app
+          cmp dist/Hostia-Guide.html new/Hostia.app/Contents/Resources/Hostia-Guide.html
+          bin=Hostia.app/Contents/MacOS/hostia-hub
+          version=$(node -p "require('./desktop/tauri.conf.json').version")
+          python3 tests/apps.py --exe "new/$bin" --version "$version"
+          python3 tests/apps.py --exe "new/$bin" --version "$version" --baseline "old/$bin"
       - uses: actions/upload-artifact@v4
         with:
           name: Hostia-macOS-${{ runner.arch }}

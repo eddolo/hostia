@@ -11,7 +11,11 @@ import tempfile
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--exe", type=Path, default=Path("target/debug/hostia-hub" + (".exe" if os.name == "nt" else "")))
 parser.add_argument("--port", type=int, default=47831, help="loopback port compiled into the test build")
+parser.add_argument("--baseline", type=Path, help="optional extracted 0.54.0 executable")
+parser.add_argument("--version", help="expected version of the candidate on upgrade")
 args = parser.parse_args()
+if args.baseline and not args.version:
+    parser.error("--baseline requires --version")
 if not __debug__:
     parser.error("Run with assertions enabled")
 origin = f"http://127.0.0.1:{args.port}"
@@ -142,10 +146,34 @@ with socket.socket() as probe:
 with tempfile.TemporaryDirectory(prefix="hostia-apps-") as tmp:
     env = {k:v for k,v in os.environ.items() if not k.upper().startswith("HOSTIA_")}
     env.update(LOCALAPPDATA=tmp, XDG_DATA_HOME=tmp, HOME=tmp)
-    with subprocess.Popen([args.exe.resolve(strict=True)], env=env, stdout=subprocess.PIPE,
-                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)) as hub:
-        try:
-            assert f"Hostia running at {origin} ".encode() in hub.stdout.readline()
-            check_apps()
-        finally:
-            hub.terminate()
+    builds = [(args.exe, args.version)]
+    if args.baseline:
+        builds = [(args.baseline, "0.54.0"), *builds, *builds]
+    for index, (exe, expected) in enumerate(builds):
+        with subprocess.Popen([exe.resolve(strict=True)], env=env, stdout=subprocess.PIPE,
+                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)) as hub:
+            try:
+                assert f"Hostia running at {origin} ".encode() in hub.stdout.readline()
+                if expected:
+                    assert api("status")["version"] == expected
+                if index == 0:
+                    check_apps()
+                    continue
+                def login(user):
+                    return api("login", body=dict(user=user, password="test account only"))["token"]
+
+                owner = login("owner")
+                member = login("river")
+                viewer = login("sky")
+                assert not api("library", owner)["files"]
+                assert not api("drive", viewer)["folders"]
+                assert not api("sites", viewer)
+                site, = api("sites", owner)
+                assert api(f"sites/{site['id']}/draft", owner, raw=True) == b"<p>New draft</p>"
+                assert api("chat?room=1", viewer)["messages"][0]["body"] == "For everyone"
+                folder, = api("drive", member)["folders"]
+                photo, = folder["files"]
+                assert api(f"drive/{photo['id']}/0", member, raw=True) == b"\x89PNG\r\n\x1a\n"
+                print("Verified private and shared app data on candidate launch", index)
+            finally:
+                hub.terminate()
