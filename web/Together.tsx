@@ -53,7 +53,9 @@ export function Together({request,video,invite,onRoom}:{request:Props["request"]
    if(video?.current&&baseVolume.current!=null)video.current.volume=baseVolume.current;
    baseVolume.current=undefined;
  }
+ const [reconnecting,retry]=useState(false);
  function end(notify=true){
+   retry(false);
    serial.current++;
    if(notify&&current.current)void api(invite?"unpair":"leave").catch(()=>{});
    silence();current.current=undefined;phone.current="";last.current=0;set(undefined);onRoom?.(false)
@@ -153,9 +155,9 @@ export function Together({request,video,invite,onRoom}:{request:Props["request"]
        if(cancelled)return;
        const data=await latest.current.api("poll");
        if(cancelled)return;
-       errors=0;latest.current.apply(data);
+       if(errors)retry(false);errors=0;latest.current.apply(data);
        try{await latest.current.connect(data)}catch{fail("Voice connection interrupted. Rejoin the call.")}
-     }catch{if(!cancelled&&++errors>=2){latest.current.end(false);fail("Party ended or disconnected.");return}}
+     }catch{if(cancelled)return;retry(true);if(++errors>=2){latest.current.end(false);fail("Party ended or disconnected. Check your connection and ask the host for a current party code.");return}}
      if(!cancelled)timer=window.setTimeout(poll,850)
    }
    void poll();return ()=>{cancelled=true;clearTimeout(timer)}
@@ -186,7 +188,7 @@ export function Together({request,video,invite,onRoom}:{request:Props["request"]
  {hidden&&media&&<button onClick={()=>call(false)}>Leave call</button>}
  <div className={hidden?"partyFeeds hiddenFeeds":"partyFeeds"}>{room.people.map(p=>{const peer=streams.current.get(p.id);return peer?<Feed key={p.id} peer={peer} user={p.user}/>:null})}</div>
  </>}
- {error&&<p role="alert">{error}</p>}</section>
+ {reconnecting&&<p role="status">Connection interrupted. Reconnecting to the party…</p>}{error&&<p role="alert">{error}</p>}</section>
 }
 export function Companion({invite}:{invite:string}){
  return <Together invite={invite} request={(path,init)=>fetch("/api/"+path,init)}/>

@@ -11,6 +11,7 @@
 <details data-tags="forgot password reset account recovery kit lost login owner member viewer">
 <summary>Forgotten passwords and recovery kits · 1.1.0</summary>
 <p>On the unlocked host, open Security → Create recovery kit. Confirm your account password and, if enabled, a fresh authenticator or spare code. Select the key to highlight it. Save the key immediately in a password manager or offline away from this device. It is shown once. Replace and Retire invalidate the previous key.</p>
+<p>If the database rolls back a failed password change, your previous password, owner key and unused authenticator spare code still work. After a lost connection, try the new password first to check whether the change completed.</p>
 <p>On that host, select Forgot owner password? on the sign-in screen. Enter your saved key, a fresh second factor if enabled, and a new 12–128 character password twice. Sign in again and create another kit. A missing kit cannot be recreated while locked out. Check your password manager. Reinstalling does not reset access. The key cannot unlock encrypted storage or replace a second factor.</p>
 <p>Use Security → Change password for your own account. A local owner can select another account under People → Reset password and authenticate with the owner’s credentials. Share the new password privately. Changes end the affected account’s sessions, browser approvals, pending invitations and remembered TV access. Two-step login and roles remain unchanged. Owner password changes retire the kit. A Hostia restore clears saved kits. Make a fresh one after restoring.</p>
 </details>
@@ -86,6 +87,8 @@
 </details>
 <details data-tags="drive private folder storage upload file new member">
 <summary>Create a private Drive folder and upload a file</summary>
+<p>In 1.1, check the private or shared label before uploading. Drive shows transfer progress. If a transfer stops, check the saved amount. Choose <b>Retry upload</b> in the same folder while the original file is still selected, or <b>Resume</b> and select the original after leaving. Hostia checks saved parts before continuing. Rename duplicate files first. In shared Files, check the list after a lost connection before trying again.</p>
+<p>Photos shows your position in a batch. Chat retries automatically after reconnecting. Choose <b>Retry now</b> to check immediately. In Sites, confirm the title and action before replacing a published page. Only the owner can preview a draft.</p>
 <p>Open <b>Drive</b> as the owner or a member. Enter a <b>Folder name</b> and choose <b>Create folder</b>. Select <b>Upload to Drive</b> and choose one nonempty file up to 8 GiB. Leave the tab open until completion. Use <b>Download</b> and check the copy before deleting any original. Use <b>All folders</b> to return or <b>Refresh Drive</b> after changes on another device.</p>
 <p>A new folder is visible only to its creator through the app. The server operator can still access the underlying database and backups. Use storage encryption and keep backups protected. Subfolders have independent sharing settings. Files with the same name remain separate. The original <b>Files</b> area is still shared with everyone signed in, with an 8 MiB limit and permanent deletion.</p>
 </details>
@@ -188,6 +191,7 @@
 </details>
 <details data-tags="cinema linked folder media external drive scan offline disk sharing docker linux windows">
 <summary>Watch a linked folder in Cinema</summary>
+<p>Use <b>Find a folder</b> in Music to narrow the library without changing the queue. Clear the search to see every folder. If a linked drive disappears, reconnect it and scan again before starting a conversion. During Cast, verify the preview before changing sources. Canceling the picker leaves the previous source live. If a party cannot reconnect, ask the host for its current code.</p>
 <p>Choose a dedicated local folder containing only videos and matching captions you want to show. All subfolders are included. Keep it separate from hub storage and limit who can write to it. On Android hosts, use Drive instead.</p>
 <ol><li>Sign in as the owner on the host device. Open <strong>Cinema → More → Link a video folder</strong>. On Windows select <strong>Choose folder</strong> and use the Windows picker. Cancel to leave things unchanged. No restart or special launcher is required. The older Start Cinema.cmd shortcut now just opens the hardened hub.</li>
 <li>On Linux, enter the full folder path on the server, for example <code>/mnt/movies</code>, then choose <strong>Link folder</strong>. With Docker, first mount the video directory read-only in the container settings, then enter its container path. The hub cannot mount host disks for you.</li>

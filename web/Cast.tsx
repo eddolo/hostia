@@ -157,9 +157,10 @@ export function Cast({request}:{request:Request}){
   <summary>Hostia Cast · TV browser and tab sharing</summary>
   {busy?<div>
    {sharing&&<><canvas width="320" height="180" ref={preview} aria-label="Shared tab preview" style={{display:"block",maxWidth:"100%",maxHeight:220,objectFit:"contain",height:"auto",marginBottom:10}}/>
+    <p>Check the preview before opening private content. Canceling a change keeps the previous source live.</p>
     <button disabled={picking} onClick={()=>replace.current()}>{desktop?"Change window":"Change tab"}</button>{" "}</>}
    <button onClick={()=>stop.current()}>Stop casting</button>
-   {sharing&&<><p>PC sending · {rate} fps · up to 60 when moving</p><label><input type="checkbox" style={{width:"auto"}} checked={controls} onChange={e=>toggleRemote(e.target.checked)}/> Allow TV playback controls · pointer optional in extension</label>
+   {sharing&&<><p>{desktop?"Window":"Tab"} capture · PC sending · {rate} fps · up to 60 when moving</p><label><input type="checkbox" style={{width:"auto"}} checked={controls} onChange={e=>toggleRemote(e.target.checked)}/> Allow TV playback controls · pointer optional in extension</label>
     {controls?<p role="status" style={{color:"#fff"}}>{connection==="pointer"?"Page pointer connected · Arrows move, OK clicks, Menu opens options. Stop before opening private content.":connection==="connected"?"TV controls connected · OK pauses or resumes. Only the approved page accepts controls.":"Waiting for the extension. Open the video tab in Chrome or Edge, click the puzzle piece, then open Hostia Cast Remote and select Page pointer or Playback only within 90 seconds. Look for ON."}</p>:
      (connection==="expired"||connection==="disconnected")&&<p role="alert" style={{color:"#fff"}}>{connection==="expired"?"No extension connected within 90 seconds.":"The browser extension disconnected."} Check Allow TV playback controls again, then click Hostia Cast Remote on the video tab.</p>}</>}</div>:<>
    <p>On your paired TV, open More → Cast. Select only the TV in front of you. Keep this panel open.</p>

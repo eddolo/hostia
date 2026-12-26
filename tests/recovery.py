@@ -35,6 +35,7 @@ def one_time(secret):
     d=hmac.digest(b,msg,"sha1")
     i=d[-1]&15
     return "%06d"%((int.from_bytes(d[i:i+4],"big")&0x7fffffff)%1000000)
+secrets=[original,replacement,guest]
 with tempfile.TemporaryDirectory() as tmp:
     env={k:v for k,v in os.environ.items() if not k.upper().startswith("HOSTIA_")}
     env.update(LOCALAPPDATA=tmp,XDG_DATA_HOME=tmp,HOME=tmp)
@@ -69,6 +70,7 @@ with tempfile.TemporaryDirectory() as tmp:
             change(owner,"create",401,password="invalid")
             key1=change(owner,"create",password=original)["key"]
             key2=change(owner,"create",password=original)["key"]
+            secrets.extend([key1,key2])
             assert key1!=key2 and api("account-password",owner)==dict(active=True,key=None)
             change("","recover",401,key=key1,next=replacement)
             change("","recover",401,key="bad key",next=replacement)
@@ -99,11 +101,21 @@ with tempfile.TemporaryDirectory() as tmp:
             kit=change(owner,"create",password=original)["key"]
             setup=api("factor",owner,dict(action="begin",password=original))
             codes=setup["codes"]
+            secrets.extend([kit,*codes])
             api("factor",owner,dict(action="enable",password=original,code=one_time(setup["secret"])))
             change("","recover",401,key=kit,next=replacement)
+            fixture=sqlite3.connect(db)
+            try:
+                fixture.execute("CREATE TRIGGER interrupt BEFORE DELETE ON owner_recovery BEGIN SELECT RAISE(ABORT,'test'); END")
+                change("","recover",500,key=kit,next=replacement,factor=codes[0])
+                fixture.execute("DROP TRIGGER interrupt")
+            finally:fixture.close()
             change("","recover",key=kit,next=replacement,factor=codes[0])
             login("owner",replacement,401,factor=codes[0])
             print("Recovery required second factor and consumed exactly one code")
         finally:
             proc.terminate()
             proc.wait(timeout=10)
+            log=proc.stdout.read()
+            for secret in secrets:
+                assert secret.encode() not in log,"Unexpected secret in output"

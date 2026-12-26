@@ -96,10 +96,12 @@ export function Photos({request,user,viewer}:Props){
        if(cancel.current)return;
        if(entry.kind==="file"&&/\.(jpe?g|png|webp)$/i.test(entry.name))files.push(await entry.getFile())
      }
+     let index=0;
      for(const file of files){
+       const position=(++index)+" of "+files.length+" · ";
        if(cancel.current)return;
        if(!supported(file)){skipped++;continue}
-       tell("Checking "+file.name);
+       tell(position+"Checking "+file.name);
        const hash=await digest(file);
        if(known.has(hash)){duplicates++;continue}
        let duplicate=false;
@@ -112,7 +114,7 @@ export function Photos({request,user,viewer}:Props){
        const doc=await change({action:auto?"photo-backup":"upload",folder:id,name:file.name,size:file.size});
        for(let start=0;start<file.size;start+=chunk){
          if(cancel.current)return;
-         tell("Adding "+file.name+" · "+Math.floor(100*start/file.size)+"%");
+         tell(position+"Adding "+file.name+" · "+Math.floor(100*start/file.size)+"%");
          await request("drive/"+doc+"/"+start/chunk,{method:"POST",headers:{"Content-Type":"application/octet-stream"},body:file.slice(start,start+chunk)})
        }
        added++;known.add(hash)

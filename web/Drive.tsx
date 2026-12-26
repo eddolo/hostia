@@ -12,6 +12,7 @@ export function Drive({request,user,viewer}:Props){
  const [data,set]=useState<Listing>(),[current,select]=useState(0),[busy,wait]=useState(false);
  const [error,warn]=useState(""),[note,tell]=useState(""),[bin,trash]=useState(false);
  const [pending,ask]=useState<{action:string,id?:number,label:string}>();
+ const [retry,retain]=useState<{file:File,id:number,folder:number}>();
  const [progress,show]=useState<number>(),stop=useRef(false);
  const folder=data?.folders.find(f=>f.id===current);
  const children=data?.folders.filter(f=>f.parent===(folder?.id??null))??[];
@@ -33,12 +34,14 @@ export function Drive({request,user,viewer}:Props){
    const response=await request("drive",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({folder:current,action,...values})});
    return (await response.json()).id as number;
  }
- function open(id:number){select(id);trash(false);ask(undefined);warn("");tell("")}
+ function open(id:number){retain(undefined);select(id);trash(false);ask(undefined);warn("");tell("")}
  function upload(file:File,previous?:Doc){
   run(async()=>{
    if(!file.size||file.size>8192*chunk)throw Error("Choose a nonempty file up to 8 GiB.");
    if(previous&&(file.name!==previous.name||file.size!==previous.size))throw Error("Select the original file with the same name and size.");
+   if(!previous&&rows.some(d=>d.name.toLowerCase()===file.name.toLowerCase()))throw Error("This name is already in use. Resume an unfinished upload or rename your file first.");
    const id=previous?.id??await change("upload",{name:file.name,size:file.size});
+   if(!previous)retain({file,id,folder:current});
    for(let start=0;start<file.size;start+=chunk){
      if(stop.current){tell("Paused. Choose Resume and select the same file.");return}
      const path="drive/"+id+"/"+start/chunk,part=file.slice(start,start+chunk);
@@ -53,7 +56,7 @@ export function Drive({request,user,viewer}:Props){
        await request(path,{method:"POST",headers:{"Content-Type":"application/octet-stream"},body:part});
      }
    }
-   tell("Uploaded "+file.name);
+   retain(undefined);tell("Uploaded "+file.name);
   })
  }
  function download(file:Doc){
@@ -67,7 +70,7 @@ export function Drive({request,user,viewer}:Props){
      }
      const parts:Blob[]=[];
      try{
-     for(let start=0;start<file.size;start+=chunk){
+       for(let start=0;start<file.size;start+=chunk){
        if(stop.current){tell("Download canceled.");return}
        tell("Downloading "+file.name);show(Math.floor(start*100/file.size));
        const part=await (await request("drive/"+file.id+"/"+start/chunk)).blob();
@@ -93,7 +96,8 @@ export function Drive({request,user,viewer}:Props){
   <section><h3>Hostia Drive</h3><button disabled={busy} onClick={()=>run(async()=>{})}><RefreshCw size={15}/>Refresh Drive</button></section>
   {data&&<><p>{fmt(data.used)} of {data.quota} MiB reserved across Files, Drive and Sites</p><progress value={data.used} max={data.quota*chunk}/></>}
   {error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
-  {progress!=null&&<div className="group"><progress value={progress} max={100}/><button onClick={()=>{stop.current=true}}>Stop transfer</button></div>}
+  {retry&&retry.folder===current&&folder?.upload&&!busy&&rows.map(d=>d.id===retry.id&&d.received<d.size&&d.author===user&&<div key={d.id} className="group"><button onClick={()=>upload(retry.file,d)}>Retry upload</button><span>{d.name} · {fmt(d.received)} of {fmt(d.size)} saved</span></div>)}
+  {progress!=null&&<div className="group"><span>{progress}%</span><progress aria-label="Transfer progress" value={progress} max={100}/><button onClick={()=>{stop.current=true}}>Stop transfer</button></div>}
   <fieldset disabled={busy}>
    {!folder?<><p>New folders are private to your account. Sharing a folder gives access to all its completed files.</p>
     {!viewer&&<form onSubmit={e=>{e.preventDefault();const name=new FormData(e.currentTarget).get("folderName");run(async()=>open(await change("create",{name})))}}>
@@ -124,7 +128,7 @@ export function Drive({request,user,viewer}:Props){
       </form>
       {!children.length&&!folder.files.length&&<button onClick={()=>ask({action:"remove",label:"Delete this empty folder and its permissions?"})}>Delete folder</button>}
      </details>}
-     {folder.upload&&!bin&&<section>{picker("Upload to Drive")}<small>Up to 8 GiB · Check download support first</small></section>}
+     {folder.upload&&!bin&&<section>{picker("Upload to Drive")}<small>{folder.manage&&!folder.grants.length?"Private folder":"Shared folder"} · Up to 8 GiB · Check download support first</small></section>}
      {!("showSaveFilePicker" in window)&&<p>Use desktop Chrome or Edge to download files over 128 MiB.</p>}
      {bin&&<p>Deleted files still count toward storage. Restore returns a file to everyone with folder access.</p>}
      {pending&&<div className="confirm"><p>{pending.label}</p><div className="group"><button onClick={()=>ask(undefined)}>Cancel</button><button onClick={()=>run(async()=>{await change(pending.action,{id:pending.id});if(pending.action==="remove")open(parent?.id??0);tell("Permanently deleted.")})}>Delete permanently</button></div></div>}

@@ -30,6 +30,7 @@ export function Music({tracks,visible,video,request,url,saved,like,refresh,busy,
  const [queue,setQueue]=useState<string[]>([]),[index,select]=useState(0),[repeat,loop]=useState(false),[notice,report]=useState("");
  const [limit,show]=useState(50);
  const album=(t:Movie)=>t.folder.replace(/^Music[\\/]/i,"");
+ const [needle,findFolder]=useState("");
  const folders=new Map(tracks.map(t=>[t.location,album(t)]));
  const list=tracks.filter(t=>(!favorites||saved.includes(t.key))&&(!folder||t.location===folder)&&(t.title+" "+t.folder).toLowerCase().includes(query.toLowerCase().trim()));
  const current=tracks.find(t=>t.key===queue[index]);
@@ -80,7 +81,9 @@ export function Music({tracks,visible,video,request,url,saved,like,refresh,busy,
      <h3><Library/> Library</h3>
      <button aria-pressed={!folder&&!favorites} onClick={()=>collection()}><Disc3/> All tracks</button>
      <button aria-pressed={favorites} onClick={()=>collection("",true)}><Heart/> Liked songs</button>
-     {Array.from(folders,([id,title])=><button key={id} aria-pressed={id===folder&&!favorites} onClick={()=>collection(id)}><Folder/><strong>{title}</strong></button>)}
+     <input type="search" aria-label="Find a folder" placeholder="Find a folder" value={needle} onChange={e=>findFolder(e.target.value)}/>
+     {needle&&!Array.from(folders.values()).some(title=>title.toLowerCase().includes(needle.trim().toLowerCase()))&&<small>No matching folders</small>}
+     {Array.from(folders,([id,title])=>title.toLowerCase().includes(needle.trim().toLowerCase())&&<button key={id} aria-pressed={id===folder&&!favorites} onClick={()=>collection(id)}><Folder/><strong>{title}</strong></button>)}
     </aside>
     <div className="recordList">
      <div className="recordHead"><Sleeve id={heading}/><div><small>HOSTIA &nbsp; / &nbsp; MUSIC</small><h2>{heading}</h2>{list.length} {list.length===1?"track":"tracks"}</div></div>

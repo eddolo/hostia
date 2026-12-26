@@ -80,22 +80,27 @@ pub async fn update(State(h):State<Shared>,headers:HeaderMap,Json(input):Json<In
     };
     let mut db=h.db.lock().map_err(|_|INTERNAL)?;
     if !recovering && principal(&h,&headers)?.user!=actor{return Err(FORBIDDEN)}
-    factor::login(&db,&actor,&input.factor)?;
+    // Keep failed attempts, but never spend a spare code on an interrupted reset.
+    let tx=db.transaction().map_err(|_|INTERNAL)?;
+    if let Err(error)=factor::login(&tx,&actor,&input.factor){
+        tx.commit().map_err(|_|INTERNAL)?;
+        return Err(error)
+    }
     h.attempts.lock().map_err(|_|INTERNAL)?.retain(|e|e.1!=remote);
     if kit {
         let key=if input.action=="create"{
             let secret=pairing::random(32);
-            db.execute("INSERT OR REPLACE INTO owner_recovery(id,digest) VALUES(1,?1)",[pairing::digest(&secret).as_slice()]).map_err(|_|INTERNAL)?;
+            tx.execute("INSERT OR REPLACE INTO owner_recovery(id,digest) VALUES(1,?1)",[pairing::digest(&secret).as_slice()]).map_err(|_|INTERNAL)?;
             Some(secret)
         }else{
-            db.execute("DELETE FROM owner_recovery",[]).map_err(|_|INTERNAL)?;
+            tx.execute("DELETE FROM owner_recovery",[]).map_err(|_|INTERNAL)?;
             None
         };
+        tx.commit().map_err(|_|INTERNAL)?;
         return Ok(Json(Info{active:key.is_some(),key,impact:None}))
     }
     let mut net=h.network.lock().map_err(|_|INTERNAL)?;
     let mut sessions=h.sessions.lock().map_err(|_|INTERNAL)?;
-    let tx=db.transaction().map_err(|_|INTERNAL)?;
     if admin && target==actor{
         if tx.execute("UPDATE owner SET hash=?1 WHERE user=?2",params![hash,target]).map_err(|_|INTERNAL)?!=1{return Err(BAD)}
         tx.execute_batch("DELETE FROM owner_recovery; DELETE FROM local_devices;").map_err(|_|INTERNAL)?;

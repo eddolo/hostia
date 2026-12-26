@@ -2,6 +2,10 @@
 
 ## 1.1.0 in development
 
+Music has a folder filter. Cinema explains disconnected drives and conversion. Cast identifies the source type and parties show when reconnecting. Updated esbuild to 0.28.2.
+
+Drive adds one-click transfer retry and clearer sharing labels. Files checks duplicate names. Photos shows batch position, Chat retries on reconnect and Sites identifies the page before publication.
+
 Hub updates distinguish installed Windows Setup from portable ZIPs and show package size and source. Check the SHA-256 before running the unsigned installer.
 
 Security adds password changes and an optional one-use owner recovery kit for an unlocked local hub. Owners can reset other accounts in People. Password changes revoke that account’s sessions. Storage encryption and two-step login remain separate.

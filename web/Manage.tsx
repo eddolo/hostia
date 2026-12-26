@@ -40,6 +40,7 @@ export function Manage({changed,logout,name,overview,url,user,role,auth,onNetwor
  const owner=role==="owner";
  const [deleting,ask]=useState<number|null>(null);
  const [path,choose]=useState(""),[ready,advance]=useState(false);
+ const [sending,transfer]=useState("");
  const [page,select]=useState("Home"),[lib,set]=useState<Library>(),[busy,wait]=useState(false);
  const [error,fail]=useState(""),[notice,tell]=useState(""),[ip,address]=useState("");
  const locked=owner&&lib?.locked;
@@ -181,14 +182,19 @@ export function Manage({changed,logout,name,overview,url,user,role,auth,onNetwor
  {tab==="Files"&&<>
  <section><h3>Shared files</h3><span>{size(lib.used)} of {lib.quota} MiB · Files, Drive and Sites</span></section>
  <progress value={lib.used} max={lib.quota*1048576}/>
+ {sending&&<p role="status">Sharing {sending} with everyone… <progress aria-label="Sharing file"/></p>}
  <p>Everyone signed in can download these files. {role==="viewer"?"You have read-only access.":"Uploads are limited to 8 MiB each."}</p>
  <section className="actions">
  {role!=="viewer"&&<label className="pick"><Upload size={16}/>Upload file<input type="file" aria-label="Upload file" onChange={e=>{
     const file=e.target.files?.[0];e.target.value="";
     if(file)run(async()=>{
       if(!file.size||file.size>8388608)throw Error("Select a nonempty file up to 8 MiB.");
-      await request("files?name="+encodeURIComponent(file.name),{method:"POST",body:file,headers:{"Content-Type":"application/octet-stream"}});
-      await load();
+      if(lib.files.some(f=>f.name.toLowerCase()===file.name.toLowerCase()))throw Error("A shared file already has this name. Rename your file before uploading.");
+      transfer(file.name);
+      try{await request("files?name="+encodeURIComponent(file.name),{method:"POST",body:file,headers:{"Content-Type":"application/octet-stream"}});
+      await load()}
+      catch{throw Error("Could not confirm the upload. Reopen Files and check for the name before retrying. Check the storage limit if it is missing.")}
+      finally{transfer("")}
     },"Uploaded "+file.name);
  }}/></label>}
  {owner&&<form key={lib.quota} onSubmit={e=>{e.preventDefault();save("quota",{quota:Number(new FormData(e.currentTarget).get("quota"))},"Storage limit saved")}}>

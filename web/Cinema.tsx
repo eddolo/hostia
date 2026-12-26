@@ -461,7 +461,7 @@ export function Cinema({exit,queue,request,url,history,owner}:Options){
     </div>
     {owner&&<Cast request={request}/>}
    {disk?.configured?<div className="diskStatus">
-    <span>{disk.scanning?"Scanning… Refresh Cinema in a moment.":!disk.online?"Linked folder offline · check the drive and folder permissions":linkedCount+" linked video"+(linkedCount===1?"":"s")+" · read only"}{owner&&(disk.guest?" · Shared with "+disk.guest:" · Only you")}</span>
+    <span>{disk.scanning?"Scanning… Refresh Cinema in a moment.":!disk.online?"Linked folder offline · reconnect the drive, check folder permissions and scan again":linkedCount+" linked video"+(linkedCount===1?"":"s")+" · read only"}{owner&&(disk.guest?" · Shared with "+disk.guest:" · Only you")}</span>
     {disk.partial&&disk.online&&<span>Some files were skipped. Check file access and scan limits in Help.</span>}
     {owner&&<button disabled={busy||scanning||disk.scanning} onClick={rescan}>{scanning?"Scanning…":"Scan now"}</button>}
    </div>:null}
@@ -535,7 +535,7 @@ export function Cinema({exit,queue,request,url,history,owner}:Options){
       {!!related.length&&<Shelf title="In this folder">{cards(related.slice(0,12))}</Shelf>}
      </div>
    </TitleSheet>}
-   <details className="convertHelp"><summary>Video won’t play?</summary><p>On Windows or Linux with FFmpeg, make a compatible WebM copy from your original file. Open Help and search for “convert video” for the command.</p></details>
+   <details className="convertHelp"><summary>Video won’t play?</summary><p>For a linked video, the owner can open Manage video folder on the host and enable Compatible playback with FFmpeg on Windows or Linux. Keep the drive connected until preparation finishes. For a manual conversion, search Help for “convert video”.</p></details>
 
    </>}
  </>}

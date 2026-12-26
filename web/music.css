@@ -73,3 +73,5 @@
 .jukebox .bigSong span{display:block}
 .jukebox .recordQueue h3{font-size:17px;margin:8px 0 16px}
 .jukebox .recordQueue>button{width:100%}
+
+.jukebox .recordBin input{width:100%;min-width:0;padding:8px 12px;border-radius:20px;border:1px solid #52605f;background:#10191b;color:#fff;margin:6px 0}.jukebox .recordBin input::placeholder{color:#c0ceca}.jukebox .recordBin small{padding:6px 12px}

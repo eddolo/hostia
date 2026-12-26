@@ -116,7 +116,7 @@ export function Sites({owner,url,request}:Props){
    {busy&&<p role="status">Working…</p>}{error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
    {!rows.length&&!busy&&!error&&<p className="empty">{owner?"No sites yet. Try the example timer.":"No sites published yet."}</p>}
    {rows.map(s=><div className="siteItem" key={s.id}>
-    <section><h3>{s.title}</h3><span>{s.published?"Published":s.live?"Unpublished":"Private draft"}{s.live&&s.draft?" · Draft ready":""}</span></section>
+    <section><h3>{s.title}</h3><span>{s.published?"Published":s.live?"Unpublished":"Private draft"}{s.live&&s.draft?" · Private draft ready":""}</span></section>
     <p>{s.live?("Saved page · "+(s.live_scripts?"Scripts optional":"Scripts off")):""}{s.live&&s.draft?" / ":""}{s.draft?("Draft · "+(s.draft_scripts?"Scripts optional":"Scripts off")):""}</p>
     <div className="group">
      {s.live&&<button onClick={()=>read(s,"live")}>{s.published?"Open site":"Preview saved site"}</button>}
@@ -130,6 +130,7 @@ export function Sites({owner,url,request}:Props){
      </>}
     </div>
     {confirm?.site.id===s.id&&<div className="siteConfirm">
+      <strong>{s.title} · {labels[confirm.action]}</strong>
       <p>{confirm.action==="disable"?"Turn off scripts on the saved page for future opens? Open copies and drafts are unchanged.":confirm.action==="delete"?"Permanently delete the saved site and any draft?":confirm.action==="hide"?"Prevent new opens? Already loaded copies may remain visible.":confirm.action==="restore"?"Share the saved version again? Any draft stays private.":"Publish this draft to all signed-in users? It replaces the saved version. "+(s.draft_scripts?"Viewers can run scripts.":"Scripts will be off.")}</p>
       <div className="group"><button onClick={()=>ask(undefined)}>Cancel</button><button onClick={()=>apply(s,confirm.action)}>Confirm {labels[confirm.action].toLowerCase()}</button></div>
     </div>}

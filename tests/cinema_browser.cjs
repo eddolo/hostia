@@ -181,6 +181,9 @@ async function run(){
   await back();
   console.log(width,'AVI playback and original file passed');
   await btn('Music',p.locator('.theater')).click();
+  const find=p.getByLabel('Find a folder');
+  await find.fill('absent');await p.getByText('No matching folders').waitFor();
+  await find.fill('Tes');await btn('Test',p.locator('.recordBin')).click();
   await btn('Play collection').click();
   const song=title=>p.waitForFunction(t=>{
    const a=document.querySelector('.jukebox audio');

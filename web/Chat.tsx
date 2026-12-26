@@ -102,8 +102,8 @@ function Conversation({target,title,request,user,viewer,draft,remember,receive,h
        if(active.current){timer=window.setTimeout(poll,again?10:2000);again=false}
      }
    }
-   refresh.current=poll;poll();
-   return ()=>{active.current=false;abort.abort();clearTimeout(timer)};
+   refresh.current=poll;window.addEventListener("online",poll);poll();
+   return ()=>{window.removeEventListener("online",poll);active.current=false;abort.abort();clearTimeout(timer)};
  },[]);
  async function history(){
    if(loading||!lines.length)return;
@@ -131,7 +131,7 @@ function Conversation({target,title,request,user,viewer,draft,remember,receive,h
  return <div className="conversation">
    <h3>{target.room?'# ':'@ '}{title}</h3>
    <p className="scope">{target.room?'Everyone with a hub account can read this room.':'Only the two participants see this thread in the app. The hub stores readable messages.'} No end-to-end encryption.</p>
-   {failure&&<p role="alert">{failure} <button type="button" onClick={home}>General</button></p>}
+   {failure&&<p role="alert">{failure} Retrying automatically. <button type="button" onClick={()=>refresh.current()}>Retry now</button> <button type="button" onClick={home}>General</button></p>}
    <div className="transcript" ref={log} role="log" aria-label="Conversation" onScroll={e=>{const el=e.currentTarget;if(el.scrollHeight-el.scrollTop-el.clientHeight<40)jump(false)}}>
      {older&&<button type="button" disabled={loading} onClick={history}>Load earlier messages</button>}
      {!lines.length&&<p>{ready?'No messages yet.':'Loading conversation…'}</p>}

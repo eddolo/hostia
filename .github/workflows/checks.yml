@@ -108,6 +108,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Install, upgrade and uninstall on a fresh Windows runner
+        shell: pwsh
+        run: ./tests/installer.ps1
       - name: Test password recovery on desktop and phone layouts
         shell: pwsh
         run: |
