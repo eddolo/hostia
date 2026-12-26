@@ -279,9 +279,21 @@
 
 <div class="chapter" data-name="Platforms">
 <h2>Mac, Linux, Docker and phones</h2>
-<details data-tags="mac macos apple silicon intel"><summary>Hostia 0.54.0 · Mac preview</summary>
-<p>Use the arm64 build on Apple silicon and x86_64 on Intel. The experimental macOS 15+ app is ad hoc signed and has no Apple notarization. macOS can block it. If that happens, keep your security settings and use a supported hub from a browser.</p>
-<p>Extract the ZIP, move Hostia to Applications and open it. The Mac menu bar controls the local server. The dashboard opens in the default browser. Closing the browser leaves sharing running. Choose Hostia in the menu bar to reopen the dashboard, read this guide or stop the hub. Finish backups before stopping.</p>
+<details id="mac" data-tags="mac macos apple silicon intel arm64 x86_64 installation menu bar"><summary>Hostia 0.54.0 · Mac preview</summary>
+<p class="tip">Requires macOS 15 or later. The app is ad hoc signed and has no Apple notarization. It stores the database without encryption and cannot unlock protected hubs. Use test data only.</p>
+<ol><li><b>Choose a download.</b> Open the Apple menu and choose About This Mac. For an Apple M-series chip, download Apple silicon (arm64). For an Intel processor, download Intel (x86_64). If you only want to visit another hub, use your browser.</li>
+<li><b>Check the ZIP.</b> Download from eddolo.github.io/hostia/. To verify the original ZIP, type <code>shasum -a 256</code> followed by a space in Terminal, drag the ZIP into Terminal and press Return. Compare the result with the published SHA-256 checksum. Stop if it differs.</li>
+<li><b>Install.</b> Double-click the ZIP if needed, drag Hostia.app into Applications, then open it from there.</li></ol>
+<svg role="img" aria-label="Open the ZIP, move the app to Applications and launch Hostia" viewBox="0 0 620 138" width="100%" xmlns="http://www.w3.org/2000/svg">
+<rect width="620" height="138" rx="15" fill="#e5f2e8"/><g stroke="#103a32" stroke-width="3" stroke-linejoin="round">
+<path d="M77 19h38l18 18v45H77z" fill="white"/><path d="M114 19v19h19M97 20v40" fill="none" stroke-dasharray="5 3"/>
+<path d="M263 29h34l9 10h51v43h-94z" fill="#ffdd86"/><path d="M255 44h93l9 38h-94z" fill="#fff1c7"/>
+<rect x="482" y="19" width="64" height="64" rx="17" fill="#103a32"/><path d="M500 33v36m28-36v36m-28-18h28" stroke="#bdff9b" stroke-width="12"/>
+<path d="M166 52h49l-10-10m10 10-10 10m191-10h49l-10-10m10 10-10 10" fill="none"/></g>
+<g fill="#103a32" font-family="system-ui,sans-serif" font-size="21" font-weight="600" text-anchor="middle"><text x="104" y="117">Open ZIP</text><text x="309" y="117">Applications</text><text x="514" y="117">Hostia</text></g></svg>
+<p><b>If macOS cannot verify the developer</b>, first check that the source is trustworthy and the download intact. After trying to open Hostia, check System Settings → Privacy &amp; Security for the app-specific Open Anyway option described in Apple Support article 102445. Keep system protections enabled. Stop if macOS reports malware, damage or tampering, or if your administrator blocks installation.</p>
+<p><b>First run.</b> The dashboard opens in your default browser. Give your hub a name, choose Continue and create an owner account. To return, choose Hostia → Open dashboard in the Mac menu bar, or visit <code>http://127.0.0.1:47831</code> on that Mac. Choose Open offline guide for help.</p>
+<p><b>Keep it running.</b> Closing the browser leaves sharing active. Keep your Mac awake while people are connected. Finish transfers and backups before choosing Hostia → Stop hub and quit… → Stop hub. Launch Hostia from Applications to restart. Check your sharing settings after a restart.</p>
 <p>This preview uses unencrypted storage in ~/Library/Application Support/hostia. Use disposable test files for this preview. It cannot unlock an encrypted hub. If startup fails, check for another hub on port 47831. In Cinema choose a dedicated local folder by absolute path. If a drive is disconnected, reconnect it before refreshing. Use a trusted home network and allow local network access only when sharing.</p></details>
 <details data-tags="linux ubuntu server x64 x86_64 ssh headless install start ubuntu terminal setup">
 <summary>Run the Linux hub without a desktop app</summary>

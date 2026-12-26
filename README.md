@@ -2,7 +2,7 @@
 
 Self-host a personal media library, files and backups on Windows, Linux, Docker or Android. Hostia Cinema brings videos, music and watch parties to a browser or Fire TV.
 
-Mac hosting is in development for Apple silicon and Intel.
+**[Mac preview downloads and setup](https://eddolo.github.io/hostia/#mac)** · macOS 15 or later on Apple silicon or Intel. Move Hostia to Applications and launch it. The menu bar controls the hub and opens the browser dashboard. This preview lacks Apple notarization and database encryption. Use test data. [Illustrated Mac guide](https://eddolo.github.io/hostia/guide.html#mac).
 
 **Public alpha · Hub 0.54.0 · TV 0.1.20 · Cast Remote 0.2.1**
 
