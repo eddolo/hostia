@@ -18,7 +18,9 @@ public class Home extends Activity {
     TextView status,note,power,camera;
     Button stopCamera;
     EditText password,repeat;
-    Button start,stop,open;
+    Button start,stop,open,restore;
+    static volatile boolean restoring;
+    static volatile String recoveryNote="";
     File export;
     Handler h=new Handler(Looper.getMainLooper());
     int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
@@ -72,6 +74,13 @@ public class Home extends Activity {
         password=field("Hub unlock phrase");
         repeat=field("Repeat unlock phrase");
         start=action("Start hub",true,v->startHub());
+        restore=action("Restore encrypted backup",false,v->{
+            if(restoring||!fresh()||HubService.active||HubService.pending!=null)return;
+            try{
+                startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                    .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),9);
+            }catch(ActivityNotFoundException e){say("Install a document picker to select a backup.");}
+        });
         open=action("Open dashboard",true,v->{
             String key=HubService.claim;
             if(key.isEmpty())return;
@@ -109,7 +118,8 @@ public class Home extends Activity {
     }
     protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);if(export!=null)b.putString("file",export.getName());}
     void startHub(){
-        if(HubService.active||HubService.pending!=null)return;
+        if(restoring||HubService.active||HubService.pending!=null)return;
+        recoveryNote="";
         String pass=password.getText().toString();
         int n=pass.codePointCount(0,pass.length());
         if(n<16||n>128||pass.trim().isEmpty()||pass.contains("\n")||pass.contains("\r")||pass.indexOf(0)>=0){say("Use 16–128 characters on one line.");return;}
@@ -123,16 +133,20 @@ public class Home extends Activity {
     }
     Runnable poll=new Runnable(){public void run(){
         boolean running=HubService.active;
-        status.setText(HubService.state);
+        status.setText(restoring?"Checking backup…":HubService.state);
+        restore.setVisibility(!running&&fresh()&&!restoring?View.VISIBLE:View.GONE);
         boolean enabled=!CameraCopy.folder(Home.this).isEmpty();
         camera.setText(!enabled?"Off":running?CameraCopy.status:"Paused until you start the hub");
         stopCamera.setVisibility(enabled?View.VISIBLE:View.GONE);
         boolean blocked=Hosting.enabled(Home.this,"remind")&&!getSystemService(NotificationManager.class).areNotificationsEnabled();
         power.setText((running?Hosting.Power.status:"Hub stopped")+(blocked?" · Enable notifications for reminders":""));
-        note.setText(running?"Use a trusted browser for setup. Sharing stays off until you enable it in Network. Keep this phone on trusted Wi-Fi.":
-            fresh()?"Create an unlock phrase for encrypted storage. Save it somewhere safe. You’ll need it at every start. There’s no reset.":"Enter your storage phrase to unlock this hub. Your account password goes in the dashboard.");
-        for(View v:new View[]{password,start})v.setVisibility(running?View.GONE:View.VISIBLE);
-        repeat.setVisibility(!running&&fresh()?View.VISIBLE:View.GONE);
+        String message=restoring?"Keep Hostia open while it copies and checks the encrypted database.":
+            !recoveryNote.isEmpty()&&!running?recoveryNote:
+            running?"Use a trusted browser for setup. Sharing stays off until you enable it in Network. Keep this phone on trusted Wi-Fi.":
+            fresh()?"Create an unlock phrase for encrypted storage. Save it somewhere safe. You’ll need it at every start. There’s no reset.":"Enter your storage phrase to unlock this hub. Your account password goes in the dashboard.";
+        if(!message.contentEquals(note.getText()))note.setText(message);
+        for(View v:new View[]{password,start})v.setVisibility(running||restoring?View.GONE:View.VISIBLE);
+        repeat.setVisibility(!running&&!restoring&&fresh()?View.VISIBLE:View.GONE);
         open.setVisibility(running&&!HubService.claim.isEmpty()?View.VISIBLE:View.GONE);
         stop.setVisibility(running?View.VISIBLE:View.GONE);
         h.postDelayed(this,600);
@@ -146,6 +160,77 @@ public class Home extends Activity {
         if(export==null){say("No completed backup. In the dashboard choose Backups → Back up now.");return;}
         startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
             .setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE,export.getName()),1);
+    }
+    private void confirmRestore(Uri uri){
+        if(!"content".equals(uri.getScheme())||!fresh()||restoring)return;
+        EditText phrase=new EditText(this);
+        phrase.setHint("Original hub unlock phrase");
+        phrase.setSingleLine(true);
+        phrase.setSaveEnabled(false);
+        phrase.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Restore this hub?")
+            .setMessage("Use your own encrypted Hostia export. This restores accounts and saved data. Linked media stays separate. You’ll need the original owner login.")
+            .setView(phrase).setNegativeButton("Cancel",null).setPositiveButton("Restore",null).create();
+        dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+            String input=phrase.getText().toString();
+            int length=input.codePointCount(0,input.length());
+            if(length<16||length>128||input.trim().isEmpty()||input.contains("\n")||input.contains("\r")){
+                phrase.setError("Use the original 16–128 character unlock phrase.");return;
+            }
+            if(!fresh()||restoring||HubService.active||HubService.pending!=null){dialog.dismiss();return;}
+            restoring=true;
+            password.setText("");repeat.setText("");phrase.setText("");dialog.dismiss();
+            byte[] secret=input.getBytes(StandardCharsets.UTF_8);
+            new Thread(()->restoreBackup(uri,secret),"Hostia restore").start();
+        });
+    }
+    private void restoreBackup(Uri uri,byte[] secret){
+        File stage=null;
+        java.lang.Process check=null;
+        String failure="Cannot read this backup. Choose a complete local export and check free space.";
+        try{
+            File dir=data();
+            if(!dir.isDirectory()&&!dir.mkdir())throw new IOException();
+            // Match the Rust hub's private directory mode before staging any data.
+            android.system.Os.chmod(dir.getAbsolutePath(),0700);
+            stage=File.createTempFile("restore-",".part",dir);
+            try(InputStream in=getContentResolver().openInputStream(uri);FileOutputStream out=new FileOutputStream(stage)){
+                if(in==null)throw new IOException();
+                byte[] buf=new byte[131072];
+                long remaining=dir.getUsableSpace()-134217728L;
+                int n;
+                while((n=in.read(buf))!=-1){
+                    remaining-=n;
+                    if(n==0||remaining<0)throw new IOException();
+                    out.write(buf,0,n);
+                }
+                out.getFD().sync();
+            }
+            failure="Restore failed. Check the original phrase, encrypted backup and available space. Your export is unchanged.";
+            ProcessBuilder pb=new ProcessBuilder(getApplicationInfo().nativeLibraryDir+"/libhostia.so",
+                    "--restore-phone",stage.getName());
+            pb.environment().put("XDG_DATA_HOME",getFilesDir().getAbsolutePath());
+            pb.environment().put("TMPDIR",getCacheDir().getAbsolutePath());
+            check=pb.redirectErrorStream(true).start();
+            try(OutputStream pipe=check.getOutputStream()){
+                pipe.write(secret);pipe.write(10);
+            }
+            java.util.Arrays.fill(secret,(byte)0);
+            try(InputStream log=check.getInputStream()){
+                byte[] buffer=new byte[1024];
+                while(log.read(buffer)!=-1){}
+            }
+            if(check.waitFor()!=0||fresh())throw new IOException();
+            recoveryNote="Backup restored. Enter the original unlock phrase and start the hub, then sign in with your existing account.";
+        }catch(Exception e){recoveryNote=failure;}
+        finally{
+            java.util.Arrays.fill(secret,(byte)0);
+            if(check!=null)check.destroy();
+            if(stage!=null)stage.delete();
+            restoring=false;
+        }
     }
     private void importMedia(Uri uri){
         if(!"content".equals(uri.getScheme())){say("Choose a local media file.");return;}
@@ -183,6 +268,9 @@ public class Home extends Activity {
     }
     protected void onActivityResult(int req,int result,Intent intent){
         super.onActivityResult(req,result,intent);
+        if(req==9&&result==RESULT_OK&&intent!=null&&intent.getData()!=null){
+            confirmRestore(intent.getData());return;
+        }
         if(req==8&&result==RESULT_OK&&intent!=null&&intent.getData()!=null){
             importMedia(intent.getData());return;
         }

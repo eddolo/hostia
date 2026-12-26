@@ -31,13 +31,70 @@ fn prompt(message:&str)->ResultBox<Key>{
     Ok(Arc::new(value))
 }
 #[cfg(target_os="android")]
-pub fn phone(path:&Path)->ResultBox<(Connection,Option<Key>)>{
+fn phone_key()->ResultBox<Key>{
     let mut line=Zeroizing::new(String::new());
     std::io::stdin().read_line(&mut line)?;
     if line.pop()!=Some('\n') || !(16..=128).contains(&line.chars().count()) || line.trim().is_empty() || line.contains(['\r','\0']) {
         return Err(FAIL.into())
     }
-    let key=Arc::new(line);
+    Ok(Arc::new(line))
+}
+
+#[cfg(target_os="android")]
+pub fn restore_phone(file: &Path) -> ResultBox<()> {
+    let key = phone_key()?;
+    let name = std::env::args().nth(2).ok_or(FAIL)?;
+    if !name.starts_with("restore-") || !name.ends_with(".part")
+        || !name.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-' || c == b'.') {
+        return Err(FAIL.into());
+    }
+    let staged = file.with_file_name(name);
+    install_phone_backup(&staged, file, &key)
+}
+
+// The Android picker has copied the document to private storage. Only a
+// verified, closed database can acquire the live name. Never overwrite it.
+#[cfg(any(test, target_os="android"))]
+fn install_phone_backup(staged: &Path, file: &Path, key: &Key) -> ResultBox<()> {
+    if file.try_exists()? || !inspect(staged, Some(key))?.encrypted {
+        return Err(FAIL.into());
+    }
+    for suffix in ["-wal", "-journal", "-shm"] {
+        if file.with_file_name(format!("hub.sqlite3{suffix}")).try_exists()? {
+            return Err(FAIL.into());
+        }
+    }
+    let db = Connection::open_with_flags(staged,
+        OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NOFOLLOW)?;
+    key_connection(&db, key)?;
+    db.execute_batch("PRAGMA trusted_schema=OFF; PRAGMA journal_mode=DELETE;")?;
+    crate::init(&db)?;
+    db.execute_batch("PRAGMA secure_delete=ON; DELETE FROM local_devices; DELETE FROM home_viewers;")?;
+    db.close().map_err(|(_, error)| error)?;
+    inspect(staged, Some(key))?;
+    fs::OpenOptions::new().write(true).open(staged)?.sync_all()?;
+    #[cfg(any(target_os="android",target_os="linux"))]
+    {
+        // Android app storage disallows hard links. Use the kernel operation
+        // directly because older Android C libraries lack a renameat2 wrapper.
+        use std::{ffi::CString, os::unix::ffi::OsStrExt};
+        let from = CString::new(staged.as_os_str().as_bytes())?;
+        let to = CString::new(file.as_os_str().as_bytes())?;
+        const NO_REPLACE: libc::c_uint = 1;
+        // Both path strings stay alive for this call. Fail closed on older kernels.
+        if unsafe { libc::syscall(libc::SYS_renameat2, libc::AT_FDCWD, from.as_ptr(),
+                                  libc::AT_FDCWD, to.as_ptr(), NO_REPLACE) } != 0 {
+            return Err(std::io::Error::last_os_error().into());
+        }
+    }
+    #[cfg(not(any(target_os="android",target_os="linux")))]
+    fs::hard_link(staged, file)?;
+    Ok(())
+}
+
+#[cfg(target_os="android")]
+pub fn phone(path:&Path)->ResultBox<(Connection,Option<Key>)>{
+    let key=phone_key()?;
     if !path.try_exists()? { migrate(path,&key)?; }
     if !protected(path)? { return Err(FAIL.into()) }
     let db=Connection::open_with_flags(path,OpenFlags::SQLITE_OPEN_READ_WRITE)?;

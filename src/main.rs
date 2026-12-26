@@ -272,6 +272,10 @@ async fn run_hub()->Result<(),Box<dyn std::error::Error>>{
     let dir=paths::prepare()?;
     eprintln!("Data folder: {}",dir.display());
     let file=dir.join("hub.sqlite3");
+    #[cfg(target_os="android")]
+    if std::env::args().nth(1).as_deref()==Some("--restore-phone"){
+        return vault::restore_phone(&file)
+    }
     if std::env::args().nth(1).as_deref()==Some("--protect"){return vault::protect(&file)}
     #[cfg(not(target_os="android"))]
     let (db,key)=if std::env::args().nth(1).as_deref()==Some("--service") {

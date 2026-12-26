@@ -2,6 +2,8 @@
 
 ## Hub 0.55.0 · In development
 
+Android can restore an encrypted export on a fresh installation. Hostia checks the copy and removes remembered device access before installing the recovered database. Existing hubs and the source document are preserved.
+
 The dashboard, Cinema, Music and Help now share the connected-drive H. The dashboard retries interrupted saved sign-ins up to three times. Version warnings now identify the running hub and dashboard. Owners can check a local or mirrored snapshot read-only in Control Centre → Backups. Daily backup retries compare both copies even when their sizes match. A mismatch is reported without overwriting either file.
 
 ## Hub 0.54.0 and TV 0.1.20

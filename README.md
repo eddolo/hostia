@@ -12,6 +12,8 @@ For Fire TV, enter **eddolo.github.io/hostia/tv.apk** in Downloader. Keep the ap
 
 ### In development · 0.55.0
 
+On a fresh Android installation choose **Restore encrypted backup** before starting a new hub. Select your encrypted export and enter the original storage phrase. Check the restored accounts and files before sharing again. Existing hubs cannot be overwritten. Keep linked media and off-phone backups separately.
+
 The connected-drive H now appears across the dashboard, Cinema, Music and Help. The dashboard retries interrupted saved sign-ins and identifies both versions when the dashboard and hub differ. Local owners can verify saved snapshots in Control Centre → Backups without stopping the hub. When a scheduled encrypted backup already exists on the second drive, Hostia compares its contents with the local snapshot. A mismatch leaves both files in place. Check both copies before restoring. See **Copy encrypted backups to a second drive** in Help.
 
 ### What changed

@@ -57,6 +57,32 @@ fn upgrade_and_restore(){
             assert!(report.encrypted);
             assert_eq!((report.users, report.files, report.documents), (1, 1, Some(0)));
             assert_eq!(fs::read(&p).unwrap(), bytes);
+            if checked == 0 {
+                let clean = dir.join("clean");
+                fs::create_dir(&clean).unwrap();
+                let live = clean.join("hub.sqlite3");
+                let stage = clean.join("restore-test.part");
+                fs::write(&stage, &bytes[..bytes.len()/2]).unwrap();
+                assert!(install_phone_backup(&stage, &live, &key).is_err());
+                fs::copy(&p, &stage).unwrap();
+                assert!(install_phone_backup(&stage, &live, &wrong).is_err());
+                assert!(!live.exists());
+                let journal = clean.join("hub.sqlite3-journal");
+                fs::write(&journal, b"pending").unwrap();
+                assert!(install_phone_backup(&stage, &live, &key).is_err());
+                fs::remove_file(journal).unwrap();
+                install_phone_backup(&stage, &live, &key).unwrap();
+                #[cfg(target_os="linux")]
+                assert!(!stage.exists());
+                #[cfg(not(target_os="linux"))]
+                fs::remove_file(&stage).unwrap();
+                check_sample(&read(&live, &key));
+                let current = fs::read(&live).unwrap();
+                fs::copy(&p, &stage).unwrap();
+                assert!(install_phone_backup(&stage, &live, &key).is_err());
+                assert_eq!(current, fs::read(&live).unwrap());
+                assert_eq!(bytes, fs::read(&p).unwrap());
+            }
             let restored=dir.join("restored.sqlite3");
             fs::copy(p,&restored).unwrap();
             check_sample(&read(&restored,&key));
