@@ -1,0 +1,72 @@
+name: Linux upgrade rehearsal
+on:
+  workflow_dispatch:
+  push:
+    branches: ['release/**']
+    paths:
+      - .github/workflows/linux-packages.yml
+      - tools/linux.sh
+      - tests/upgrade.py
+      - tests/docker_upgrade.py
+permissions:
+  contents: read
+jobs:
+  upgrade:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: x86_64
+            baseline: 6212a5534be05bb662543786baebe0dafb59f6785fb509918416bd41b2994aac
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+            baseline: 808a7cda4c2e6f52d64a76f3b0e86bf92d44f4fc6a3eb93aa3a96b3b9023e6be
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 50
+    env:
+      ARCH: ${{ matrix.arch }}
+      RUST_TEST_THREADS: 2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci && npm run build
+      - run: sh tools/linux.sh
+      - name: Verify public baseline and unpack candidate
+        run: |
+          version=$(grep '^version=' Cargo.toml | cut -d '"' -f 2)
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          file="Hostia-0.54.0-Linux-$ARCH.tar.gz"
+          curl -fsSL --retry 3 "https://github.com/eddolo/hostia/releases/download/v0.54.0/$file" -o "$file"
+          echo "${{ matrix.baseline }}  $file" | sha256sum --check
+          mkdir old new
+          tar xzf "$file" -C old --strip-components=1
+          tar xzf "releases/Hostia-$version-Linux-$ARCH.tar.gz" -C new --strip-components=1
+          cmp dist/Hostia-Guide.html new/Hostia-Guide.html
+          python3 -m venv "$RUNNER_TEMP/pty"
+          "$RUNNER_TEMP/pty/bin/pip" install ptyprocess==0.7.0
+      - name: Check fresh install, plain and protected upgrades and recovery
+        run: |
+          source "$RUNNER_TEMP/pty/bin/activate"
+          python tests/apps.py --exe new/hostia-hub
+          python tests/upgrade.py old/hostia-hub new/hostia-hub --version "$VERSION" --plain
+          python tests/upgrade.py old/hostia-hub new/hostia-hub --version "$VERSION"
+      - name: Load Docker packages and verify upgrade and restart
+        if: matrix.arch == 'x86_64'
+        run: |
+          file=Hostia-0.54.0-Docker-amd64.tar.gz
+          curl -fsSL --retry 3 "https://github.com/eddolo/hostia/releases/download/v0.54.0/$file" -o "$file"
+          echo "de6dd3fe174627ce8815c49e3b604d295bcc81785ca3056ecdfbdbca261a1b9c  $file" | sha256sum --check
+          docker load -i "$file"
+          docker image rm "hostia-hub:$VERSION"
+          docker load -i "releases/Hostia-$VERSION-Docker-amd64.tar.gz"
+          python3 tests/docker_upgrade.py "$VERSION"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-preview-${{ matrix.arch }}
+          path: releases/*.tar.gz
+          if-no-files-found: error

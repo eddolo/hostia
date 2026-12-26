@@ -1,6 +1,6 @@
-"""Windows upgrade rehearsal with two extracted hub executables.
+"""Windows and Linux upgrade rehearsal with two extracted hub executables.
 
-Requires pywinpty and an unused loopback port. Run twice, with and without
+Requires pywinpty on Windows or ptyprocess on Linux and an unused loopback port. Run twice, with and without
 --plain. Both executables must use the same port. Use --port only when
 testing builds compiled for an isolated port. Never run against a live hub.
 """
@@ -8,7 +8,11 @@ from pathlib import Path
 from contextlib import contextmanager
 import argparse, hashlib, http.client, json, os, queue, shutil, socket
 import subprocess, tempfile, threading, time
-from winpty import PtyProcess
+if os.name == "nt":
+    from winpty import PtyProcess
+else:
+    from ptyprocess import PtyProcessUnicode as PtyProcess
+flags_no_window = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("baseline", type=Path)
@@ -23,14 +27,15 @@ old = str(args.baseline.resolve(strict=True))
 new = str(args.candidate.resolve(strict=True))
 assert old != new
 with socket.socket() as probe:
-    probe.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+    if os.name == "nt":
+        probe.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
     probe.bind(("127.0.0.1", args.port))
 workspace = tempfile.TemporaryDirectory(prefix="hostia-upgrade-")
 base = Path(workspace.name).resolve()
 env = {k:v for k,v in os.environ.items() if not k.upper().startswith("HOSTIA_")}
 mirror = base / "Second"
 mirror.mkdir()
-env.update(LOCALAPPDATA=str(base), HOSTIA_BACKUP_DIR=str(mirror))
+env.update(LOCALAPPDATA=str(base), XDG_DATA_HOME=str(base), HOSTIA_BACKUP_DIR=str(mirror))
 media=base/'Media'
 media.mkdir()
 movie=media/'Trip.mp4'
@@ -39,7 +44,7 @@ before_movie=hashlib.sha256(movie.read_bytes()).digest()
 env.update(HOSTIA_MEDIA_DIR=str(media))
 account={'name':'Migration hub','user':'testOwner','password':'testing-local-password'}
 phrase="Test-only Hub secret & ' Sample"
-db=base/'Hostia/hub.sqlite3'
+db=base/("Hostia" if os.name=="nt" else "hostia")/"hub.sqlite3"
 def call(path,body=None,token='',code=200):
     conn=http.client.HTTPConnection('127.0.0.1',args.port,timeout=8)
     payload=None if body is None else (body if isinstance(body,bytes) else json.dumps(body))
@@ -115,7 +120,7 @@ def check_library(setup=False):
     assert hashlib.sha256(call("files/1",token=owner)).digest()==hashlib.sha256(b"sample shared content").digest()
     print("Library ID, viewer grants, watchlist, playback position and file hashes verified")
 hub=old
-p=subprocess.Popen([old],env=env,creationflags=subprocess.CREATE_NO_WINDOW,stdout=subprocess.PIPE)
+p=subprocess.Popen([old],env=env,creationflags=flags_no_window,stdout=subprocess.PIPE)
 try:
     assert b'Hostia running' in p.stdout.readline()
     assert call('status')['version']=='0.54.0'
@@ -209,9 +214,9 @@ with console('--check-backup') as ask:
 db.rename(base/'original.sqlite3')
 shutil.copyfile(copy,db)
 alt=base/'external'
-alt.mkdir()
+alt.mkdir(mode=0o700)
 env['HOSTIA_DATA_DIR']=str(alt)
-assert subprocess.run([hub],env=env,creationflags=subprocess.CREATE_NO_WINDOW).returncode!=0
+assert subprocess.run([hub],env=env,creationflags=flags_no_window).returncode!=0
 shutil.copyfile(db,alt/'hub.sqlite3')
 with console() as ask:
     ask('Unlock hub:',phrase)

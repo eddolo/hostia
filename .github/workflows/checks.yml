@@ -89,9 +89,9 @@ jobs:
           Expand-Archive "candidate/Hostia-$version-Windows.zip" extracted
           $old = 'baseline/Hostia-0.54.0/hostia-hub.exe'
           $new = "extracted/Hostia-$version/hostia-hub.exe"
-          python tests/upgrade_windows.py $old $new --version $version --plain
+          python tests/upgrade.py $old $new --version $version --plain
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          python tests/upgrade_windows.py $old $new --version $version
+          python tests/upgrade.py $old $new --version $version
       - uses: actions/setup-node@v4
         with:
           node-version: 22
