@@ -6,7 +6,6 @@
 <div class="finder" hidden><input type="search" aria-label="Search the guide" placeholder="Search for a task or error, e.g. hub unavailable"></div>
 </div>
 <div class="guideBody">
-<details data-tags="mac macos apple silicon intel"><summary>Hostia 0.54.0 · Mac preview</summary><p>The experimental Mac hub runs locally. Keep the hub open and use its dashboard in your browser. Choose a dedicated Cinema folder by absolute path, for example a folder inside Movies. Allow read access only to the media you intend to share. If a drive is disconnected, reconnect it before refreshing the library.</p></details>
 <div class="tools" hidden><div class="categories"></div><div class="count"><span aria-live="polite"></span><button type="button" class="expand">Expand all</button></div></div>
 <div class="emptyResult" hidden>Try a shorter term like “login”, “backup” or “port”. <button type="button">Show all topics</button></div>
 
@@ -279,7 +278,11 @@
 </div>
 
 <div class="chapter" data-name="Platforms">
-<h2>Linux, Docker and phones</h2>
+<h2>Mac, Linux, Docker and phones</h2>
+<details data-tags="mac macos apple silicon intel"><summary>Hostia 0.54.0 · Mac preview</summary>
+<p>Use the arm64 build on Apple silicon and x86_64 on Intel. The experimental macOS 15+ app is ad hoc signed and has no Apple notarization. macOS can block it. If that happens, keep your security settings and use a supported hub from a browser.</p>
+<p>Extract the ZIP, move Hostia to Applications and open it. The Mac menu bar controls the local server. The dashboard opens in the default browser. Closing the browser leaves sharing running. Choose Hostia in the menu bar to reopen the dashboard, read this guide or stop the hub. Finish backups before stopping.</p>
+<p>This preview uses unencrypted storage in ~/Library/Application Support/hostia. Use disposable test files for this preview. It cannot unlock an encrypted hub. If startup fails, check for another hub on port 47831. In Cinema choose a dedicated local folder by absolute path. If a drive is disconnected, reconnect it before refreshing. Use a trusted home network and allow local network access only when sharing.</p></details>
 <details data-tags="linux ubuntu server x64 x86_64 ssh headless install start ubuntu terminal setup">
 <summary>Run the Linux hub without a desktop app</summary>
 <ol><li>Use a trusted Linux x86-64 machine and open a terminal in the download folder. This preview targets Ubuntu 24.04. For a 64-bit ARM machine use the next topic. Extract <code>tar -xzf Hostia-0.54.0-Linux-x86_64.tar.gz</code> and enter <code>cd Hostia-0.54.0-Linux-x86_64</code>.</li>

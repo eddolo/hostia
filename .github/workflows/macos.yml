@@ -24,8 +24,22 @@ jobs:
         with:
           node-version: 22
       - run: npm ci && npm run build
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: mac-${{ runner.arch }}-${{ hashFiles('Cargo.lock') }}-v1
+      - run: swiftc -swift-version 5 -typecheck mac/Hostia.swift
       - run: cargo build --locked
+      - run: sudo ifconfig lo0 alias 127.0.0.2 up
       - run: cargo test --locked
       - run: python3 tests/media.py
       - run: python3 tests/drive.py
       - run: python3 tests/backups.py
+      - run: bash mac/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Hostia-macOS-${{ runner.arch }}
+          path: releases/Hostia-macOS-*.zip
+          if-no-files-found: error
