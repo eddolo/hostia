@@ -1,26 +1,11 @@
-.gallery,.phones,.cross{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:38px 30px;margin:36px 0 56px}
-.phones{grid-template-columns:repeat(4,minmax(0,1fr));gap:4%;padding:4%;background:#e3efdf;border-radius:24px}
-.gallery figure,.phones figure{margin:0}
 .zoom{display:block;cursor:zoom-in;position:relative}
 .zoom img{display:block;width:100%;border-radius:14px;box-shadow:0 8px 22px #103a321c;outline:1px solid #103a3215}
 .zoom:after{content:"⤢";position:absolute;bottom:10px;right:10px;background:#103a32;color:white;border-radius:50%;width:32px;text-align:center;font:22px/32px system-ui;box-shadow:0 0 0 1px #ffffff80}
 .zoom:is(:hover,:focus-visible):after{color:var(--ink);background:var(--mint)}
-.gallery .zoom img{aspect-ratio:16/10;object-fit:contain;background:#070e10}
-.gallery figure:has(img[src*="hub-wide"]) img{background:#f3f6f5}
-.phones img,.devices .zoom:last-child img{border:5px solid #142b28;border-radius:22px}
-.phones img{aspect-ratio:390/844;object-fit:cover;object-position:top}
-.phones figcaption{text-align:center}
-figcaption{padding-top:18px;color:#405e54}
-figcaption small,.cross small{color:var(--green);font-weight:650}
-figcaption h3{margin:2px 0 6px;color:var(--ink);font-size:clamp(20px,2vw,27px);letter-spacing:-.04em}
 .television{position:relative;background:#102522;padding:1.6%;border-radius:14px;box-shadow:0 24px 34px #0c32262b;margin:10% 0}
 .television img{border-radius:5px}
 .television:before,.television:after{content:"";width:2%;height:7%;background:#102522;position:absolute;top:99%;left:14%;transform:skew(-34deg)}
 .television:after{left:84%;transform:skew(34deg)}
-.cross{background:#dfeede;padding:5%;border-radius:24px;grid-template-columns:2fr 3fr;align-items:center}
-.devices{position:relative;padding:0 15% 6% 0}
-.devices .zoom:last-child{position:absolute;width:22%;right:0;bottom:0}
-.devices .zoom:last-child img{border-radius:12px;border-width:3px}
 .viewer{background:#0a1716;color:white;padding:12px;border:0;border-radius:16px;max-width:97vw;max-height:96dvh}
 .viewer::backdrop{background:#03110eee}
 .viewer img{display:block;margin:auto;max-width:91vw;max-height:72vh;object-fit:contain}
@@ -29,4 +14,34 @@ figcaption h3{margin:2px 0 6px;color:var(--ink);font-size:clamp(20px,2vw,27px);l
 .viewer button{border:1px solid #ffffff65;border-radius:50%;background:transparent;color:white;font:22px/40px system-ui;min-width:42px;padding:0;cursor:pointer}
 .viewer button:is(:hover,:focus-visible){color:var(--ink);background:var(--mint)}
 body:has(.viewer[open]){overflow:hidden}
-@media(max-width:760px){.gallery,.cross{grid-template-columns:1fr}.phones{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 12px}.phones figcaption{padding-top:8px}.television{margin:0 0 7%}.phones img{border-width:3px;border-radius:15px}.viewer strong{font-size:12px}.zoom:after{font-size:18px;width:26px;line-height:26px}.gallery,.phones,.cross{margin:25px 0 35px}}
+.showcase{margin:32px 0;position:relative}
+.showcase figure{margin:0;background:#e4efe2;padding:3%;border-radius:22px}
+.showcase figure:not([hidden]){display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1fr);gap:5%;align-items:center}
+.showcase figure .zoom{display:grid;place-items:center;min-width:0;aspect-ratio:1.52}
+.showcase figure img{max-height:100%;width:auto;max-width:100%;position:absolute}
+.showcase figure[data-view=Phone] img,.showcase figure[data-view=Phone] .zoom img{border:5px solid var(--ink);border-radius:22px}
+.showcase figcaption{padding:0 0 56px;color:#365749;font-size:17px}
+.showcase h3{font-size:clamp(28px,3vw,42px);line-height:1.06;margin:10px 0 16px}
+.showcase :is(.apps,.views,.arrows){display:flex;gap:7px;flex-wrap:wrap}
+.showcase button{line-height:1.2;font-family:inherit;font-size:16px;font-weight:600;padding:12px 18px;border:1px solid var(--line);border-radius:30px;background:transparent;color:var(--ink);cursor:pointer}
+.showcase button:hover{background:#d5eacf}
+.showcase button[aria-pressed=true]{background:var(--ink);color:white}
+.showcase .views{margin:14px 0 18px}
+.showcase .views button{font-size:14px;padding:8px 12px;border:0;border-radius:8px}
+.showcase .views button[aria-pressed=true]{background:var(--mint);color:var(--ink)}
+.showcase .arrows{position:absolute;bottom:9%;left:69.1%}
+.showcase .arrows button{background:var(--ink);color:white;font:22px/44px system-ui;padding:0;width:46px}
+.showcase .arrows button:hover{background:var(--green)}
+.showcase button:focus-visible{outline:3px solid #de8827;outline-offset:2px}
+.announcement{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+#screens .explore{width:fit-content;margin:28px auto 0;display:flex}
+@media(max-width:960px){
+.showcase figure:not([hidden]){grid-template-columns:minmax(0,1fr);gap:18px;padding:18px}
+.showcase figcaption{padding-bottom:0;font-size:16px}
+.showcase figure .zoom{max-height:420px;width:100%}
+.showcase .arrows{position:static;justify-content:center;margin-top:14px}
+.showcase button{padding:10px 12px;font-size:14px}
+.showcase .views button{padding:8px;font-size:13px}
+.showcase figure[data-view=Phone] .zoom{aspect-ratio:auto;height:min(380px,95vw)}
+}
+@media(max-width:760px){.viewer strong{font-size:12px}.television{margin:0 0 7%}}
