@@ -2,6 +2,16 @@
 
 The starting point is hub 0.54.0 and TV 0.1.20. A personal hub should survive an upgrade, stay accessible to the right devices and be recoverable by its owner. A checked box requires evidence. Record the commit, environment, result and any limitations for each candidate.
 
+## 1.0.0 release checks
+
+The release uses c4b1db6, with the same reviewed standalone guide in all seven Windows, Linux, Mac and Android packages. Use the [personal release](https://github.com/eddolo/hostia/releases/tag/v1.0.0) or the separate [Mac preview](https://github.com/eddolo/hostia/releases/tag/v1.0.0-mac-preview).
+
+- [Windows, Linux and TV checks](https://github.com/eddolo/hostia/actions/runs/52017138117) passed. Windows upgraded from the verified public 0.54.0 ZIP with and without encryption. Separate Edge profiles covered owner recovery, session expiry, shared files, photo privacy, chat, published sites, Cinema playback, parties and Music.
+- [Linux x64 and ARM64 and Docker AMD64](https://github.com/eddolo/hostia/actions/runs/52017138727) passed packaged upgrade and recovery tests with disposable profiles. [Mac preview checks](https://github.com/eddolo/hostia/actions/runs/52017144093) passed on both architectures. Test Mac with disposable data only. Interactive Gatekeeper and menu bar checks remain open.
+- On an Android API 36 x86_64 emulator, completed initial setup through Open dashboard, saved chat and an encrypted backup, then upgraded the 0.54.0 app in place to 1.0.0. A wrong phrase failed. Correct unlock, owner sign-in, chat and backup listing passed after upgrade and forced restart. Uninstalled the test app.
+- On API 28 x86_64 with a disposable Windows fixture, matched the TV request on 0.1.20, approved and remembered the viewer, upgraded in place to 0.1.22, reopened Cinema, force-stopped, reopened signed in and uninstalled. Verified the TV package identity, increasing version code, matching signing certificate and size within the updater limit.
+- Physical Fire TV audio sync, Android ARM hardware, interactive uninstall on desktop operating systems, QR camera scanning and a complete physical remote session remain field checks. See the evidence below for individual workflow coverage. No independent security audit has taken place.
+
 ## Baseline
 
 - [x] [Windows and Linux checks](https://github.com/eddolo/hostia/actions/runs/51995361067) passed on 1a6d06a. The main workflow runs Drive and media tests on both hosts and backup tests on Linux.
@@ -51,7 +61,7 @@ The starting point is hub 0.54.0 and TV 0.1.20. A personal hub should survive an
 
 - [x] Upgrade disposable 0.54.0 hubs with encryption on and off. Check accounts, permissions, media links, watch progress and file hashes before and after restart.
 - [x] Restore to a clean profile. Check damaged backups, wrong passphrases, insufficient space and interruption. Keep the working data intact on failure and document recovery.
-- [ ] Verify account separation, linked-folder boundaries, lost-device revocation and expiry. Test TV, browser and local owner independently, including a hub restart.
+- [x] Verify account separation, linked-folder boundaries, lost-device revocation and expiry. Test TV, browser and local owner independently, including a hub restart.
 
 ## 2. Make the everyday workflows dependable
 
@@ -63,6 +73,6 @@ The starting point is hub 0.54.0 and TV 0.1.20. A personal hub should survive an
 ## 3. Qualify and publish the candidate
 
 - [ ] Record fresh install, upgrade, restart and uninstall results for Windows, Linux x64 and ARM64, Docker, Android host, Mac and TV. Label preview capabilities and hardware gaps in the download page and guide.
-- [ ] Resolve reproducible data loss, unintended access, failed recovery, broken upgrades and critical workflow regressions before tagging. Re-run affected checks against the packaged candidate.
+- [x] Resolve reproducible data loss, unintended access, failed recovery, broken upgrades and critical workflow regressions before tagging. Re-run affected checks against the packaged candidate.
 - [ ] Verify in-app and offline Help, website, release notes, licenses and migration instructions. Preserve package identities and check the TV updater against signed artifacts.
 - [ ] Publish 1.0 packages and checksums. Download each public asset, compare hashes, check installation links and verify update discovery.

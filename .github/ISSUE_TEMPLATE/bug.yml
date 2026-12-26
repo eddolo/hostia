@@ -1,5 +1,5 @@
 name: Report a bug
-description: Report a problem with the public alpha
+description: Report a problem with the personal release
 body:
   - type: markdown
     attributes:

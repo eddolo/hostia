@@ -1,39 +1,39 @@
 {
   "schema": 1,
-  "hub": "0.54.0",
-  "mac": "0.54.0",
+  "hub": "1.0.0",
+  "mac": "1.0.0",
   "files": {
     "windows": {
-      "bytes": 46915565,
-      "sha256": "9c1cfdedfe200e36ef2d8c3180f61064261ef5fb520bf0e973338dc471fc3a52"
+      "bytes": 47138935,
+      "sha256": "7b2a5cf72be5a4a04848a39c275f66ee856cef9e7de670c08a1d08616990c1fd"
     },
     "linux": {
-      "bytes": 5629593,
-      "sha256": "6212a5534be05bb662543786baebe0dafb59f6785fb509918416bd41b2994aac"
+      "bytes": 5825305,
+      "sha256": "ab3d03a0002bcad0db0987a28fe1995837615a2598e90264826c5ffd5a3b0c5f"
     },
     "arm": {
-      "bytes": 5799190,
-      "sha256": "808a7cda4c2e6f52d64a76f3b0e86bf92d44f4fc6a3eb93aa3a96b3b9023e6be"
+      "bytes": 5989675,
+      "sha256": "299b82a60db291bfa24f48441290b22035e91520ff4c66faba1f545cc2e98b94"
     },
     "android": {
-      "bytes": 15520696,
-      "sha256": "4e59192a2e12a13571faa0ae665391b4930b5eafbf7bf62f02807cfc0f5ffda8"
+      "bytes": 16397240,
+      "sha256": "c26297e72b49119c1b3a04fb011fe06ba5770b92f2795a2dd9d01211058ab275"
     },
     "docker": {
-      "bytes": 35545060,
-      "sha256": "de6dd3fe174627ce8815c49e3b604d295bcc81785ca3056ecdfbdbca261a1b9c"
+      "bytes": 35734896,
+      "sha256": "fd9ca54f6776337d6dfb76cede9893209c88e1cbd56f20441acfed5051ac7131"
     },
     "compose": {
-      "bytes": 422,
-      "sha256": "783a76c75711cbc79055a9abe235d8262fa78b3417bcad06dd83d259a9d3d4b0"
+      "bytes": 444,
+      "sha256": "d8b57ee51bab5384fb82c2b009f5dc4fc989d0532039e52d102cb4f62b6b59a5"
     },
     "apple": {
-      "bytes": 7414500,
-      "sha256": "4ffaa5487a1a338081e7a5f078e36e0a804f67242e4692ece9e54ed63936541d"
+      "bytes": 8026055,
+      "sha256": "ebceaf4c41ac8ddf4a85f099f857201e09d3dbae5a32eeb11d29a68d25b2322d"
     },
     "intel": {
-      "bytes": 6995509,
-      "sha256": "4e8b52c9843a8ad31c95a46d0e7f7ad62da7aae65e19a23d6fc98225e360d952"
+      "bytes": 7602317,
+      "sha256": "84bd37c96cd26e067df3ae1c6a4b9fcd57d7605fa35943737bd717b9bfb7f02a"
     }
   }
 }

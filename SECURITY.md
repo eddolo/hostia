@@ -1,6 +1,6 @@
 # Security policy
 
-Only the current public alpha receives fixes. It has not undergone an independent security audit.
+Only the current personal release receives fixes. It has not undergone an independent security audit.
 
 Use [private vulnerability reporting](https://github.com/eddolo/hostia/security/advisories/new) for security concerns. Include the release, platform, impact and a minimal demonstration with disposable data. Never include live credentials, private keys, pairing links, recovery codes, real addresses or databases.
 
