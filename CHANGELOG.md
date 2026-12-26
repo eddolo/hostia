@@ -2,6 +2,8 @@
 
 ## Hub 0.55.0 · In development
 
+Mac setup and Backups now explain the preview storage limits and omit incompatible encryption instructions.
+
 Windows and Linux can restore a checked backup into an empty profile. Windows includes a file picker in Restore backup.cmd. An interrupted restore blocks accidental first setup until the incomplete folder is moved aside.
 
 Android can restore an encrypted export on a fresh installation. Hostia checks the copy and removes remembered device access before installing the recovered database. Existing hubs and the source document are preserved.

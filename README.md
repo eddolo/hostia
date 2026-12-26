@@ -12,6 +12,8 @@ For Fire TV, enter **eddolo.github.io/hostia/tv.apk** in Downloader. Keep the ap
 
 ### In development · 0.55.0
 
+The Mac preview now explains its unencrypted storage during setup and in Backups. The menu bar app cannot unlock encrypted hubs.
+
 Windows users can run **Restore backup.cmd** from the extracted folder. Linux and Windows also accept `hostia-hub --restore-backup`. Stop the hub, preserve the entire old data folder and use an empty default profile. Select only a trusted completed backup. Confirm the destination and type `RESTORE`. If interrupted, preserve the incomplete folder separately and retry with the original backup. See Help → Recovery before enabling sharing.
 
 On a fresh Android installation choose **Restore encrypted backup** before starting a new hub. Select your encrypted export and enter the original storage phrase. Check the restored accounts and files before sharing again. Existing hubs cannot be overwritten. Keep linked media and off-phone backups separately.

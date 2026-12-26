@@ -2,7 +2,8 @@ import React,{useEffect,useState} from "react";
 import {DatabaseBackup} from "lucide-react";
 
 type Summary={mirror:string|null,protected:boolean,daily:boolean,folder:string,running:boolean,error:string|null,entries:{protected:boolean|null,name:string,time:number,bytes:number,automatic:boolean}[]};
-export function Backups({url,auth,windows,android}:{android:boolean,windows:boolean,url:string,auth:()=>Record<string,string>}){
+export function Backups({url,auth,platform}:{platform:string,url:string,auth:()=>Record<string,string>}){
+ const windows=platform==="windows",android=platform==="android",mac=platform==="macos";
  const [data,set]=useState<Summary>(),[busy,wait]=useState(false),[error,fail]=useState("");
  const [check,setCheck]=useState<{name:string,second:boolean,message:string,failed?:boolean}>();
  async function verify(name:string,second:boolean){
@@ -53,8 +54,8 @@ export function Backups({url,auth,windows,android}:{android:boolean,windows:bool
  {data&&<>
  {data.mirror!=null&&<div className="protection"><h3>Second backup folder</h3><code>{data.mirror}</code><p>{data.protected?"New encrypted backups are copied here. Keep the drive connected and manage free space separately.":"Copying requires encrypted storage. Local backups remain available."}</p></div>}
  <div className="protection"><h3>{data.protected?"Storage encryption on":"Storage encryption off"}</h3>
- <p>{data.protected?"New backups use your hub passphrase. Older copies may be unencrypted.":"Your database and new backups are unencrypted. Stop the hub and run "+(windows?"Protect Hostia.cmd":"hostia-hub --protect")+" to enable encryption."}</p>
- {android?<p>After a backup finishes, use Export latest backup in the Android app. Verify the exported file on a computer before uninstalling.</p>:<p>For a separate file or an older passphrase, use {windows?"Check backup.cmd":"hostia-hub --check-backup"} to verify a saved copy. {windows&&"To recover on a fresh PC, stop the hub and open Restore backup.cmd in the extracted folder. "}See Help → Recovery before restoring.</p>}</div>
+ <p>{data.protected?"New backups use your hub passphrase. Older copies may be unencrypted.":mac?"The Mac preview stores your database and backups without encryption. The menu bar app cannot unlock encrypted hubs. Use test data only.":"Your database and new backups are unencrypted. Stop the hub and run "+(windows?"Protect Hostia.cmd":"hostia-hub --protect")+" to enable encryption."}</p>
+ {mac?<p>Use Check local copy below. Before moving data, wait for backups to finish and choose Hostia → Stop hub and quit… in the menu bar. See Help → Mac preview.</p>:android?<p>After a backup finishes, use Export latest backup in the Android app. Verify the exported file on a computer before uninstalling.</p>:<p>For a separate file or an older passphrase, use {windows?"Check backup.cmd":"hostia-hub --check-backup"} to verify a saved copy. {windows&&"To recover on a fresh PC, stop the hub and open Restore backup.cmd in the extracted folder. "}See Help → Recovery before restoring.</p>}</div>
  <code>{data.folder}</code>
  <section><button className="primary" disabled={busy||data.running} onClick={()=>refresh("create")}><DatabaseBackup size={16}/>{data.running?"Backup busy…":"Back up now"}</button>
  <label><input type="checkbox" checked={data.daily} disabled={busy||data.running} onChange={()=>refresh("toggle")}/>Daily backups</label></section>

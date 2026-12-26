@@ -176,7 +176,7 @@ function App(){
  <small>{invite.link?"GUEST INVITATION":hub.configured?"HOSTIA HUB":"STEP "+step+" OF 2"}</small>
  <h2>{hub.configured?"Sign in":first?"Name your hub":"Create administrator"}</h2>
  {first?<><label>Hub name<input autoFocus required maxLength={48} value={name} onChange={e=>setName(e.target.value)} placeholder="Home server"/></label>
- <p>{hub.platform==="android"?"This phone stores your encrypted hub. Choose a separate owner password.":<>Hostia saves its database in {hub.platform==="windows"?<code>%LOCALAPPDATA%\Hostia</code>:<>the private data folder shown in the server terminal</>}. Only this PC can connect. See Help for storage encryption before you add files.</>}</p></>:
+ <p>{hub.platform==="android"?"This phone stores your encrypted hub. Choose a separate owner password.":hub.platform==="macos"?<>The Mac preview stores data without encryption. The menu bar app uses <code>~/Library/Application Support/hostia</code> and cannot unlock encrypted hubs. Use test data only.</>:<>Hostia saves its database in {hub.platform==="windows"?<code>%LOCALAPPDATA%\Hostia</code>:<>the private data folder shown in the server terminal</>}. Only this PC can connect. See Help for storage encryption before you add files.</>}</p></>:
  <>
  {invite.link?<><Invitation invite={invite} manual={()=>{invite.clear();code("");setError("")}}/>
  <input type="hidden" name="user" value={invite.preview?.user??""}/></>:<label>Username<input name="user" autoFocus required maxLength={32} autoComplete="username"/></label>}
@@ -199,7 +199,7 @@ function App(){
  <aside><label><Monitor/> Server process · {hub.platform}</label><strong>PID {hub.pid}</strong></aside></div>
  <footer><section><div><h3>Dashboard address</h3><code>{url}</code></div><button onClick={copy}><Copy size={15}/>{copied||"Copy address"}</button></section>
  {profile.storage&&<p>Database location<br/><code>{profile.storage}</code></p>}
-</footer></>:null} android={hub.platform==="android"} windows={hub.platform==="windows"} user={profile.user} url={url} role={profile.role} auth={headers} onNetwork={network}/>
+</footer></>:null} platform={hub.platform} user={profile.user} url={url} role={profile.role} auth={headers} onNetwork={network}/>
  {remote&&hub.pairing&&<p>This browser stays paired after sign-out. Ask the owner to revoke access on a shared device.</p>}
 </>}
  <section className="meta"><span>Hostia {hub?"v"+hub.version:""}</span>{(!profile||profile.role==="owner")&&"Checks every 3 seconds"}</section>

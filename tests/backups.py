@@ -1,7 +1,7 @@
 """Exercise backup and recovery with an isolated data folder and no LAN exposure."""
 from pathlib import Path
-import os,subprocess,time,http.client,json,shutil,tempfile
-from contextlib import contextmanager
+import os,subprocess,time,http.client,json,shutil,tempfile,sqlite3
+from contextlib import contextmanager,closing
 exe=("target/release/hostia-hub" if os.environ.get("HOSTIA_TEST_RELEASE")=="1" else "target/debug/hostia-hub")+(".exe" if os.name=="nt" else "")
 def isolated(profile):
     return dict({k:v for k,v in os.environ.items() if not k.upper().startswith("HOSTIA_")},
@@ -165,7 +165,21 @@ with tempfile.TemporaryDirectory() as tmp:
     assert b"Interrupted restore" in restore(source)
     assert not live.exists()
     folder.rename(root/"incomplete")
-    restore(source,success=True)
+    # A previous installation or an older snapshot may still contain device grants.
+    legacy=root/"older backup.sqlite3"
+    shutil.copyfile(source,legacy)
+    with closing(sqlite3.connect(legacy)) as old:
+        old.executescript("""
+            INSERT INTO local_devices VALUES('mock-pc','http://127.0.0.1:47831',x'12');
+            INSERT INTO home_viewers VALUES('mock-tv','guest','TV',x'01',x'02',4102444800,'mock',x'03',x'04');
+        """)
+    old_bytes=legacy.read_bytes()
+    restore(legacy,success=True)
+    assert legacy.read_bytes()==old_bytes
+    with closing(sqlite3.connect(live)) as recovered:
+        assert recovered.execute("SELECT count(*) FROM local_devices").fetchone()==(0,)
+        assert recovered.execute("SELECT count(*) FROM home_viewers").fetchone()==(0,)
+    print("Restore removed saved desktop and TV access from a legacy copy")
     before=live.read_bytes()
     assert b"empty data folder" in restore(source)
     assert live.read_bytes()==before and not stage.exists()

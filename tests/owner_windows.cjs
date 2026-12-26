@@ -42,8 +42,21 @@ async function signIn(page,setup=false){
   browser=await chromium.launch({channel:'msedge'});
   const page=await browser.newPage();
   page.setDefaultTimeout(8500);
+  // Exercise Mac-specific wording using the same packaged web client. The
+  // underlying host remains Windows. Native Mac checks run separately.
+  await page.route('**/api/status',async route=>{
+    const response=await route.fetch();
+    await route.fulfill({response,json:{...await response.json(),platform:'macos'}});
+  });
   await page.goto(base);
+  await page.getByText('The Mac preview stores data without encryption.',{exact:false}).waitFor();
   await signIn(page,true);
+  await button(page,'Control Centre').click();
+  await button(page,'Backups').click();
+  await page.locator('.backup').getByText('cannot unlock encrypted hubs.',{exact:false}).waitFor();
+  assert.doesNotMatch(await page.locator('.backup').innerText(),/--protect|Protect Hostia|Restore backup.cmd/);
+  await page.unroute('**/api/status');
+  console.log('Mac preview setup and backup warnings passed in simulated platform view');
   await stop();
   await start();
   await page.reload();

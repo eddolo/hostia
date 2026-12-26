@@ -32,7 +32,7 @@ const apps=[
  {title:"Files",icon:Files,caption:"Shared with everyone",color:"amber"}
 ];
 const controls=["People","Connect","Network","Internet","Backups","Settings"];
-export function Manage({logout,name,overview,url,user,role,auth,onNetwork,windows,android}:{logout:()=>void,name:string,overview:React.ReactNode,android:boolean,windows:boolean,user:string,url:string,role:string,auth:()=>Record<string,string>,onNetwork:(x:boolean)=>void}){
+export function Manage({logout,name,overview,url,user,role,auth,onNetwork,platform}:{logout:()=>void,name:string,overview:React.ReactNode,platform:string,user:string,url:string,role:string,auth:()=>Record<string,string>,onNetwork:(x:boolean)=>void}){
  const cinemaQueue=React.useRef(Promise.resolve());
  const history=React.useRef<History>(new Map());
  const owner=role==="owner";
@@ -234,7 +234,7 @@ export function Manage({logout,name,overview,url,user,role,auth,onNetwork,window
  <><p>Off by default. Choose your trusted private network. This enables HTTPS on port 47832 until you stop sharing or restart the hub. No firewall or router settings are changed. With pairing off, members and viewers can sign in using their password alone.</p>
  {lib.adapters.length?<form onSubmit={e=>{e.preventDefault();save("network",{ip,pairing:wizard||new FormData(e.currentTarget).has("pairing")},"Sharing enabled")}}><label>Local address<select value={ip} required onChange={e=>address(e.target.value)}><option value="">Choose an adapter</option>{lib.adapters.map(a=><option key={a}>{a}</option>)}</select></label><label className="pairOption"><input type="checkbox" name="pairing" disabled={wizard} defaultChecked/>Require browser pairing</label><button className="primary">Start sharing</button></form>:<p>No private IPv4 adapter found. Connect to your local network and refresh.</p>}</>}
  </>}
- {owner&&tab==="Backups"&&<Backups android={android} windows={windows} url={url} auth={auth}/>}
+ {owner&&tab==="Backups"&&<Backups platform={platform} url={url} auth={auth}/>}
  </fieldset>}
  </div>
 }
