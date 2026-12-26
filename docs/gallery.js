@@ -59,7 +59,8 @@
 })();
 (() => {
   if (!window.HTMLDialogElement) return;
-  const links = [...document.querySelectorAll('.showcase a.zoom')];
+  const slides = [...document.querySelectorAll('.showcase a.zoom')];
+  let links = [];
   const viewer = document.createElement('dialog');
   viewer.className = 'viewer';
   viewer.setAttribute('aria-labelledby', 'view-title');
@@ -76,17 +77,25 @@
     picture.src = picture.parentElement.href = link.href;
     if (!viewer.open) viewer.showModal();
   }
-  links.forEach((link, index) => link.onclick = event => {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-    show(index);
-  });
-  const hero = document.querySelector('.television a'); if(hero) hero.onclick = links[0].onclick;
+  function bind(group) {
+    group.forEach((link, index) => link.onclick = event => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      links = group;
+      previous.hidden = next.hidden = links.length < 2;
+      viewer.classList.toggle('gallery-viewer', links.length > 1);
+      show(index);
+    });
+  }
+  bind(slides);
+  for (const hero of document.querySelectorAll('.television a.zoom')) bind([hero]);
   previous.onclick = () => show(current - 1);
   next.onclick = () => show(current + 1);
   close.onclick = () => viewer.close();
   viewer.onclick = event => { if (event.target === viewer) viewer.close(); };
   viewer.onkeydown = event => {
+    if (links.length < 2 || !['ArrowLeft','ArrowRight'].includes(event.key)) return;
+    event.preventDefault();
     if (event.key === 'ArrowRight') next.click();
     if (event.key === 'ArrowLeft') previous.click();
   };
