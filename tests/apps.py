@@ -39,7 +39,7 @@ def api(path, token="", body=None, status=200, raw=False):
         conn.close()
 
 
-def check_apps():
+def check_apps(*, legacy):
     password = "test account only"
     owner = api("setup", body=dict(user="owner", password=password, name="Disposable"))["token"]
 
@@ -125,6 +125,23 @@ def check_apps():
     returned = party(guest, "join")
     assert returned["position"] == 7300 and returned["me"] != initial["me"]
     assert len(returned["people"]) == 2
+    # The baseline seeds app data before an upgrade and has only control.
+    if not legacy:
+        for action in ("forward","rewind","pause","play"):
+            party(guest, action, 403)
+        party(owner, "pause")
+        party(owner, "forward", playing=True, position=0)
+        party(owner, "sync", revision=returned["revision"], playing=True, position=0)
+        paused=party(guest, "poll")
+        assert paused["position"]==17300 and not paused["playing"]
+        party(owner,"share")
+        assert party(guest,"rewind")["position"]==7300
+        assert party(guest,"rewind")["position"]==0
+        assert party(guest,"play")["playing"]
+        assert party(guest,"forward")["playing"]
+        assert not party(guest,"pause")["playing"]
+        party(owner,"share")
+        party(guest,"play",403)
 
     api("accounts", owner, dict(user="fern", role="member", enabled=False), 204)
     for path in ("drive", "sites", "chat?room=1", "library", f"files/{fid}"):
@@ -161,7 +178,7 @@ with tempfile.TemporaryDirectory(prefix="hostia-apps-") as tmp:
                 if expected:
                     assert api("status")["version"] == expected
                 if index == 0:
-                    check_apps()
+                    check_apps(legacy=args.baseline is not None)
                     continue
                 def login(user):
                     return api("login", body=dict(user=user, password="test account only"))["token"]

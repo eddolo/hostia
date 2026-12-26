@@ -2,6 +2,8 @@
 
 ## Hub 0.55.0 · In development
 
+Watch party skips in the web player now preserve the room’s current playback state when a pause and skip arrive between polls.
+
 Local owners can check for platform-specific hub releases in Settings and verify the size and SHA-256 of downloads without uploading them. The checker does not install files or stop the running hub.
 
 Mac setup and Backups now explain the preview storage limits and omit incompatible encryption instructions.

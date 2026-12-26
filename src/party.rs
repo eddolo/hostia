@@ -136,6 +136,19 @@ pub async fn update(State(h):State<Shared>,headers:HeaderMap,Json(input):Json<In
                 r.position=position;r.playing=playing;r.at=Instant::now();
             }
         }
+        // A browser may still show the previous poll. Apply the requested
+        // change to this room's clock without replacing unrelated state.
+        "forward"|"rewind"|"play"|"pause" if host||r.shared=>{
+            let now=r.pos();
+            r.position=match action.as_str(){
+                "forward"=>now.saturating_add(10000).min(604800000),
+                "rewind"=>now.saturating_sub(10000),
+                _=>now,
+            };
+            if matches!(action.as_str(),"play"|"pause"){r.playing=action=="play"}
+            r.at=Instant::now();
+            r.revision+=1;
+        }
         "control" if host||r.shared=>{
             r.position=position;r.playing=playing;r.at=Instant::now();r.revision+=1;
         }

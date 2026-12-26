@@ -12,6 +12,8 @@ For Fire TV, enter **eddolo.github.io/hostia/tv.apk** in Downloader. Keep the ap
 
 ### In development · 0.55.0
 
+In a browser watch party, skipping ten seconds preserves the current play or pause state while controls refresh.
+
 On the host, open **Control Centre → Settings → Hub updates** to check for a public version and verify a downloaded package locally. The check contacts GitHub Pages only on request. Verify a backup before upgrading. Installation and restarts stay under your control.
 
 The Mac preview now explains its unencrypted storage during setup and in Backups. The menu bar app cannot unlock encrypted hubs.

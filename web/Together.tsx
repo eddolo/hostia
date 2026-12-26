@@ -169,7 +169,7 @@ export function Together({request,video,invite,onRoom}:{request:Props["request"]
  <button disabled={busy||code.length!==10} onClick={()=>join("join")}>Join party</button></div>:<>
  <div><strong>{room.code.slice(0,5)} {room.code.slice(5)}</strong> · {time(room.position)} · {room.playing?"Playing":"Paused"} · {room.people.length}/6
  <button onClick={()=>hide(!hidden)}>{hidden?"Show chat":"Cinema mode"}</button></div>
- {can&&<div>{[-10000,0,10000].map(delta=><button key={delta} onClick={()=>command("control",{position:Math.max(0,room.position+delta),playing:delta?room.playing:!room.playing})}>{delta===0?room.playing?"Pause":"Play":delta<0?"−10s":"+10s"}</button>)}</div>}
+ {can&&<div>{[-10000,0,10000].map(delta=><button key={delta} onClick={()=>command(delta<0?"rewind":delta>0?"forward":room.playing?"pause":"play")}>{delta===0?room.playing?"Pause":"Play":delta<0?"−10s":"+10s"}</button>)}</div>}
  {!hidden&&<>
  {host&&<button onClick={()=>command("share")}>{room.shared?"Restrict controls to host":"Let guests control playback"}</button>}
  <div>{room.people.map(p=><span className={p.speaking?"guestPill speaking":"guestPill"} key={p.id}>{p.voice?"● ":""}{p.user}{p.id===room.host?" · host":""}{p.id===room.me?" · you":""}

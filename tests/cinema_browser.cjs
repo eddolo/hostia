@@ -129,10 +129,27 @@ async function run(){
     await room.locator('.guestPill').nth(1).waitFor();
    }
    await join();
-   await btn('Pause',room).click();
-   await guest.waitForFunction(()=>document.querySelector('.screening video').paused);
-   await btn('+10s',room).click();
-   await guest.waitForFunction(()=>document.querySelector('.screening video').currentTime>=10);
+   // Hold the host's next poll. The guest sees Pause before the host's
+   // buttons refresh, so a seek must not resubmit the old playing flag.
+   let resumePoll,holding;
+   const held=new Promise(resolve=>{holding=resolve});
+   const gate=new Promise(resolve=>{resumePoll=resolve});
+   await p.route('**/api/party',async route=>{
+    if(route.request().postDataJSON().action==='poll'){holding();await gate}
+    await route.continue();
+   });
+   try{
+    await Promise.race([held,p.waitForTimeout(3000).then(()=>{throw Error('No host poll')})]);
+    await btn('Pause',room).click();
+    await guest.waitForFunction(()=>document.querySelector('.screening video').paused,null,{timeout:4000});
+    await btn('+10s',room).click();
+    await guest.waitForFunction(()=>document.querySelector('.screening video').currentTime>=10,null,{timeout:4000});
+    assert(await guest.locator('.screening video').evaluate(v=>v.paused),'Seek resumed paused guest');
+   }finally{
+    resumePoll();
+    await p.unrouteAll({behavior:'wait'});
+   }
+   await p.waitForFunction(()=>{const v=document.querySelector('.screening video');return v.paused&&v.currentTime>=10});
    const position=await video.evaluate(v=>v.currentTime);
    assert(Math.abs(await guest.locator('.screening video').evaluate(v=>v.currentTime)-position)<1);
    await remote.getByLabel('Party message').fill('Ready again');
