@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "hub": "0.54.0",
+  "mac": "0.54.0",
+  "files": {
+    "windows": {
+      "bytes": 46915565,
+      "sha256": "9c1cfdedfe200e36ef2d8c3180f61064261ef5fb520bf0e973338dc471fc3a52"
+    },
+    "linux": {
+      "bytes": 5629593,
+      "sha256": "6212a5534be05bb662543786baebe0dafb59f6785fb509918416bd41b2994aac"
+    },
+    "arm": {
+      "bytes": 5799190,
+      "sha256": "808a7cda4c2e6f52d64a76f3b0e86bf92d44f4fc6a3eb93aa3a96b3b9023e6be"
+    },
+    "android": {
+      "bytes": 15520696,
+      "sha256": "4e59192a2e12a13571faa0ae665391b4930b5eafbf7bf62f02807cfc0f5ffda8"
+    },
+    "docker": {
+      "bytes": 35545060,
+      "sha256": "de6dd3fe174627ce8815c49e3b604d295bcc81785ca3056ecdfbdbca261a1b9c"
+    },
+    "compose": {
+      "bytes": 422,
+      "sha256": "783a76c75711cbc79055a9abe235d8262fa78b3417bcad06dd83d259a9d3d4b0"
+    },
+    "apple": {
+      "bytes": 7414500,
+      "sha256": "4ffaa5487a1a338081e7a5f078e36e0a804f67242e4692ece9e54ed63936541d"
+    },
+    "intel": {
+      "bytes": 6995509,
+      "sha256": "4e8b52c9843a8ad31c95a46d0e7f7ad62da7aae65e19a23d6fc98225e360d952"
+    }
+  }
+}
