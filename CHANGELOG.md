@@ -1,5 +1,11 @@
 # Release history
 
+## 1.1.0 in development
+
+Hub updates distinguish installed Windows Setup from portable ZIPs and show package size and source. Check the SHA-256 before running the unsigned installer.
+
+Security adds password changes and an optional one-use owner recovery kit for an unlocked local hub. Owners can reset other accounts in People. Password changes revoke that account’s sessions. Storage encryption and two-step login remain separate.
+
 ## Windows Setup for 1.0.0
 
 Hostia.exe starts the hub without a terminal, prompts for protected storage in a Windows dialog and reopens the existing dashboard. Windows Setup adds shortcuts and a per-user uninstaller. The original portable ZIP remains available.

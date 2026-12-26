@@ -4,6 +4,7 @@ import {Cinema,History} from "./Cinema";
 import "./home.css";
 import {Clapperboard,Images,House,LogOut,LayoutGrid,SlidersHorizontal,ChevronRight,PlayCircle,Files} from "lucide-react";
 import {Drive} from "./Drive";
+import {Passwords} from "./Passwords";
 import {Factor} from "./Factor";
 import {Security} from "./Security";
 import {Sites} from "./Sites";
@@ -33,7 +34,7 @@ const apps=[
  {title:"Files",icon:Files,caption:"Shared with everyone",color:"amber"}
 ];
 const controls=["People","Connect","Network","Internet","Backups","Settings"];
-export function Manage({logout,name,overview,url,user,role,auth,onNetwork,platform,version,arch}:{version:string,arch:string,logout:()=>void,name:string,overview:React.ReactNode,platform:string,user:string,url:string,role:string,auth:()=>Record<string,string>,onNetwork:(x:boolean)=>void}){
+export function Manage({changed,logout,name,overview,url,user,role,auth,onNetwork,platform,version,arch,installed}:{changed:()=>void,version:string,arch:string,installed?:boolean,logout:()=>void,name:string,overview:React.ReactNode,platform:string,user:string,url:string,role:string,auth:()=>Record<string,string>,onNetwork:(x:boolean)=>void}){
  const cinemaQueue=React.useRef(Promise.resolve());
  const history=React.useRef<History>(new Map());
  const owner=role==="owner";
@@ -132,7 +133,7 @@ export function Manage({logout,name,overview,url,user,role,auth,onNetwork,platfo
    const Icon=[Users,Route,Wifi,Globe,Database,SlidersHorizontal][i];
    return <button key={t} aria-pressed={page===t} disabled={busy||!!locked&&["Connect","Network","Internet"].includes(t)} onClick={()=>go(t)}><Icon size={17}/>{t}</button>
  })}</nav>}
- {owner&&page==="Settings"&&<><Timers request={request}/><Updates version={version} platform={platform} arch={arch}/></>}
+ {owner&&page==="Settings"&&<><Timers request={request}/><Updates version={version} platform={platform} arch={arch} installed={installed}/></>}
  {page==="Control Centre"&&overview}
  {owner&&lib&&page==="Control Centre"&&<details className="firstSteps" open={!lib.files.length&&!lib.users.length}>
  <summary>Get started with Hostia</summary>
@@ -143,6 +144,7 @@ export function Manage({logout,name,overview,url,user,role,auth,onNetwork,platfo
  {error&&<p role="alert">{error}</p>}{(busy||notice)&&<p role="status">{busy?"Working…":notice}</p>}
  {locked&&<p className="lockBanner">Lockdown is on. Guest sign-ins and sharing are blocked. Open Security to unlock.</p>}
  {lib&&!home&&<fieldset disabled={busy}>
+ {tab==="Security"&&<Passwords user={user} owner={owner&&url.startsWith("http:")} request={request} changed={changed}/>}
  {tab==="Security"&&<Factor request={request} user={user}/>}
  {owner&&tab==="Security"&&<Security request={request} reload={load}/>}
  {wizard&&<div className="wizard">
@@ -204,6 +206,7 @@ export function Manage({logout,name,overview,url,user,role,auth,onNetwork,platfo
  <label>Password<input type="password" name="password" minLength={12} maxLength={128} placeholder="12+ characters" required autoComplete="new-password"/></label>
  <label>Role<select name="role"><option value="viewer">Viewer</option><option value="member">Member</option></select></label>
  <button className="primary">Add user</button></form>
+ {url.startsWith("http:")&&!!lib.users.length&&<Passwords owner={false} user={user} request={request} changed={changed} people={lib.users}/>}
  <p>Changing access signs that user out and clears their browser approvals and pending codes.</p>
  {lib.users.map(u=><section className="row" key={u.user}><div><b>{u.user}</b><p>{u.enabled?"Active":"Disabled"}</p></div>
  <div className="group"><select aria-label={"Role for "+u.user} value={u.role} onChange={e=>save("accounts",{...u,role:e.target.value},"Role updated")}><option value="viewer">Viewer</option><option value="member">Member</option></select>

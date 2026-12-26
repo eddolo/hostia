@@ -184,6 +184,7 @@ with tempfile.TemporaryDirectory() as tmp:
     shutil.copyfile(source,legacy)
     with closing(sqlite3.connect(legacy)) as old:
         old.executescript("""
+            INSERT INTO owner_recovery VALUES(1,zeroblob(32));
             INSERT INTO local_devices VALUES('mock-pc','http://127.0.0.1:47831',x'12');
             INSERT INTO home_viewers VALUES('mock-tv','guest','TV',x'01',x'02',4102444800,'mock',x'03',x'04');
         """)
@@ -193,7 +194,8 @@ with tempfile.TemporaryDirectory() as tmp:
     with closing(sqlite3.connect(live)) as recovered:
         assert recovered.execute("SELECT count(*) FROM local_devices").fetchone()==(0,)
         assert recovered.execute("SELECT count(*) FROM home_viewers").fetchone()==(0,)
-    print("Restore removed saved desktop and TV access from a legacy copy")
+        assert recovered.execute("SELECT count(*) FROM owner_recovery").fetchone()==(0,)
+    print("Restore removed saved desktop, TV access and recovery kit from a legacy copy")
     before=live.read_bytes()
     assert b"empty data folder" in restore(source)
     assert live.read_bytes()==before and not stage.exists()

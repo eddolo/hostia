@@ -55,7 +55,7 @@ const LIMIT:Failure=(StatusCode::TOO_MANY_REQUESTS,"Too many attempts. Wait a mi
 #[derive(Serialize)]
 struct Status {
     service:&'static str,version:&'static str,uptime:u64,address:&'static str,
-    platform:&'static str,arch:&'static str,pid:u32,sharing:bool,pairing:bool,configured:bool,profile:Option<Profile>,
+    platform:&'static str,arch:&'static str,installed:bool,pid:u32,sharing:bool,pairing:bool,configured:bool,profile:Option<Profile>,
 }
 #[derive(Serialize)]
 struct Profile { name:String, user:String, storage:String,role:String }
@@ -101,7 +101,9 @@ async fn status(State(h):State<Shared>,headers:HeaderMap)->Result<Json<Status>,F
     });
     let net=h.network.lock().map_err(|_|INTERNAL)?;
     Ok(Json(Status{service:"hostia-hub",version:env!("CARGO_PKG_VERSION"),uptime:h.started.elapsed().as_secs(),
-        address:ADDR,platform:std::env::consts::OS,arch:std::env::consts::ARCH,pid:std::process::id(),sharing:net.is_some(),pairing:net.as_ref().is_some_and(|n|n.info.pairing),configured,
+        address:ADDR,platform:std::env::consts::OS,arch:std::env::consts::ARCH,
+        installed:cfg!(windows)&&std::env::current_exe().is_ok_and(|exe|exe.with_file_name("Uninstall.exe").is_file()),
+        pid:std::process::id(),sharing:net.is_some(),pairing:net.as_ref().is_some_and(|n|n.info.pairing),configured,
         profile}))
 }
 #[derive(Deserialize)]
@@ -218,12 +220,14 @@ async fn logout(State(h):State<Shared>,headers:HeaderMap)->Result<StatusCode,Fai
 }
 
 mod factor;
+mod recovery;
 fn init(db:&Connection)->rusqlite::Result<()>{
     db.execute("CREATE TABLE IF NOT EXISTS owner(id INTEGER PRIMARY KEY CHECK(id=1),name TEXT NOT NULL,user TEXT NOT NULL,hash TEXT NOT NULL)",[])?;
     db.execute_batch(storage::SCHEMA)?;
     db.execute_batch(local_login::SCHEMA)?;
     sites::init(&db)?;
     db.execute_batch(factor::SCHEMA)?;
+    db.execute_batch(recovery::SCHEMA)?;
     db.execute_batch(chat::SCHEMA)?;
     Ok(())
 }
@@ -411,6 +415,7 @@ fn router(h:Shared,lan:Option<(String,internet::Gate,String)>)->Router{
         .route("/api/login",post(move|State(h):State<Shared>,headers:HeaderMap,Json(c):Json<Credentials>|authenticate(h,c,false,headers)))
         .route("/api/logout",post(logout))
         .route("/api/factor",get(factor::status).post(factor::change))
+        .route("/api/account-password",get(recovery::status).post(recovery::update).layer(DefaultBodyLimit::max(4096)))
         .route("/api/drive",get(drive::list).post(drive::change))
         .route("/api/library",get(storage::library))
         .route("/api/cinema/folder",post(media::configure))

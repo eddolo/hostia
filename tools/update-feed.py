@@ -47,6 +47,7 @@ if __name__=="__main__":
         parser.error("Expected a checksum filename")
     v=args.hub
     files=release(v,args.checksums,{
+        "setup":f"Hostia-{v}-Setup.exe",
         "windows":f"Hostia-{v}-Windows.zip",
         "linux":f"Hostia-{v}-Linux-x86_64.tar.gz",
         "arm":f"Hostia-{v}-Linux-arm64.tar.gz",

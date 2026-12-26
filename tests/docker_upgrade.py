@@ -33,7 +33,7 @@ def api(path, body=None, token="", expected=200):
 with socket.socket() as probe:
     probe.bind(("127.0.0.1", 47831))
 
-for folder, release in [("old", "0.54.0"), ("new", version), ("new", version)]:
+for folder, release in [("old", "1.0.0"), ("new", version), ("new", version)]:
     compose = Path(folder, "compose.yaml")
     override = compose.with_name("test-volume.json")
     override.write_text(json.dumps({"volumes":{"data":{"name":name}}}))

@@ -11,7 +11,7 @@ import tempfile
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--exe", type=Path, default=Path("target/debug/hostia-hub" + (".exe" if os.name == "nt" else "")))
 parser.add_argument("--port", type=int, default=47831, help="loopback port compiled into the test build")
-parser.add_argument("--baseline", type=Path, help="optional extracted 0.54.0 executable")
+parser.add_argument("--baseline", type=Path, help="optional extracted 1.0.0 executable")
 parser.add_argument("--version", help="expected version of the candidate on upgrade")
 args = parser.parse_args()
 if args.baseline and not args.version:
@@ -169,7 +169,7 @@ with tempfile.TemporaryDirectory(prefix="hostia-apps-") as tmp:
     env.update(LOCALAPPDATA=tmp, XDG_DATA_HOME=tmp, HOME=tmp)
     builds = [(args.exe, args.version)]
     if args.baseline:
-        builds = [(args.baseline, "0.54.0"), *builds, *builds]
+        builds = [(args.baseline, "1.0.0"), *builds, *builds]
     for index, (exe, expected) in enumerate(builds):
         with subprocess.Popen([exe.resolve(strict=True)], env=env, stdout=subprocess.PIPE,
                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)) as hub:

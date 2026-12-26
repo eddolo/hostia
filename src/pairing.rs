@@ -73,6 +73,10 @@ fn cookie_name(user:&str)->String{
 #[derive(Default)]
 pub struct Registry {entries:Vec<Entry>}
 impl Registry {
+    pub fn affected(&mut self,user:&str)->HashMap<String,String>{
+        self.prune();
+        self.entries.iter().filter(|e|e.user==user).map(|e|(e.id.clone(),e.label.clone())).collect()
+    }
     pub fn label(&self,id:&str)->Option<String>{
         self.entries.iter().find(|e|e.id==id&&e.paired).map(|e|e.label.clone())
     }

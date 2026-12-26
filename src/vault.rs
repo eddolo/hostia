@@ -76,7 +76,7 @@ fn install_backup(staged: &Path, file: &Path, key: Option<&Key>, encrypted: bool
     if let Some(key) = key { key_connection(&db, key)?; }
     db.execute_batch("PRAGMA trusted_schema=OFF; PRAGMA journal_mode=DELETE;")?;
     crate::init(&db)?;
-    db.execute_batch("PRAGMA secure_delete=ON; DELETE FROM local_devices; DELETE FROM home_viewers;")?;
+    db.execute_batch("PRAGMA secure_delete=ON; DELETE FROM local_devices; DELETE FROM home_viewers; DELETE FROM owner_recovery;")?;
     db.close().map_err(|(_, error)| error)?;
     inspect(staged, key)?;
     fs::OpenOptions::new().write(true).open(staged)?.sync_all()?;

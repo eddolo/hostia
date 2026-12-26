@@ -26,6 +26,7 @@ jobs:
       - run: python3 tests/backups.py
       - run: python3 tests/drive.py
       - run: python3 tests/apps.py
+      - run: python3 tests/recovery.py target/debug/hostia-hub 47831
       - run: python3 tests/media.py
       - run: python3 tools/notices.py
       - uses: actions/upload-artifact@v4
@@ -52,13 +53,25 @@ jobs:
           'C:\Strawberry\perl\bin' | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
       - run: npm ci
       - run: npm run release
+      - name: Build current-user installer from the tested archive
+        shell: pwsh
+        run: |
+          $nsis = Join-Path $env:RUNNER_TEMP 'nsis.tar.gz'
+          Invoke-WebRequest 'https://github.com/electron-userland/electron-builder-binaries/releases/download/nsis%402.0.4/nsis-bundle-3.13.tar.gz' -OutFile $nsis
+          if ((Get-FileHash $nsis).Hash -ne 'C18E9AD9684CF4C5BBD7B768CBF1B056D40771D7BD9AE1B513346452DECF89D2') { throw 'Installer compiler checksum mismatch' }
+          tar -xf $nsis -C $env:RUNNER_TEMP
+          $env:NSISDIR = Join-Path $env:RUNNER_TEMP 'nsis-bundle/windows'
+          python tools/installer.py "$env:NSISDIR/makensis.exe"
       - run: python tests/drive.py
       - run: python tests/apps.py
+      - run: python tests/recovery.py portable/hostia-hub.exe 47831
       - run: python tests/media.py
       - uses: actions/upload-artifact@v4
         with:
           name: windows-preview
-          path: releases/*-Windows.zip
+          path: |
+            releases/*-Windows.zip
+            releases/*-Setup.exe
           if-no-files-found: error
   windows-upgrade:
     needs: windows
@@ -76,18 +89,18 @@ jobs:
         with:
           python-version: '3.13'
       - run: python -m pip install --only-binary=":all:" pywinpty==3.1.2
-      - name: Upgrade from the published 0.54.0 ZIP and verify recovery
+      - name: Upgrade from the published 1.0.0 ZIP and verify recovery
         shell: pwsh
         run: |
           $version = (Get-Content desktop/tauri.conf.json -Raw | ConvertFrom-Json).version
-          $baseline = 'https://github.com/eddolo/hostia/releases/download/v0.54.0/Hostia-0.54.0-Windows.zip'
+          $baseline = 'https://github.com/eddolo/hostia/releases/download/v1.0.0/Hostia-1.0.0-Windows.zip'
           Invoke-WebRequest -Uri $baseline -OutFile baseline.zip
-          if ((Get-FileHash baseline.zip -Algorithm SHA256).Hash -ne '9c1cfdedfe200e36ef2d8c3180f61064261ef5fb520bf0e973338dc471fc3a52') {
+          if ((Get-FileHash baseline.zip -Algorithm SHA256).Hash -ne '7b2a5cf72be5a4a04848a39c275f66ee856cef9e7de670c08a1d08616990c1fd') {
             throw 'Baseline archive does not match the released digest'
           }
           Expand-Archive baseline.zip baseline
           Expand-Archive "candidate/Hostia-$version-Windows.zip" extracted
-          $old = 'baseline/Hostia-0.54.0/hostia-hub.exe'
+          $old = 'baseline/Hostia-1.0.0/hostia-hub.exe'
           $new = "extracted/Hostia-$version/hostia-hub.exe"
           python tests/upgrade.py $old $new --version $version --plain
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
@@ -95,6 +108,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Test password recovery on desktop and phone layouts
+        shell: pwsh
+        run: |
+          $version = (Get-Content desktop/tauri.conf.json -Raw | ConvertFrom-Json).version
+          $env:TEST_CHROMIUM = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
+          node tests/recovery_browser.cjs "extracted/Hostia-$version" 47831
       - name: Check saved sign-ins across restarts in Edge
         shell: pwsh
         run: |

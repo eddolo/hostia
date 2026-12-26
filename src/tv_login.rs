@@ -21,6 +21,10 @@ struct Grant{user:String,token:String,cookie:Option<axum::http::HeaderValue>}
 #[derive(Serialize)]
 pub struct Ticket{id:String,secret:String,digits:String,seconds:u64}
 impl Requests{
+    pub fn forget_user(&mut self,user:&str,sessions:&HashMap<String,Principal>){
+        self.0.retain(|_,p|!p.grant.as_ref().is_some_and(|g|g.user==user));
+        self.1.retain(|id,_|!sessions.values().any(|p|p.user==user&&p.browser.as_ref()==Some(id)));
+    }
     pub fn pending_token(&self,token:&str)->bool{
         self.0.values().any(|p|p.grant.as_ref().is_some_and(|g|g.token==token))
     }

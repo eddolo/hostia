@@ -54,8 +54,9 @@ module.exports=async function checkUpdates(page){
  }
  // Only the platform and CPU are substituted. Use the actual hub login,
  // dashboard version, CSP, release names and sizes from the checked-in feed.
- data={...versions,hub:"99.0.0",mac:"98.0.0"};
+ data={...versions,hub:"99.0.0",mac:"98.0.0",files:{...versions.files,setup:{sha256,bytes:buffer.length}}};
  for(const [platform,arch,suffix] of [
+   ["windows","x86_64","v99.0.0/Hostia-99.0.0-Setup.exe"],
    ["linux","x86_64","v99.0.0/Hostia-99.0.0-Linux-x86_64.tar.gz"],
    ["linux","aarch64","v99.0.0/Hostia-99.0.0-Linux-arm64.tar.gz"],
    ["android","aarch64","v99.0.0/Hostia-99.0.0.apk"],
@@ -65,12 +66,13 @@ module.exports=async function checkUpdates(page){
   const before=observed.length;
   await page.route("**/api/status",async route=>{
     const response=await route.fetch();
-    await route.fulfill({response,json:{...await response.json(),platform,arch}});
+    await route.fulfill({response,json:{...await response.json(),platform,arch,installed:platform==="windows"}});
   });
   await page.reload();
   await click("Control Centre");await click("Settings");
   assert.equal(observed.length,before);
   await check();await message("Update available");
+  if(platform==="windows")await message("Windows Setup is unsigned");
   assert.equal(await link.getAttribute("href"),"https://github.com/eddolo/hostia/releases/download/"+suffix);
   if(platform==="linux"&&arch==="x86_64"){
     await page.getByLabel("I use Docker").check();

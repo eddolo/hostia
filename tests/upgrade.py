@@ -19,7 +19,7 @@ parser.add_argument("baseline", type=Path)
 parser.add_argument("candidate", type=Path)
 parser.add_argument("--plain", action="store_true", help="upgrade before enabling encryption")
 parser.add_argument("--port", type=int, default=47831)
-parser.add_argument("--version", default="1.0.0")
+parser.add_argument("--version", default="1.1.0")
 args = parser.parse_args()
 if not __debug__:
     parser.error("Run with Python assertions enabled")
@@ -123,7 +123,7 @@ hub=old
 p=subprocess.Popen([old],env=env,creationflags=flags_no_window,stdout=subprocess.PIPE)
 try:
     assert b'Hostia running' in p.stdout.readline()
-    assert call('status')['version']=='0.54.0'
+    assert call('status')['version']=='1.0.0'
     t=call('setup',account)['token']
     call('files?name=test.txt',b'sample shared content',t,201)
     check_library(True)
@@ -134,6 +134,7 @@ if args.plain:
         ask('Hostia running')
         assert call('status')['version']==args.version
         t=call('login',account)['token']
+        assert not call('account-password',token=t)['active']
         assert call('files/1',token=t)==b'sample shared content'
         check_library()
         print('Verified plain hub upgrade')
@@ -157,6 +158,7 @@ with console() as ask:
     ask('Unlock hub:',phrase)
     ask('Hostia running')
     t=call('login',account)['token']
+    assert not call('account-password',token=t)['active']
     assert call('files/1',token=t)==b'sample shared content'
     check_library()
     assert call('backups',token=t)['protected']
@@ -248,4 +250,4 @@ with console() as ask:
     print('Cinema progress, autoplay and descriptions survived encrypted backup and restore')
     assert call('chat?room=1',token=t)['messages'][0]['body']=='retained after restore'
 workspace.cleanup()
-print(f"0.54.0 to {args.version} upgrade and recovery passed")
+print(f"1.0.0 to {args.version} upgrade and recovery passed")

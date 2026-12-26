@@ -93,25 +93,27 @@ pub fn open_bookmark(ip:std::net::IpAddr,port:u16)->Result<(),String>{
     launch(&format!("https://{dest}/\0").encode_utf16().collect::<Vec<_>>())
 }
 // The renderer supplies only three numeric components. No arbitrary URL or file path.
-fn windows_package(version:&str)->Result<String,String>{
+fn windows_package(version:&str,setup:bool)->Result<String,String>{
     if version.split('.').count()!=3 || !version.split('.').all(|n|
         (1..=5).contains(&n.len()) && (n=="0" || !n.starts_with('0')) && n.bytes().all(|b|b.is_ascii_digit())){
         return Err("Invalid release version.".into())
     }
-    Ok(format!("https://github.com/eddolo/hostia/releases/download/v{version}/Hostia-{version}-Windows.zip"))
+    let suffix=if setup{"Setup.exe"}else{"Windows.zip"};
+    Ok(format!("https://github.com/eddolo/hostia/releases/download/v{version}/Hostia-{version}-{suffix}"))
 }
 
 #[tauri::command]
-pub fn download_windows(version:String)->Result<(),String>{
-    let url=windows_package(&version)?;
+pub fn download_windows(version:String,setup:bool)->Result<(),String>{
+    let url=windows_package(&version,setup)?;
     launch(&format!("{url}\0").encode_utf16().collect::<Vec<_>>())
 }
 
 #[test]
 fn windows_update_destination(){
-    assert_eq!(windows_package("1.0.0").unwrap(),"https://github.com/eddolo/hostia/releases/download/v1.0.0/Hostia-1.0.0-Windows.zip");
+    assert_eq!(windows_package("1.1.0",true).unwrap(),"https://github.com/eddolo/hostia/releases/download/v1.1.0/Hostia-1.1.0-Setup.exe");
+    assert_eq!(windows_package("1.0.0",false).unwrap(),"https://github.com/eddolo/hostia/releases/download/v1.0.0/Hostia-1.0.0-Windows.zip");
     for bad in ["", "0..1", "1.2", "1.02.3", "1.2.3/other", "1.0.0?x", "1.0.0\0", "1.2.3.4"]{
-        assert!(windows_package(bad).is_err());
+        assert!(windows_package(bad,false).is_err()&&windows_package(bad,true).is_err());
     }
 }
 

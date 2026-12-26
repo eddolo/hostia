@@ -14,13 +14,19 @@ import {LockKeyhole, Copy, Activity, RefreshCw, Clock3, Monitor, ArrowRight} fro
 import "./app.css";
 import "./alpha.css";
 
-type Hub={pairing:boolean,sharing:boolean,service:string,version:string,address:string,pid:number,platform:string,arch:string,uptime:number,configured:boolean,profile:null|{user:string,name:string,role:string,storage:string}};
+type Hub={pairing:boolean,sharing:boolean,service:string,version:string,address:string,pid:number,platform:string,arch:string,installed?:boolean,uptime:number,configured:boolean,profile:null|{user:string,name:string,role:string,storage:string}};
 const remote=location.protocol==="https:" && (/^\d+\.\d+\.\d+\.\d+$/.test(location.hostname)||location.hostname.startsWith("["));
 const url=remote?location.origin:"http://127.0.0.1:47831";
-const dashboardVersion="1.0.0";
+const dashboardVersion="1.1.0";
 const duration=(s:number)=>[Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(n=>String(n).padStart(2,"0")).join(":");
 
+import {Forgot} from "./Passwords";
 function App(){
+ const [forgot,recover]=useState(false),[updated,changed]=useState(false);
+ function afterReset(success:boolean){
+   recover(false);setError("");changed(success);
+   if(success){tried.current=true;session.current="";pending.current?.abort();pending.current=null;if(local)void forgetLocal().catch(()=>{});setHub(h=>h?{...h,profile:null}:undefined)}
+ }
  const [claim]=useState(()=>!remote?location.hash.match(/^#setup=([0-9a-f]{48})$/i)?.[1]:undefined);
  const invite=useInvitation(remote);
  const [joining,join]=useState(()=>remote&&location.hash.startsWith("#instant="));
@@ -163,7 +169,7 @@ function App(){
  }
  const profile=hub?.profile;
  const first=hub&&!hub.configured&&step===1;
- return <><header><div><b><HostiaMark/> Hostia <small className="alpha">1.0</small></b><span><LockKeyhole size={15}/> {remote?"HTTPS guest":offline?"Disconnected":sharing?"Sharing on":"Local dashboard"}</span><Hubs/><Help/></div></header>
+ return <><header><div><b><HostiaMark/> Hostia <small className="alpha">1.1</small></b><span><LockKeyhole size={15}/> {remote?"HTTPS guest":offline?"Disconnected":sharing?"Sharing on":"Local dashboard"}</span><Hubs/><Help/></div></header>
  <main className={profile?"inside":""}>
  {profile&&receipt.startsWith("Signed in once.")&&<p role="status">{receipt}</p>}{(!profile||offline)&&<section><div><small>{hub?.configured?"ACCOUNT":"LOCAL SETUP"}</small>
  <h1>{profile?.name||"Local hub"}</h1></div>
@@ -172,7 +178,7 @@ function App(){
  !profile?<div className="setup"><article><div><span className="badge"><i/>Online</span>
  <h2>{hub.configured?"Welcome back":"Your own server"}</h2><p>{hub.configured?(remote?"Use a member or viewer account.":"Sign in to your hub."):"Start locally. You decide when to share and who can connect."}</p></div>
  <div className="rack" aria-hidden="true"><div/><div/><div/></div></article>
- <form key={hub.configured?(invite.link?"invite":"login"):step} onSubmit={submit}>
+ {forgot&&hub.configured&&!remote?<Forgot url={url} back={afterReset}/>:<form key={hub.configured?(invite.link?"invite":"login"):step} onSubmit={submit}>
  <small>{invite.link?"GUEST INVITATION":hub.configured?"HOSTIA HUB":"STEP "+step+" OF 2"}</small>
  <h2>{hub.configured?"Sign in":first?"Name your hub":"Create administrator"}</h2>
  {first?<><label>Hub name<input autoFocus required maxLength={48} value={name} onChange={e=>setName(e.target.value)} placeholder="Home server"/></label>
@@ -188,18 +194,21 @@ function App(){
  </>}
  {local&&<label className="stayLocal"><input type="checkbox" name="stay"/>Stay signed in on this PC
  <small>Owner only. Anyone using this profile can open the dashboard. Sign out to forget it.</small></label>}
- {!hub.configured&&<><p>Use at least 12 characters. Save this password somewhere safe. There’s no password reset yet.</p><label>Confirm password<input type="password" name="confirm" required autoComplete="new-password"/></label></>}</>}
+ {!hub.configured&&<><p>Use at least 12 characters. Save this password somewhere safe. After signing in, create an owner recovery kit in Security. It cannot unlock storage or replace an authenticator.</p><label>Confirm password<input type="password" name="confirm" required autoComplete="new-password"/></label></>}</>}
  {error&&<p role="alert">{error}</p>}
  <section>{!first&&!hub.configured&&<button type="button" onClick={()=>{setStep(1);setError("")}}>Back</button>}
- <button className="primary" type="submit" disabled={saving||!!invite.link&&!!invite.message}>{saving?"Please wait…":first?"Continue":hub.configured?"Sign in":"Create hub"}<ArrowRight size={17}/></button></section></form></div>:
- <> <Manage logout={logout} name={profile.name} overview={profile.role==="owner"? <> <section><h3>Server overview</h3><div className="control"><Nearby/><button disabled={checking} onClick={check}>Check now</button>{receipt}</div></section><article><div><span className="badge"><i/>Online</span><h2>Hostia is running</h2><p>Closing this dashboard leaves the server running.</p></div>
+ <button className="primary" type="submit" disabled={saving||!!invite.link&&!!invite.message}>{saving?"Please wait…":first?"Continue":hub.configured?"Sign in":"Create hub"}<ArrowRight size={17}/></button></section>
+ {hub.configured&&!remote&&<button type="button" onClick={()=>recover(true)}>Forgot owner password?</button>}
+ {updated&&<p role="status">Password changed. Sign in again with the new password.</p>}
+ </form>}</div>:
+ <> <Manage changed={()=>afterReset(true)} logout={logout} name={profile.name} overview={profile.role==="owner"? <> <section><h3>Server overview</h3><div className="control"><Nearby/><button disabled={checking} onClick={check}>Check now</button>{receipt}</div></section><article><div><span className="badge"><i/>Online</span><h2>Hostia is running</h2><p>Closing this dashboard leaves the server running.</p></div>
  <div className="rack" aria-hidden="true"><div/><div/><div/></div></article>
  <div className="cards"><aside><label><Clock3/> Server uptime</label><strong>{duration(hub.uptime)}</strong></aside>
  <aside><label><Activity/> Response time</label><strong>{ms} ms</strong></aside>
  <aside><label><Monitor/> Server process · {hub.platform}</label><strong>PID {hub.pid}</strong></aside></div>
  <footer><section><div><h3>Dashboard address</h3><code>{url}</code></div><button onClick={copy}><Copy size={15}/>{copied||"Copy address"}</button></section>
  {profile.storage&&<p>Database location<br/><code>{profile.storage}</code></p>}
-</footer></>:null} platform={hub.platform} version={hub.version} arch={hub.arch} user={profile.user} url={url} role={profile.role} auth={headers} onNetwork={network}/>
+</footer></>:null} platform={hub.platform} version={hub.version} arch={hub.arch} installed={hub.installed} user={profile.user} url={url} role={profile.role} auth={headers} onNetwork={network}/>
  {remote&&hub.pairing&&<p>This browser stays paired after sign-out. Ask the owner to revoke access on a shared device.</p>}
 </>}
  <section className="meta"><span>Hostia {hub?"v"+hub.version:""}</span>{(!profile||profile.role==="owner")&&"Checks every 3 seconds"}</section>
