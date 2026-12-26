@@ -106,6 +106,15 @@ pub(crate) fn snapshot(dir:&Path,daily:bool,key:Option<&vault::Key>)->Result<(),
     if result.is_err(){let _=fs::remove_file(temp);}
     result
 }
+// Reserve the same slot as snapshot and inspection until process exit.
+// Keep serving while the worker finishes so the owner can see its result.
+#[cfg(windows)]
+pub async fn wait_for_shutdown() {
+    while RUNNING.compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire).is_err() {
+        tokio::time::sleep(Duration::from_millis(200)).await;
+    }
+}
+
 fn launch(dir:PathBuf,daily:bool,key:Option<vault::Key>)->Result<(),Failure>{
     if RUNNING.swap(true,Ordering::AcqRel){return Err((StatusCode::CONFLICT,"A backup is already running."))}
     tokio::spawn(async move{

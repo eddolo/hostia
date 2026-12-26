@@ -2,6 +2,8 @@
 
 ## Hub 0.55.0 · In development
 
+On Windows, closing the dashboard hides it beside the clock. Click the Hostia H to reopen it or right-click to maximise, exit the dashboard alone or stop the matching hub after confirmation. Stop waits for active backup work. Finish transfers first.
+
 Backup creation, verification and restore now check Drive folders and file parts. Missing or misnumbered parts and incorrect lengths fail the check. Valid uploads in progress can still be backed up.
 
 Watch party skips in the web player now preserve the room’s current playback state when a pause and skip arrive between polls.

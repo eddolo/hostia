@@ -1,3 +1,5 @@
+#[cfg(windows)]
+mod tray_event;
 mod timeouts;
 mod local_login;
 mod paths;
@@ -315,7 +317,19 @@ async fn run_hub()->Result<(),Box<dyn std::error::Error>>{
         println!("READY {}",CLAIM.get_or_init(||pairing::random(24)));
     }
     println!("Hostia running at {LOCAL} on this PC. Press Ctrl+C to stop.");
-    axum::serve(listener,router(h,None)).await?;
+    let server=axum::serve(listener,router(h,None));
+    #[cfg(windows)]
+    if let Some(stop)=tray_event::listen("stop"){
+        tokio::select!{
+            result=server=>result?,
+            _=async{
+                while !tray_event::triggered(&stop,0){tokio::time::sleep(Duration::from_millis(400)).await;}
+                backups::wait_for_shutdown().await;
+            }=>println!("Hub stopped from the dashboard tray."),
+        }
+        return Ok(())
+    }
+    server.await?;
     Ok(())
 }
 // Consume small rejected bodies before replying. Closing a TLS connection

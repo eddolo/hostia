@@ -12,6 +12,8 @@ For Fire TV, enter **eddolo.github.io/hostia/tv.apk** in Downloader. Keep the ap
 
 ### In development · 0.55.0
 
+On Windows, closing the dashboard hides it beside the clock. Click the Hostia H to reopen it or right-click to maximise, exit the dashboard alone or stop the matching hub after confirmation. Stop waits for active backup work. Finish transfers first.
+
 Backup creation, verification and restore now check Drive folders and file parts. Missing or misnumbered parts and incorrect lengths fail the check. Valid uploads in progress can still be backed up.
 
 In a browser watch party, skipping ten seconds preserves the current play or pause state while controls refresh.

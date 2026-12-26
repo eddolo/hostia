@@ -10,6 +10,8 @@ The starting point is hub 0.54.0 and TV 0.1.20. A personal hub should survive an
 
 ## 0.55.0 development checks
 
+- [x] On Windows, ran `python tests/tray_windows.py 49231` with the isolated 0.55.0 package. Closing hid the dashboard and left the hub online. Launching the same dashboard again surfaced the original window. A stop signal from a different installation failed. Held an exclusive SQLite lock, requested a backup and sent the matching tray event. The hub waited, completed a readable backup after lock release and exited. This exercises the event directly. Manual menu interaction remains open.
+
 - [x] Windows loopback rehearsal, Drive backup validation. Reproduced a missing file part that passed SQLite integrity checks and the earlier Hostia inspection. The new Rust test rejects seven structurally valid but inconsistent cases, including missing records and misplaced or truncated parts, while accepting a valid partial upload. In the Windows package, a copy claiming seven received bytes with no stored part failed the owner's check and offline restore. The source stayed unchanged and no live database appeared. This checks part layout and lengths. Compare actual content with originals separately.
 
 - [x] [Windows, Linux and TV regression checks](https://github.com/eddolo/hostia/actions/runs/52010722897) passed at 98162c1, including delayed watch party controls and the packaged Windows upgrade. [Both Mac preview builds](https://github.com/eddolo/hostia/actions/runs/52010726015) passed.

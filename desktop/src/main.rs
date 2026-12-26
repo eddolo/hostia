@@ -12,7 +12,59 @@ fn log(event:&str) {
         }
     }
 }
+#[path="../../src/tray_event.rs"]
+mod tray_event;
+use tauri::{Manager,menu::{Menu,MenuItem},tray::{TrayIconBuilder,TrayIconEvent,MouseButton,MouseButtonState}};
+fn show(app:&tauri::AppHandle,max:bool){
+    if let Some(w)=app.get_webview_window("main"){
+        let _=w.show();
+        let _=w.unminimize();
+        if max{let _=w.maximize();}
+        let _=w.set_focus();
+    }
+}
+fn install_tray(app:&tauri::App)->tauri::Result<()>{
+    let item=|id:&str,title:&str|MenuItem::with_id(app,id,title,true,None::<&str>);
+    let open=item("open","Open dashboard")?;
+    let full=item("full","Maximise dashboard")?;
+    let quit=item("quit","Exit dashboard only")?;
+    let stop=item("stop","Stop hub and exit…")?;
+    let menu=Menu::with_items(app,&[&open,&full,&quit,&stop])?;
+    let Some(icon)=app.default_window_icon() else{return Ok(())};
+    if let Some(window)=app.get_webview_window("main"){window.set_icon(icon.clone())?;}
+    TrayIconBuilder::with_id("hostia").icon(icon.clone()).tooltip("Hostia dashboard")
+        .menu(&menu).show_menu_on_left_click(false)
+        .on_tray_icon_event(|tray,event|{
+            if matches!(event,TrayIconEvent::Click{button:MouseButton::Left,button_state:MouseButtonState::Up,..}){
+                show(tray.app_handle(),false)
+            }
+        }).on_menu_event(|app,event|match event.id().as_ref(){
+            "open"=>show(app,false),
+            "full"=>show(app,true),
+            "quit"=>app.exit(0),
+            "stop"=>{
+                use windows_sys::Win32::UI::WindowsAndMessaging::*;
+                show(app,false);
+                let hwnd=app.get_webview_window("main").and_then(|w|w.hwnd().ok()).map(|h|h.0).unwrap_or_default();
+                let ask=|msg:&str,style:u32|{
+                    let text:Vec<u16>=msg.encode_utf16().chain([0]).collect();
+                    unsafe{MessageBoxW(hwnd,text.as_ptr(),windows_sys::w!("Hostia"),style)}
+                };
+                if ask("Stop this hub and exit? Everyone will disconnect. Wait for transfers to finish first. The hub will wait for any backup or check to finish.",MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2)==IDYES{
+                    if tray_event::signal("stop"){app.exit(0)}
+                    else{ask("No matching hub responded. If it is running, press Ctrl+C in its console.",MB_OK|MB_ICONWARNING);}
+                }
+            }
+            _=>{}
+        }).build(app)?;
+    if let Some(event)=tray_event::listen("open"){
+        let handle=app.handle().clone();
+        std::thread::spawn(move||while tray_event::triggered(&event,u32::MAX){show(&handle,false)});
+    }
+    Ok(())
+}
 fn main(){
+    if tray_event::signal("open"){return}
     std::panic::set_hook(Box::new(|info|{
         log(&format!("Desktop panic at {:?}",info.location()));
     }));
@@ -20,15 +72,15 @@ fn main(){
     tauri::Builder::default()
         .manage(nearby::Recent::default())
         .invoke_handler(tauri::generate_handler![nearby::nearby_hubs,nearby::open_nearby,nearby::open_bookmark,nearby::download_windows])
+        .setup(|app|{
+            if let Err(e)=install_tray(app){log(&format!("Tray unavailable: {e}"))}
+            Ok(())
+        })
         .on_window_event(|window,event|{
             if let tauri::WindowEvent::CloseRequested{api,..}=event{
-                use windows_sys::Win32::UI::WindowsAndMessaging::{MessageBoxW,MB_YESNO,MB_ICONQUESTION,MB_DEFBUTTON2,IDYES};
-                let message:Vec<u16>="Close the dashboard? This leaves the hub running.\0".encode_utf16().collect();
-                let title:Vec<u16>="Hostia\0".encode_utf16().collect();
-                let parent=window.hwnd().map(|hwnd|hwnd.0).unwrap_or_default();
-                // MessageBoxW is synchronous. Both strings live until the dialog closes.
-                let answer=unsafe{MessageBoxW(parent,message.as_ptr(),title.as_ptr(),MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2)};
-                if answer!=IDYES{api.prevent_close()}else{log("Close confirmed")}
+                if window.app_handle().tray_by_id("hostia").is_some() && window.hide().is_ok(){
+                    api.prevent_close();
+                }
             }
         })
         .run(tauri::generate_context!()).expect("Desktop failed");
