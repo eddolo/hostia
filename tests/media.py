@@ -48,6 +48,8 @@ def catalog(token,refresh=False):
     raise AssertionError('scan timeout')
 
 with tempfile.TemporaryDirectory() as tmp:
+    # macOS TMPDIR starts at /var, a symlink. Use a real directory for the allowed case.
+    tmp = str(Path(tmp).resolve())
     folder = Path(tmp,'library')
     sub = folder/'season'
     sub.mkdir(parents=True)
