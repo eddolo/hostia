@@ -58,7 +58,11 @@ pub fn restore_phone(file: &Path) -> ResultBox<()> {
 // verified, closed database can acquire the live name. Never overwrite it.
 #[cfg(any(test, target_os="android"))]
 fn install_phone_backup(staged: &Path, file: &Path, key: &Key) -> ResultBox<()> {
-    if file.try_exists()? || !inspect(staged, Some(key))?.encrypted {
+    install_backup(staged, file, Some(key), true)
+}
+
+fn install_backup(staged: &Path, file: &Path, key: Option<&Key>, encrypted: bool) -> ResultBox<()> {
+    if file.try_exists()? || inspect(staged, key)?.encrypted != encrypted {
         return Err(FAIL.into());
     }
     for suffix in ["-wal", "-journal", "-shm"] {
@@ -66,14 +70,15 @@ fn install_phone_backup(staged: &Path, file: &Path, key: &Key) -> ResultBox<()> 
             return Err(FAIL.into());
         }
     }
-    let db = Connection::open_with_flags(staged,
+    let resolved = staged.parent().ok_or(FAIL)?.canonicalize()?.join(staged.file_name().ok_or(FAIL)?);
+    let db = Connection::open_with_flags(resolved,
         OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NOFOLLOW)?;
-    key_connection(&db, key)?;
+    if let Some(key) = key { key_connection(&db, key)?; }
     db.execute_batch("PRAGMA trusted_schema=OFF; PRAGMA journal_mode=DELETE;")?;
     crate::init(&db)?;
     db.execute_batch("PRAGMA secure_delete=ON; DELETE FROM local_devices; DELETE FROM home_viewers;")?;
     db.close().map_err(|(_, error)| error)?;
-    inspect(staged, Some(key))?;
+    inspect(staged, key)?;
     fs::OpenOptions::new().write(true).open(staged)?.sync_all()?;
     #[cfg(any(target_os="android",target_os="linux"))]
     {
@@ -190,6 +195,78 @@ fn migrate(path:&Path,key:&Key)->ResultBox<()>{
 #[cfg(test)]
 #[path="vault_tests.rs"]
 mod tests;
+
+#[cfg(not(target_os="android"))]
+pub fn check_interrupted(file: &Path) -> ResultBox<()> {
+    if !file.try_exists()? && file.with_file_name("restore-backup.part").try_exists()? {
+        return Err("Interrupted restore. Keep the original backup. Move the incomplete data folder aside and retry Restore backup before starting a hub.".into())
+    }
+    Ok(())
+}
+
+#[cfg(not(target_os="android"))]
+pub fn restore_saved(file: &Path) -> ResultBox<()> {
+    use std::io::{self, Write};
+    let dir = file.parent().ok_or(FAIL)?;
+    check_interrupted(file)?;
+    if fs::read_dir(dir)?.next().transpose()?.is_some() {
+        return Err("Restore needs an empty data folder. Preserve the whole existing folder and use a fresh profile.".into())
+    }
+    let source = match std::env::args_os().nth(2) {
+        Some(path) => std::path::PathBuf::from(path),
+        None => {
+            println!("Paste the full path of a trusted completed .sqlite3 backup.");
+            let mut input = String::new();
+            io::stdin().read_line(&mut input)?;
+            input.trim().trim_matches('"').into()
+        }
+    };
+    if !source.is_absolute() || source.extension().is_none_or(|ext| ext != "sqlite3")
+        || !fs::symlink_metadata(&source)?.is_file() {
+        return Err("Choose a regular .sqlite3 file using its absolute path.".into())
+    }
+    for suffix in ["-wal", "-shm", "-journal"] {
+        let mut side = source.as_os_str().to_owned();
+        side.push(suffix);
+        if Path::new(&side).try_exists()? {
+            return Err("Database side files found. Select a completed backup from Backups.".into())
+        }
+    }
+    let mut input = fs::File::open(&source)?;
+    let size = input.metadata()?.len();
+    let staged = dir.join("restore-backup.part");
+    let mut output = fs::File::create_new(&staged)?;
+    let result = (move || -> ResultBox<()> {
+        if io::copy(&mut input, &mut output)? != size || input.metadata()?.len() != size {
+            return Err("Backup changed during restore. Keep it unchanged and retry.".into())
+        }
+        output.sync_all()?;
+        drop(output);
+        let encrypted = protected(&staged)?;
+        let key = if encrypted { Some(prompt("Backup passphrase (typing is hidden): ")?) } else { None };
+        let report = inspect(&staged, key.as_ref())?;
+        println!("Verified {} backup with one owner, {} other accounts and {} shared files.",
+            if encrypted {"encrypted"} else {"UNENCRYPTED"}, report.users, report.files);
+        println!("Type RESTORE to install this copy into {}. Press Enter to cancel.", dir.display());
+        io::stdout().flush()?;
+        let mut confirmation = String::new();
+        io::stdin().read_line(&mut confirmation)?;
+        if confirmation.trim() != "RESTORE" { return Err("Restore cancelled.".into()) }
+        for entry in fs::read_dir(dir)? {
+            if entry?.path() != staged { return Err("Data folder changed. Restore cancelled.".into()) }
+        }
+        install_backup(&staged, file, key.as_ref(), encrypted)?;
+        println!("Restore complete. Start Hostia and verify your accounts and files before enabling sharing.");
+        Ok(())
+    })();
+    for suffix in ["-journal","-shm","-wal",""] {
+        let part = dir.join(format!("restore-backup.part{suffix}"));
+        if let Err(e) = fs::remove_file(&part) {
+            if e.kind() != io::ErrorKind::NotFound { eprintln!("Could not clean up {}. Preserve the folder and inspect it before retrying.",part.display()); }
+        }
+    }
+    result
+}
 
 pub fn check_saved()->ResultBox<()>{
     println!("Paste the full path of a completed .sqlite3 backup and press Enter.");

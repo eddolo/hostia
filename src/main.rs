@@ -276,6 +276,13 @@ async fn run_hub()->Result<(),Box<dyn std::error::Error>>{
     if std::env::args().nth(1).as_deref()==Some("--restore-phone"){
         return vault::restore_phone(&file)
     }
+    #[cfg(not(target_os="android"))]
+    {
+        if std::env::args_os().nth(1).as_deref()==Some(std::ffi::OsStr::new("--restore-backup")){
+            return vault::restore_saved(&file)
+        }
+        vault::check_interrupted(&file)?;
+    }
     if std::env::args().nth(1).as_deref()==Some("--protect"){return vault::protect(&file)}
     #[cfg(not(target_os="android"))]
     let (db,key)=if std::env::args().nth(1).as_deref()==Some("--service") {

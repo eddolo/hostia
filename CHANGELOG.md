@@ -2,6 +2,8 @@
 
 ## Hub 0.55.0 · In development
 
+Windows and Linux can restore a checked backup into an empty profile. Windows includes a file picker in Restore backup.cmd. An interrupted restore blocks accidental first setup until the incomplete folder is moved aside.
+
 Android can restore an encrypted export on a fresh installation. Hostia checks the copy and removes remembered device access before installing the recovered database. Existing hubs and the source document are preserved.
 
 The dashboard, Cinema, Music and Help now share the connected-drive H. The dashboard retries interrupted saved sign-ins up to three times. Version warnings now identify the running hub and dashboard. Owners can check a local or mirrored snapshot read-only in Control Centre → Backups. Daily backup retries compare both copies even when their sizes match. A mismatch is reported without overwriting either file.

@@ -28,7 +28,7 @@ run("python","tools/notices.py")
 for folder in [portable,output]:
     shutil.copyfile(Path("dist")/guide,folder/guide)
 shutil.copyfile("README.md",portable/"README.txt")
-for name in ["Start Hostia.cmd","Start Hardened.cmd","Start Cinema.cmd","Protect Hostia.cmd","Check backup.cmd","LICENSE","STORAGE-NOTICES.txt"]:
+for name in ["Start Hostia.cmd","Start Hardened.cmd","Start Cinema.cmd","Protect Hostia.cmd","Check backup.cmd","Restore backup.cmd","LICENSE","STORAGE-NOTICES.txt"]:
     shutil.copyfile(root/name,portable/name)
 browser=root/"tools/browser"
 run("npm.cmd","ci","--ignore-scripts","--no-fund","--no-audit",cwd=browser)
@@ -49,7 +49,7 @@ for file in pw.rglob("*"):
 package=output/f"Hostia-{version}-Windows.zip"
 prefix=f"Hostia-{version}/"
 with zipfile.ZipFile(package,"w",zipfile.ZIP_DEFLATED) as z:
-    for n in ["hostia-hub.exe","hostia-desktop.exe","README.txt","Start Hostia.cmd","Start Hardened.cmd","Start Cinema.cmd","Protect Hostia.cmd","Check backup.cmd","LICENSE","STORAGE-NOTICES.txt","QR-NOTICES.txt",guide]:
+    for n in ["hostia-hub.exe","hostia-desktop.exe","README.txt","Start Hostia.cmd","Start Hardened.cmd","Start Cinema.cmd","Protect Hostia.cmd","Check backup.cmd","Restore backup.cmd","LICENSE","STORAGE-NOTICES.txt","QR-NOTICES.txt",guide]:
         z.write(portable/n,prefix+n)
     for n in remote_files:z.write(portable/"Cast-Remote"/n,prefix+"Cast-Remote/"+n)
     for file in [runtime/"node.exe",runtime/"NODE-LICENSE.txt",runtime/"browser.cjs",*(runtime/"node_modules/playwright-core").rglob("*")]:

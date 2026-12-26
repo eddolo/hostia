@@ -60,7 +60,39 @@ for folder, release in [("old", "0.54.0"), ("new", version), ("new", version)]:
             api("files?name=demo.txt", b"original bytes", token, 201)
         token = api("login", account)["token"]
         assert api("files/1", token=token) == b"original bytes"
+        if folder == "new" and not api("backups", token=token)["entries"]:
+            api("backups", {}, token, 202)
+            for _ in range(100):
+                report = api("backups", token=token)
+                if not report["running"] and report["entries"]:
+                    assert not report["error"]
+                    break
+                time.sleep(.1)
+            else:
+                raise RuntimeError("No completed backup")
         print("Verified account and file on", release)
     finally:
         subprocess.run(cmd + ["down"], check=True)
+# Keep the backup volume read-only. Limit only the temporary destination.
+subprocess.run(["docker", "run", "--rm", "--network=none", "--read-only",
+                "--cap-drop=ALL", "--security-opt=no-new-privileges",
+                "--mount", f"type=volume,source={name},target=/source,readonly",
+                "--tmpfs", "/small:size=32k,uid=10001,gid=10001,mode=0700",
+                "--tmpfs", "/trial:size=16m,uid=10001,gid=10001,mode=0700",
+                "--entrypoint", "/bin/sh", "hostia-hub:"+version, "-ec", """
+    set -- /source/hostia/Backups/*.sqlite3
+    test -f "$1"
+    before=$(sha256sum "$1")
+    if message=$(echo RESTORE | XDG_DATA_HOME=/small hostia-hub --restore-backup "$1" 2>&1); then
+        exit 1
+    fi
+    echo "$message" | grep 'No space left on device'
+    test ! -e /small/hostia/hub.sqlite3
+    test ! -e /small/hostia/restore-backup.part
+    echo RESTORE | XDG_DATA_HOME=/trial hostia-hub --restore-backup "$1"
+    test -s /trial/hostia/hub.sqlite3
+    echo /trial/hostia/hub.sqlite3 | hostia-hub --check-backup
+    test "$before" = "$(sha256sum "$1")"
+    echo 'Docker full disk, cleanup, retry and backup hash passed'
+"""],check=True,timeout=60)
 subprocess.run(["docker", "volume", "rm", name], check=True)

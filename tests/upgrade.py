@@ -211,8 +211,19 @@ with console('--check-backup') as ask:
     ask('press Enter.',str(copy))
     ask('typing is hidden):',phrase)
     ask('Integrity check passed')
-db.rename(base/'original.sqlite3')
-shutil.copyfile(copy,db)
+db.parent.rename(base/'original-hub')
+digest=hashlib.sha256(copy.read_bytes()).digest()
+with console('--restore-backup',str(copy)) as ask:
+    ask('typing is hidden):','wrong mock passphrase')
+    ask('Cannot open the hub')
+assert not db.exists()
+with console('--restore-backup',str(copy)) as ask:
+    ask('typing is hidden):',phrase)
+    ask('Type RESTORE','RESTORE')
+    ask('Restore complete')
+assert hashlib.sha256(copy.read_bytes()).digest()==digest
+assert db.exists() and not (db.parent/'restore-backup.part').exists()
+print('Encrypted restore refused the wrong phrase and preserved the backup')
 alt=base/'external'
 alt.mkdir(mode=0o700)
 env['HOSTIA_DATA_DIR']=str(alt)

@@ -2,9 +2,14 @@
 from pathlib import Path
 import os,subprocess,time,http.client,json,shutil,tempfile
 from contextlib import contextmanager
+exe=("target/release/hostia-hub" if os.environ.get("HOSTIA_TEST_RELEASE")=="1" else "target/debug/hostia-hub")+(".exe" if os.name=="nt" else "")
+def isolated(profile):
+    return dict({k:v for k,v in os.environ.items() if not k.upper().startswith("HOSTIA_")},
+                LOCALAPPDATA=str(profile), XDG_DATA_HOME=str(profile))
+
 @contextmanager
 def hub(profile):
-    p=subprocess.Popen([("target/release/hostia-hub" if os.environ.get("HOSTIA_TEST_RELEASE")=="1" else "target/debug/hostia-hub")+(".exe" if os.name=="nt" else "")],env={**os.environ,"LOCALAPPDATA":str(profile),"XDG_DATA_HOME":str(profile)},
+    p=subprocess.Popen([exe],env=isolated(profile),
                        creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0),stdout=subprocess.PIPE)
     try:
         if not p.stdout.readline():raise RuntimeError("Test hub did not start. Check port 47831.")
@@ -124,7 +129,47 @@ with tempfile.TemporaryDirectory() as tmp:
     saved=root/"Hostia-before-restore"
     folder.rename(saved)
     folder.mkdir(mode=0o700)
-    shutil.copyfile(saved/"Backups"/entry["name"],folder/"hub.sqlite3")
+    source=saved/"Backups"/entry["name"]
+    live=folder/"hub.sqlite3"
+    stage=folder/"restore-backup.part"
+    options=dict(env=isolated(root),creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
+    def restore(path,answer=b"RESTORE\n",success=False,**kwargs):
+        r=subprocess.run([exe,"--restore-backup",str(path)],input=answer,capture_output=True,
+                         timeout=30,**options,**kwargs)
+        assert (r.returncode==0)==success,(r.stdout,r.stderr)
+        assert source.read_bytes()==saved_bytes
+        return r.stderr
+    broken=root/"incomplete.sqlite3"
+    broken.write_bytes(saved_bytes[:128])
+    restore(broken)
+    restore(source,b"\n")
+    assert not list(folder.iterdir())
+    if os.name=="posix":
+        import resource,signal
+        # Bound just this child, never fill the machine's drive.
+        def cap():
+            signal.signal(signal.SIGXFSZ,signal.SIG_IGN)
+            resource.setrlimit(resource.RLIMIT_FSIZE,(4096,4096))
+        assert len(saved_bytes)>4096
+        restore(source,preexec_fn=cap)
+        assert not list(folder.iterdir())
+    with subprocess.Popen([exe,"--restore-backup",str(source)],stdin=subprocess.PIPE,
+                          stdout=subprocess.PIPE,**options) as child:
+        try:
+            assert b"Type RESTORE" in child.stdout.readline()+child.stdout.readline()
+            assert stage.is_file() and not live.exists()
+        finally:
+            child.kill()
+            child.wait()
+    assert b"Interrupted restore" in subprocess.run([exe],capture_output=True,timeout=10,**options).stderr
+    assert b"Interrupted restore" in restore(source)
+    assert not live.exists()
+    folder.rename(root/"incomplete")
+    restore(source,success=True)
+    before=live.read_bytes()
+    assert b"empty data folder" in restore(source)
+    assert live.read_bytes()==before and not stage.exists()
+    print("Restore cancellation, interruption, retry and overwrite refusal passed")
     with hub(root):
         t=request("login",owner)["token"]
         assert not wait(t)["daily"]
