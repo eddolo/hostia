@@ -111,6 +111,8 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $version = (Get-Content desktop/tauri.conf.json -Raw | ConvertFrom-Json).version
           node tests/cinema_browser.cjs "extracted/Hostia-$version/hostia-hub.exe"
+      - name: Check the standalone TV image and gallery controls in Edge
+        run: node tests/gallery.cjs
   tv-playback:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
