@@ -22,13 +22,34 @@ const hub=spawn(path.join(folder,'hostia-hub.exe'),[],{env,windowsHide:true});
   const btn=name=>p.getByRole('button',{name,exact:true});
   const fill=(name,value)=>p.locator('input[name='+name+']').fill(value);
   const fits=async()=>assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Horizontal overflow');
+  async function help(standalone=false){
+   if(!standalone){await p.locator('.manual input').waitFor({state:'attached'});await p.keyboard.press('F1')}
+   const guide=p.locator('.manual');
+   const input=guide.locator('input[type=search]');
+   await input.fill('recovery kit');
+   const topic=guide.locator('details').filter({hasText:'Forgotten passwords and recovery kits'}).first();
+   await topic.locator('p').first().waitFor();
+   assert(await topic.evaluate(t=>t.open));
+   await input.fill('unmatchedtestterm');
+   assert(await topic.isHidden());
+   await input.fill('');
+   await topic.locator('summary').click();
+   await topic.locator('p').first().waitFor();
+   if(!standalone)await p.keyboard.press('Escape');
+  }
+  await p.context().setOffline(true);
+  await p.goto(require('node:url').pathToFileURL(path.join(folder,'Hostia-Guide.html')).href);
+  await help(true);
+  await p.context().setOffline(false);
   await p.goto(base);
+  await help();
   await p.getByPlaceholder('Home server').fill('Example');
   await btn('Continue').click();
   await fill('user','owner');await fill('password',first);await fill('confirm',first);
   await p.locator('[name=stay]').check();
   await btn('Create hub').click();
   await btn('Control Centre').click();
+  await help();
   await btn('People').click();
   await fill('user','guest');await fill('password',first);await btn('Add user').click();
   const card=p.locator('.passwordCard');
@@ -58,6 +79,9 @@ const hub=spawn(path.join(folder,'hostia-hub.exe'),[],{env,windowsHide:true});
   await btn('Change password').click();await fits();
   await fill('password',next);await fill('next',first);await fill('confirm',first);await btn('Change password').click();
   await btn('Sign in').waitFor();
+  await p.context().setOffline(true);
+  await help();
+  console.log('Offline guide, pre-login, dashboard and disconnected help passed');
   console.log('Owner setup, kit, mismatch, recovery, sign-in and password change passed at 1100 and 365 px');
  } finally{
   await browser?.close();

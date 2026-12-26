@@ -10,6 +10,10 @@ The owner form and People flow ran at desktop width. Kit display, recovery and p
 
 The [Linux and Docker upgrade](https://github.com/eddolo/hostia/actions/runs/52024914188) and [both Mac preview architectures](https://github.com/eddolo/hostia/actions/runs/52024915428) passed at 1931037. Final packages need another run. The Windows development dependency esbuild was updated to 0.28.2. npm audit reported zero findings in the root and TV browser dependency trees after the update. This does not cover native dependencies.
 
+## Upgrade and restart
+
+The [Linux and Docker checks](https://github.com/eddolo/hostia/actions/runs/52026135570) and [Mac preview builds](https://github.com/eddolo/hostia/actions/runs/52026132432) passed at c6e2efe. A disposable x86-64 Android emulator installed the signed 1.0.0 server, created an encrypted hub via Open dashboard and Chrome, then upgraded to the signed 1.1 development build. It rejected an incorrect storage phrase. The original account and chat message survived the update. Owner recovery revoked the old session and a forced process stop preserved the replacement credentials and message. The ARMv7 and ARM64 native files were built and compared with the packaged files. No physical Android device was available.
+
 ## Early performance measurements
 
 Windows, isolated builds of c4b1db6 and 1931037 with only the loopback port changed for testing. Three fresh profiles per build on the same machine in alternating order. Medians from tests/performance.cjs using Node 22, Chromium headless shell, Python psutil and 200 four-second VP8 WebM files. Cold file cache and background load were uncontrolled.
