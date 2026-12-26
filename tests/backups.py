@@ -97,6 +97,21 @@ with tempfile.TemporaryDirectory() as tmp:
         request("backups",{},t,202)
         entry=wait(t)["entries"][0]
         assert not entry["automatic"]
+        check=dict(name=entry["name"],second=False)
+        original=folder/"Backups"/entry["name"]
+        saved_bytes=original.read_bytes()
+        request("backups/check",check,m,403)
+        request("backups/check",dict(check,name="../hub.sqlite3"),t,404)
+        request("backups/check",dict(check,second=True),t,404)
+        report=request("backups/check",check,t)
+        assert report==dict(encrypted=False,users=2,files=1,documents=0),report
+        assert original.read_bytes()==saved_bytes
+        broken=original.with_name("manual-1-0000000000000001.sqlite3")
+        broken.write_bytes(saved_bytes[:128])
+        request("backups/check",dict(check,name=broken.name),t,422)
+        assert broken.read_bytes()==saved_bytes[:128]
+        broken.unlink()
+        assert request("files/1",token=m)==b"restore test"
         request("schedule",{"daily":True},t,204)
         assert len(wait(t)["entries"])==2
         request("remove/1",{},t,204)

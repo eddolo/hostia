@@ -50,6 +50,13 @@ fn upgrade_and_restore(){
     for entry in fs::read_dir(&backups).unwrap().flatten(){
         let p=entry.path();
         if p.extension().is_some_and(|e|e=="sqlite3") && protected(&p).unwrap(){
+            let bytes = fs::read(&p).unwrap();
+            assert!(inspect(&p, None).is_err());
+            assert!(inspect(&p, Some(&wrong)).is_err());
+            let report = inspect(&p, Some(&key)).unwrap();
+            assert!(report.encrypted);
+            assert_eq!((report.users, report.files, report.documents), (1, 1, Some(0)));
+            assert_eq!(fs::read(&p).unwrap(), bytes);
             let restored=dir.join("restored.sqlite3");
             fs::copy(p,&restored).unwrap();
             check_sample(&read(&restored,&key));

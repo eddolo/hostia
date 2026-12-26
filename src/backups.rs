@@ -113,6 +113,47 @@ fn launch(dir:PathBuf,daily:bool,key:Option<vault::Key>)->Result<(),Failure>{
     });
     Ok(())
 }
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Check {
+    name: String,
+    second: bool,
+}
+
+pub async fn check(State(h): State<Shared>, headers: HeaderMap, Json(req): Json<Check>)
+    -> Result<Json<vault::Inspection>, Failure>
+{
+    owner(&h, &headers)?;
+    let dir = root(&h)?;
+    let key = h.key.clone();
+    if RUNNING.swap(true, Ordering::AcqRel) {
+        return Err((StatusCode::CONFLICT, "A backup or check is already running."));
+    }
+    // Keep the slot until the blocking work finishes, even if the browser disconnects.
+    struct Slot;
+    impl Drop for Slot {
+        fn drop(&mut self) { RUNNING.store(false, Ordering::Release); }
+    }
+    let slot = Slot;
+    let report = tokio::task::spawn_blocking(move || {
+        let _guard = slot;
+        let unavailable = (StatusCode::NOT_FOUND, "Copy unavailable. Refresh backups and check the drive.");
+        // Only accept a name returned by the hub's own completed backup listing.
+        let entry = list(&dir)?.into_iter().find(|e| e.name == req.name).ok_or(unavailable)?;
+        let base = if req.second {
+            mirror_dir().filter(|p| p.is_absolute() && key.is_some()
+                && fs::symlink_metadata(p).is_ok_and(|m| m.is_dir())
+                && p.canonicalize().ok() != dir.canonicalize().ok()).ok_or(unavailable)?
+        } else { dir };
+        let path = base.join(entry.name);
+        if !fs::symlink_metadata(&path).is_ok_and(|m| m.is_file()) { return Err(unavailable); }
+        vault::inspect(&path, key.as_ref()).map_err(|_| (StatusCode::UNPROCESSABLE_ENTITY,
+            "Could not verify this copy. Check the drive, file and original passphrase. Keep other backups."))
+    }).await.map_err(|_| INTERNAL)??;
+    owner(&h, &headers)?;
+    Ok(Json(report))
+}
+
 pub async fn create(State(h):State<Shared>,headers:HeaderMap)->Result<StatusCode,Failure>{
     owner(&h,&headers)?;
     launch(root(&h)?,false,h.key.clone())?;

@@ -335,6 +335,7 @@ fn router(h:Shared,lan:Option<(String,internet::Gate,String)>)->Router{
     }else{
         app=app.route("/api/setup",post(|State(h):State<Shared>,headers:HeaderMap,Json(c):Json<Credentials>|authenticate(h,c,true,headers)))
             .route("/api/backups",get(backups::summary).post(backups::create))
+            .route("/api/backups/check",post(backups::check).layer(DefaultBodyLimit::max(512)))
             .route("/api/schedule",post(backups::schedule))
             .route("/api/rooms",post(chat::create))
             .route("/api/security",get(security::report).post(security::change))

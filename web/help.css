@@ -1,3 +1,10 @@
 .guideDialog{width:min(900px,96vw);max-width:none;max-height:none;height:min(960px,94dvh);border:none;border-radius:16px;padding:0;overflow:hidden;box-shadow:0 18px 80px #102e334d}.guideDialog::backdrop{background:#092027aa}.guideDialog[open]{display:flex;flex-direction:column}.guideScroll{overflow:auto;overscroll-behavior:contain}.guideBar{display:flex;align-items:center;justify-content:space-between;padding:10px 20px;background:white;font-weight:650}.guideBar span{color:#123432;font-size:16px}.guideBar button{padding:7px 12px}.helpTrigger{padding:8px 11px;color:#08735f}.backup>p,.backup>div{margin:12px 0}.backup .row p{font-size:13px}.backup>section{gap:12px}.backup input{accent-color:#08735f}.manage nav{flex-wrap:wrap}header>div>span{margin-left:auto}@media(max-width:500px){header>div>span{font-size:11px;gap:3px}header>div{gap:6px}.helpTrigger{padding:7px}.guideDialog{height:98dvh;width:98vw}.manage .reload{margin-left:0}}
 
 .backup .protection{background:#eef6f3;border-radius:12px;padding:16px}.backup .protection p{margin:6px 0 0}.backup .row span{flex-wrap:wrap}
+.backup .savedCopy{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:16px 0;border-top:1px solid #d2e1db}
+.backup .savedCopy p{font-size:14px;overflow-wrap:anywhere;margin:4px 0}
+.backup .savedCopy span{font-size:14px}
+.backup .copyActions{display:flex;gap:8px;flex-wrap:wrap}
+.backup .copyResult{padding:12px;border-radius:10px;background:#eef6f3}
+.backup .copyResult strong{display:block;margin-bottom:4px}
+.backup .copyResult[role=alert]{background:#fff0e9;color:#922b14}

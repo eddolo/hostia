@@ -140,12 +140,33 @@ pub fn check_saved()->ResultBox<()>{
     if file.extension().and_then(|s|s.to_str())!=Some("sqlite3")||!file.is_file(){
         return Err("Select a completed .sqlite3 file, not a folder or partial copy.".into())
     }
-    let db=Connection::open_with_flags(file,OpenFlags::SQLITE_OPEN_READ_ONLY)?;
-    let encrypted=protected(file)?;
-    if encrypted {
-        let key=prompt("Backup passphrase (typing is hidden): ")?;
-        key_connection(&db,&key)?;
+    let key = if protected(file)? {
+        Some(prompt("Backup passphrase (typing is hidden): ")?)
+    } else { None };
+    let Inspection { encrypted, users, files, documents } = inspect(file, key.as_ref())?;
+    if let Some(count) = documents {
+        println!("{count} completed Drive files outside the recycle bin.");
     }
+    println!("Integrity check passed. {}. Owner present, {} other accounts, {} shared files.",
+        if encrypted {"Encrypted"}else{"Unencrypted"},users,files);
+    println!("No restore was performed. Confirm the contents in a separate test profile before relying on the copy.");
+    Ok(())
+}
+
+#[derive(Serialize)]
+pub struct Inspection {
+    encrypted: bool,
+    users: i64,
+    files: i64,
+    documents: Option<i64>,
+}
+
+pub fn inspect(file: &Path, key: Option<&Key>) -> ResultBox<Inspection> {
+    let encrypted = protected(file)?;
+    let db = Connection::open_with_flags(file,
+        OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NOFOLLOW)?;
+    if encrypted { key_connection(&db, key.ok_or(FAIL)?)?; }
+    db.execute_batch("PRAGMA trusted_schema=OFF; PRAGMA query_only=ON; BEGIN;")?;
     let result:String=db.query_row("PRAGMA integrity_check",[],|r|r.get(0))?;
     if result!="ok"{return Err("Integrity check failed. Do not restore this copy.".into())}
     let (owners,users,files):(i64,i64,i64)=db.query_row(
@@ -153,12 +174,8 @@ pub fn check_saved()->ResultBox<()>{
         |r|Ok((r.get(0)?,r.get(1)?,r.get(2)?)))?;
     if owners!=1{return Err("No single Hostia owner found. Check that this is the correct backup.".into())}
     let drive:bool=db.query_row("SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='documents')",[],|r|r.get(0))?;
-    if drive{
-        let count:i64=db.query_row("SELECT count(*) FROM documents WHERE trash=0 AND received=size",[],|r|r.get(0))?;
-        println!("{count} completed Drive files outside the recycle bin.");
-    }
-    println!("Integrity check passed. {}. Owner present, {} other accounts, {} shared files.",
-        if encrypted {"Encrypted"}else{"Unencrypted"},users,files);
-    println!("No restore was performed. Confirm the contents in a separate test profile before relying on the copy.");
-    Ok(())
+    let documents = if drive {
+        Some(db.query_row("SELECT count(*) FROM documents WHERE trash=0 AND received=size", [], |r| r.get(0))?)
+    } else { None };
+    Ok(Inspection { encrypted, users, files, documents })
 }

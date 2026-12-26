@@ -2,7 +2,7 @@
 
 ## Hub 0.55.0 · In development
 
-Daily backup retries compare both copies even when their sizes match. A mismatch is reported without overwriting either file.
+Owners can check a local or mirrored snapshot read-only in Control Centre → Backups. Daily backup retries compare both copies even when their sizes match. A mismatch is reported without overwriting either file.
 
 ## Hub 0.54.0 and TV 0.1.20
 
