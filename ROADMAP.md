@@ -10,11 +10,12 @@ The starting point is hub 0.54.0 and TV 0.1.20. A personal hub should survive an
 
 ## 0.55.0 development checks
 
-- [x] On Windows, rehearsed both upgrade paths from 0.54.0 to 4778d55 with disposable profiles and builds configured for loopback port 49231. The linked folder, viewer permissions, watchlist, progress and SHA-256 hashes survived. A separate restored profile did not reopen the linked folder. Repeat with the [public baseline and packaged candidate](https://github.com/eddolo/hostia/actions/runs/52000028086) before release.
+- [x] On Windows, rehearsed both upgrade paths from 0.54.0 to 4778d55 with disposable profiles and builds configured for loopback port 49231. The linked folder, viewer permissions, watchlist, progress and SHA-256 hashes survived. A separate restored profile did not reopen the linked folder. The [packaged Windows upgrade and recovery checks](https://github.com/eddolo/hostia/actions/runs/52000028086) also passed from the public ZIP to 4d36c41.
 - [x] On the same build, verified encrypted local and second copies. A one-byte change in the second copy was detected. Neither file was overwritten and a retry succeeded after the damaged copy was moved aside. Verified recovery of Drive data, chat, Cinema progress and autoplay.
 - [x] Checked the dashboard on Windows at 375 and 1060 pixels. A truncated backup was rejected. Tested Help before login, after login and offline, including standalone search with scripts enabled and manual expansion with scripts disabled.
 - [x] On an isolated Windows build, tested saved local sign-in in Edge with two profiles. Verified automatic return after process restart, one dropped request, bounded retries, explicit sign-out, timed sign-out and revocation across profiles. The Rust test for remembered viewers passed with a simulated restart. The physical TV check remains open.
-- [ ] Verify the [Mac parent-directory fix](https://github.com/eddolo/hostia/actions/runs/51999916706) on both architectures. Repeat the full checklist below for the 1.0 candidate.
+- [x] With the published TV 0.1.20 APK on an Android emulator and an isolated Windows hub, approved a matching six-digit request, remembered the device across TV and hub restarts, then revoked access and confirmed that the next launch required sign-in.
+- [x] Verified the [Mac parent-directory fix](https://github.com/eddolo/hostia/actions/runs/51999916706) on both architectures. Repeat the full checklist below for the 1.0 candidate.
 
 ## 1. Protect existing hubs
 
