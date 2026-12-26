@@ -142,7 +142,11 @@ def check_apps():
 with socket.socket() as probe:
     if os.name == "nt":
         probe.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+    else:
+        # The previous package smoke test may have left connections in TIME_WAIT.
+        probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     probe.bind(("127.0.0.1", args.port))
+    probe.listen(1)
 with tempfile.TemporaryDirectory(prefix="hostia-apps-") as tmp:
     env = {k:v for k,v in os.environ.items() if not k.upper().startswith("HOSTIA_")}
     env.update(LOCALAPPDATA=tmp, XDG_DATA_HOME=tmp, HOME=tmp)
