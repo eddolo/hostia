@@ -1,5 +1,9 @@
 # Release history
 
+## Hub 0.55.0 · In development
+
+Daily backup retries compare both copies even when their sizes match. A mismatch is reported without overwriting either file.
+
 ## Hub 0.54.0 and TV 0.1.20
 
 Video preparation reports queue status and conversion progress. TV Music puts the player on the right and the queue behind a button. A white underline and dot show remote focus across categories.

@@ -10,6 +10,10 @@ Self-host a personal media library, files and backups on Windows, Linux, Docker 
 
 For Fire TV, enter **eddolo.github.io/hostia/tv.apk** in Downloader. Keep the app installed when updating. The Android hub APK runs a server and is a separate download.
 
+### In development · 0.55.0
+
+When a scheduled encrypted backup already exists on the second drive, Hostia compares its contents with the local snapshot. A mismatch leaves both files in place. Check both copies before restoring. See **Copy encrypted backups to a second drive** in Help.
+
 ### What changed
 
 - Viewer invitations now default to single-use instant sign-in. Share the QR or link privately. It expires after five minutes.

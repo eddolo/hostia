@@ -133,10 +133,14 @@ fn mirror_dir()->Option<PathBuf>{
 const MIRROR_ERROR:Failure=(StatusCode::INTERNAL_SERVER_ERROR,"Local backup saved. Second copy failed. Check encryption, the backup drive, hard link support and free space.");
 
 fn replicate(src:&Path,encrypted:bool)->Result<(),Failure>{
+    let Some(dir)=mirror_dir() else{return Ok(())};
+    replicate_to(src,encrypted,&dir)
+}
+
+fn replicate_to(src:&Path,encrypted:bool,dir:&Path)->Result<(),Failure>{
     use std::io::{self,Read,Write};
     use sha2::{Digest,Sha256};
-    let Some(dir)=mirror_dir() else{return Ok(())};
-    if !encrypted || !dir.is_absolute() || !fs::symlink_metadata(&dir).is_ok_and(|m|m.is_dir()){
+    if !encrypted || !dir.is_absolute() || !fs::symlink_metadata(dir).is_ok_and(|m|m.is_dir()){
         return Err(MIRROR_ERROR)
     }
     let target=dir.join(src.file_name().ok_or(MIRROR_ERROR)?);
@@ -154,10 +158,20 @@ fn replicate(src:&Path,encrypted:bool)->Result<(),Failure>{
         }
         Ok(hash.finalize().to_vec())
     }
-    if let Ok(meta)=fs::symlink_metadata(&target){
-        return if meta.is_file() && meta.len()==src.metadata().map_err(|_|MIRROR_ERROR)?.len(){
-            Ok(())
-        }else{Err(MIRROR_ERROR)}
+    match fs::symlink_metadata(&target) {
+        Ok(meta) => {
+            // A retry must never replace an existing file, even if verification fails.
+            if !meta.is_file() { return Err(MIRROR_ERROR); }
+            if meta.len() != src.metadata().map_err(|_| MIRROR_ERROR)?.len()
+                || digest(src).map_err(|_| MIRROR_ERROR)? != digest(&target).map_err(|_| MIRROR_ERROR)?
+            {
+                return Err((StatusCode::INTERNAL_SERVER_ERROR,
+                    "Second backup differs from the local copy. Both files were kept. Check the backups before restoring."));
+            }
+            return Ok(());
+        }
+        Err(e) if e.kind() == io::ErrorKind::NotFound => (),
+        Err(_) => return Err(MIRROR_ERROR),
     }
     let tmp=dir.join(format!("hostia-{}.partial",pairing::random(16)));
     let mut output=fs::File::create_new(&tmp).map_err(|_|MIRROR_ERROR)?;
@@ -173,4 +187,37 @@ fn replicate(src:&Path,encrypted:bool)->Result<(),Failure>{
     })();
     let _=fs::remove_file(&tmp);
     result.map_err(|_|MIRROR_ERROR)
+}
+
+#[test]
+fn second_copy_retries_verify_contents_and_preserve_both_files() {
+    let root = std::env::temp_dir().join(format!("hostia-mirror-{}", pairing::random(16)));
+    fs::create_dir(&root).unwrap();
+    let mirror = root.join("mirror");
+    let src = root.join("daily-test.sqlite3");
+    let dst = mirror.join("daily-test.sqlite3");
+    let bytes = vec![7u8; 256 * 1024 + 17];
+    fs::write(&src, &bytes).unwrap();
+    assert!(replicate_to(&src, true, &mirror).is_err());
+    fs::create_dir(&mirror).unwrap();
+    assert!(replicate_to(&src, false, &mirror).is_err());
+    assert!(replicate_to(&src, true, &root).is_err());
+    assert!(!dst.exists());
+    replicate_to(&src, true, &mirror).unwrap();
+    replicate_to(&src, true, &mirror).unwrap();
+    assert_eq!(fs::read(&dst).unwrap(), bytes);
+    let mut damaged = bytes.clone();
+    *damaged.last_mut().unwrap() ^= 1;
+    fs::write(&dst, &damaged).unwrap();
+    assert!(replicate_to(&src, true, &mirror).is_err(), "equal length hid changed contents");
+    assert_eq!(fs::read(&dst).unwrap(), damaged);
+    fs::write(&dst, b"partial").unwrap();
+    assert!(replicate_to(&src, true, &mirror).is_err());
+    assert_eq!(fs::read(&dst).unwrap(), b"partial");
+    assert_eq!(fs::read(&src).unwrap(), bytes);
+    assert_eq!(fs::read_dir(&mirror).unwrap().count(), 1);
+    fs::rename(&dst, mirror.join("quarantined")).unwrap();
+    replicate_to(&src, true, &mirror).unwrap();
+    assert_eq!(fs::read(&dst).unwrap(), bytes);
+    fs::remove_dir_all(root).unwrap();
 }
