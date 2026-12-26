@@ -1,60 +1,86 @@
 <!doctype html>
-<html lang="en"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'">
-<title>Watch Cinema · Hostia TV</title><link rel="icon" href="../mark.svg">
-<style>
-*{box-sizing:border-box}body{margin:0;font:18px/1.5 system-ui,sans-serif;color:#f1f8f6;background:radial-gradient(ellipse at top right,#143b40,transparent 60%),#071820}
-main{width:min(1100px,90%);margin:5vh auto}a,small{color:#90efce}small{letter-spacing:.14em;font-weight:bold}h1{font-size:clamp(32px,5vw,58px);letter-spacing:-.045em;margin:14px 0 24px;line-height:1.15}
-section{display:grid;grid-template-columns:1fr 1fr;gap:22px}article{padding:clamp(18px,2.7vw,34px);background:#12303a;border-radius:18px;border:1px solid #2b525c;min-width:0}
-h2{font-size:25px;margin:0}p{color:#c1d7dc;margin:13px 0}button,.get,input{display:block;font:inherit;padding:12px 16px;border-radius:10px;margin:12px 0}
-button,.get{border:0;cursor:pointer;background:#93f4d2;color:#082129;text-decoration:none;font-weight:650;text-align:center;width:100%}
-input{width:100%;border:1px solid #65959a;color:white;background:#091f29}code{overflow-wrap:anywhere;color:white}
-:focus{outline:4px solid #ffd179;outline-offset:4px}footer{margin-top:25px;font-size:16px}#error{color:#ffd179}
-@media(max-width:760px){section{grid-template-columns:1fr}}
-li{margin:1rem 0;line-height:1.65}li code{overflow-wrap:anywhere}#install ol{padding-left:1.3em}#install{scroll-margin:1em}code{overflow-wrap:anywhere}</style></head><body><main>
-<small>▶ &nbsp; HOSTIA &nbsp; / &nbsp; CINEMA</small>
-<h1>Hostia Cinema on Fire TV</h1>
-<p>Browse your videos, choose subtitles and watch together. Use the same Hostia TV app for Cinema, tab casting with optional audio and watch parties.</p>
-<section>
-<article><h2>Install Hostia TV</h2><a href="#install">Step-by-step installation →</a><p>On compatible Android-based Fire TV devices, enter this address in Downloader by AFTVnews.</p>
-<code>eddolo.github.io/hostia/tv.apk</code>
-<a class="get" href="../tv.apk" download="Hostia-TV-0.1.20.apk">Download Fire TV APK ↓</a>
-<p>Open a title to see its cover, available details and resume options. Press Up during playback to see elapsed time. OK pauses and the left and right arrows skip ten seconds.</p>
-<p>TV preview 0.1.20 · Android 7+ · No Vega OS support. On TV 0.1.1 or later, choose Check for updates, then Update Hostia TV. For a first install, if permitted, allow installs for Downloader, install the file, then turn the permission off again.</p>
-<p><a href="../tv.sha256">Verify SHA-256</a></p></article>
-<article><h2>Watch in Silk</h2><p>Enter the HTTPS address from the owner’s Network or Internet screen. Sign in on that hub and choose Cinema.</p>
-<label for="hub">Hub address</label>
-<input id="hub" placeholder="192.168.1.20:47832" autocomplete="off" spellcheck="false" maxlength="90">
-<button id="open">Open my hub →</button><p id="error" role="alert"></p>
-<p>Verify the certificate fingerprint with the owner before signing in. If you can’t verify it, stop. Browser and video support vary by device.</p></article>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hostia Cinema · Fire TV and Android TV</title>
+<meta name="description" content="Watch your videos, play music and cast a browser tab from your Hostia hub. Explore the TV app and install it on Fire TV or Android TV.">
+<meta name="theme-color" content="#f8f9f3">
+<link rel="icon" href="../mark.svg?v=2">
+<link rel="stylesheet" href="../site.css?v=2">
+</head>
+<body>
+<header><nav class="wrap" aria-label="Main"><a class="brand" href=".././"><img src="../mark.svg?v=2" alt="">Hostia</a>
+<div class="links"><a href="./" aria-current="page">Cinema &amp; TV</a><a href="../#tour">Features</a><a href="../#start">Get started</a><a href="../guide.html">Guide</a><a href="https://github.com/eddolo/hostia">GitHub ↗</a></div>
+<a class="btn" href="../#download">Download <span>↓</span></a></nav></header>
+<main>
+<section class="hero wrap">
+<div><a class="tag" href="https://github.com/eddolo/hostia/releases/tag/v0.54.0"><i></i> Hostia Cinema · TV 0.1.20 ↗</a>
+<h1>Your library.<br>Your <em>cinema.</em></h1>
+<p>Stream films, home videos and music from your own Hostia hub to the big screen. Pick up where you left off or invite friends to a watch party.</p>
+<div class="buttons"><a class="btn" href="../tv.apk" download="Hostia-TV-0.1.20.apk">Download Fire TV APK <span>↓</span></a><a class="btn light" href="#install">How to install <span>→</span></a></div>
+<small>Free for personal use · <a href="../#download">Get the hub</a> · <a href="#silk">Watch in Silk</a></small></div>
+<img src="cinema.svg" alt="A TV showing a mountain lake, with a remote and a music note" width="620" height="500">
 </section>
-<article id="install"><small>FIRE TV STICK · SETUP</small><h2>From Downloader to your first movie</h2><ol>
+<div class="platforms"><div class="wrap"><small>Watch on</small><b>Fire TV</b><b>Android TV</b><b>Desktop</b><b>Web browser</b></div></div>
+<section class="wrap block" id="inside"><small>Inside Cinema</small><h2>From movies to <em>music.</em></h2>
+<div class="tour">
+<div>
+<details open name="tour" data-shot="music"><summary><span>01</span>Music</summary><p>Put songs in the Music folder inside your Cinema library. Browse tracks and favourites, line up the next song and seek with your remote.</p></details>
+<details name="tour" data-shot="folders"><summary><span>02</span>Video library</summary><p>Browse by folder, save a watchlist and resume across devices with the same account. Your videos stay on the hub.</p></details>
+<details name="tour" data-shot="playback"><summary><span>03</span>Compatible playback</summary><p>For older video formats, your hub can prepare a temporary copy with FFmpeg. Watch its progress on TV while the original stays untouched.</p></details>
+</div>
+<a class="screen" href="music.png"><img id="shot" src="music.png" alt="Hostia TV Music with the player beside the track list" width="1280" height="720"></a>
+</div>
+<div class="steps"><div><strong>Cast</strong><h3>Share a browser tab</h3><p>Send a tab from your PC to a paired TV. Include tab audio when the browser offers it. <a href="#cast">Set up Cast</a>.</p></div>
+<div><strong>Together</strong><h3>Start a watch party</h3><p>Invite people with access to the same title. Use your phone to chat while the movie plays on TV.</p></div>
+<div><strong>Playback</strong><h3>Use your remote</h3><p>Press OK to pause, hold Left or Right to seek and press Down for playback settings and subtitles.</p></div></div>
+<div class="help" id="install"><div><h3>Install on Fire TV</h3><p>In Downloader by AFTVnews, enter <a href="../tv.apk"><code>eddolo.github.io/hostia/tv.apk</code></a></p><p>Requires Android-based Fire OS or Android TV 7+. Vega OS is unsupported.</p></div><a class="btn" href="../tv.apk" download="Hostia-TV-0.1.20.apk">Get the APK ↓</a></div>
+</section>
+<section class="wrap faq"><div><small>Setup and help</small><h2>Ready to play?</h2><p>Start with a <a href="../#download">Hostia hub</a> and a viewer account. Already installed? Use Check for updates to keep your settings.</p><p><a href="../guide.html#hostia-tv">Full guide</a> · <a href="../tv.sha256">Verify SHA-256</a></p></div>
+<div class="tvhelp"><details><summary>Install and update on Fire TV</summary><ol>
 <li><strong>Check your stick.</strong> Open Settings → My Fire TV → About. Hostia TV requires Android-based Fire OS with Android 7 or later. Vega OS cannot install this APK. Use the TV app for watching and the separate Android hub app only for hosting.</li>
 <li><strong>Get Downloader.</strong> Press Home, go to Find → Search and type Downloader. Choose Downloader by AFTVnews from the Amazon Appstore, select Get or Download and open it once. If unavailable, use a permitted APK installer on your device.</li>
 <li><strong>Allow installation.</strong> In Settings → My Fire TV → Developer Options → Install unknown apps, turn on Downloader only. If Developer Options is hidden, go to About, highlight the stick name and press the centre Select button seven times, then Back. Older devices may have Apps from Unknown Sources. Leave ADB debugging off.</li>
 <li><strong>Install Hostia TV.</strong> Open Downloader → Home and enter <code>https://eddolo.github.io/hostia/tv.apk</code>. Choose Go → Install → Open. If prompted, grant installation permission to Downloader and retry. Turn that permission off afterwards. Delete the downloaded installer to reclaim space. If Silk only shows the page or blocks the download, use Downloader. Respect device restrictions.</li>
 <li><strong>Connect.</strong> Start Network sharing with pairing enabled. In Cinema → More, link a dedicated folder and share it with a Viewer. On TV enter the hub address or select Find hubs while Network → Nearby discovery → Show for 10 minutes is active. Verify the entire fingerprint with the owner. Select Request access. Check the six digits on the owner dashboard against the TV, choose the same Viewer and press Approve TV. Deny unexpected requests. No typing or phone required for approval.</li>
 <li><strong>Update in place.</strong> In Hostia TV select More → Updates → Update Hostia TV or Check for updates on the sign-in screen. If asked, allow Hostia TV to open the installer, then turn that permission off again. You can also reopen the same APK address in Downloader and select Update. Keep the existing app installed. If an update is refused, check storage, version and signing identity before trying again.</li>
-</ol><p>For more help, see <a href="../guide.html#hostia-tv">the offline guide</a> or <a href="https://developer.amazon.com/docs/fire-tv/connecting-adb-to-device">Amazon’s Developer Options instructions</a>.</p></article>
-<article><small>NEW IN TV 0.1.20</small><h2>Browse more of your library</h2><p>Home scrolls continuously. All videos follows Continue watching with no page change. Hold Down to browse four covers per row. The TV music player lives in the right column. Open Queue there to choose another track. A white underline and dot show where the remote is pointing. With Hub 0.54.0, compatible playback shows conversion progress when the duration is known. Press Menu to focus the timeline. Hold Left or Right to scrub, then OK to seek or Back to cancel.</p><a href="music.png"><img loading="lazy" width="1280" height="720" style="width:100%;height:auto;border-radius:12px" src="music.png" alt="TV Music with the library, track list and right-side player in a test library"></a></article>
-<article><small>CAST</small><h2>Match the sound to the picture</h2><p>Cast now accounts for queued audio. If you still hear voices after lips move, press Menu → Audio sync → Sound is late. Each step delays the picture by 50 ms. Choose Sound is early for the opposite adjustment. Reset to automatic clears the saved correction.</p></article>
-<article><small>PAIRING</small><h2>Approve your TV</h2><p>In Hostia TV choose Request access. On the owner dashboard, check the six digits and choose the Viewer who can access the linked folder. Select Approve TV. For a private TV, choose Stay signed in before connecting. The owner can remember a paired home Viewer for up to 30 days from Network → Guest activity.</p><p>To approve from a phone, the owner must first allow TV approvals for that paired Viewer session. Scan the TV QR code in the same browser. Approvals end when that session expires or the hub restarts. Revoke approved TVs separately.</p></article>
-<article id="cast"><small>HOSTIA CAST</small><h2>Share a window or a tab</h2><p>Open More → Cast on your TV. On the PC select Cinema → More → Hostia Cast and choose the paired TV. Keep the panel open.</p><ul><li><strong>Share browser window</strong> in the Windows app follows tab changes. Everything visible in the window is shared. System audio can include other apps.</li><li><strong>Choose tab</strong> in Chrome or Edge mirrors one tab. Enable tab audio in both prompts, then press Share. Select Change tab to switch.</li><li><strong>Start TV browser</strong> opens a separate, silent session on the Windows hub. Use the remote to browse without sharing your personal tabs.</li></ul></article>
-<article><small>OPTIONAL REMOTE</small><h2>Control a shared page</h2><p>Extract <a href="https://github.com/eddolo/hostia/releases/download/v0.54.0/Hostia-Cast-Remote.zip">Cast Remote 0.2.1</a> or use Cast-Remote in the Windows package. In Chrome or Edge open Extensions, enable Developer mode and select Load unpacked. Select the folder with manifest.json. Reload after upgrading.</p><p>While casting, enable Allow TV playback controls on the PC. Within 90 seconds open the extension on the video page. Choose Playback only or Page pointer. Wait for the connected message. A pointer lets the TV click as you. Use a trusted page and TV.</p><p>Arrows move, OK clicks, Play pauses or resumes and Menu opens options. Point at a panel and use Rewind or Fast-forward to scroll. Some embedded players ignore commands.</p></article>
-<article><small>ADVANCED · OPTIONAL</small><h2>Browser Input</h2><p>Some web players ignore scripted clicks. The separate <a href="https://github.com/eddolo/hostia/releases/download/v0.54.0/Hostia-Browser-Input.zip">Browser Input extension</a> uses Chromium mouse and wheel events. Chrome requires powerful debugger access that can inspect page data. Only use it on a trusted tab with a trusted TV. Read the <a href="../browser-input.html">permission and setup guide</a> first. Use one remote extension at a time.</p></article>
-<article><small>SUBTITLES</small><h2>Match the file names</h2><p>Keep a UTF-8 subtitle beside its movie. For example, pair <code>Trip.mp4</code> with <code>Trip.en.srt</code> or <code>Trip.vtt</code>. Keep the subtitle under 1 MiB. If you added it during playback, return to the library, select Refresh, reopen the title and choose Subtitles in the playback controls.</p></article>
-<article><small>CINEMA HOME</small><h2>Browse by cover. Pick up where you left off.</h2><p>Use Up and Down to switch rows and Left or Right to browse. Open Details for more from the same folder. More has Updates, Sign out and optional silent motion previews.</p><p>During playback, tap Left or Right to skip ten seconds or hold to scan faster. Release at the time you want. Back hides the time bar first. With the bar hidden, Back opens Details.</p></article>
-<article><small>COMPATIBLE PLAYBACK</small><h2>Keep your original files.</h2><p>For older video formats, enable Compatible playback in Cinema → More → Manage video folder on a Windows or Linux hub with FFmpeg. The first play can take a few minutes. Press Down → Audio on TV to switch tracks.</p></article>
-<article><small>HOSTIA MUSIC</small><h2>One remote for songs and movies.</h2><p>Place songs in a Music subfolder directly inside your linked Cinema folder. Refresh Cinema and choose Music. The same Viewers can access movies and music. Drive is separate. Queue an album folder, shuffle songs or open your favorites. Browse movies while you listen. Starting a movie pauses your song. TV playback and remote input count as activity when the owner sets an idle sharing timer.</p></article>
-<article><small>HOSTIA TOGETHER</small><h2>Movie night, wherever you sit.</h2>
+</ol><p>For more help, see <a href="../guide.html#hostia-tv">the offline guide</a> or <a href="https://developer.amazon.com/docs/fire-tv/connecting-adb-to-device">Amazon’s Developer Options instructions</a>.</p></details>
+<details><summary>Approve your TV</summary><p>In Hostia TV choose Request access. On the owner dashboard, check the six digits and choose the Viewer who can access the linked folder. Select Approve TV. For a private TV, choose Stay signed in before connecting. The owner can remember a paired home Viewer for up to 30 days from Network → Guest activity.</p><p>To approve from a phone, the owner must first allow TV approvals for that paired Viewer session. Scan the TV QR code in the same browser. Approvals end when that session expires or the hub restarts. Revoke approved TVs separately.</p></details>
+<details id="silk"><summary>Open your hub in Silk</summary><p>Enter the HTTPS address from the owner’s Network or Internet screen. Sign in on that hub and choose Cinema.</p>
+<label for="hub">Hub address</label>
+<input id="hub" placeholder="192.168.1.20:47832" autocomplete="off" spellcheck="false" maxlength="90">
+<button class="btn" id="open">Open my hub →</button><p id="error" role="alert"></p>
+<p>Verify the certificate fingerprint with the owner before signing in. If you can’t verify it, stop. Browser and video support vary by device.</p></details>
+<details id="cast"><summary>Cast a tab or window</summary><p>Open More → Cast on your TV. On the PC select Cinema → More → Hostia Cast and choose the paired TV. Keep the panel open.</p><ul><li><strong>Share browser window</strong> in the Windows app follows tab changes. Everything visible in the window is shared. System audio can include other apps.</li><li><strong>Choose tab</strong> in Chrome or Edge mirrors one tab. Enable tab audio in both prompts, then press Share. Select Change tab to switch.</li><li><strong>Start TV browser</strong> opens a separate, silent session on the Windows hub. Use the remote to browse without sharing your personal tabs.</li></ul></details>
+<details><summary>Adjust Cast audio</summary><p>Cast now accounts for queued audio. If you still hear voices after lips move, press Menu → Audio sync → Sound is late. Each step delays the picture by 50 ms. Choose Sound is early for the opposite adjustment. Reset to automatic clears the saved correction.</p></details>
+<details><summary>Enable remote playback controls</summary><p>Extract <a href="https://github.com/eddolo/hostia/releases/download/v0.54.0/Hostia-Cast-Remote.zip">Cast Remote 0.2.1</a> or use Cast-Remote in the Windows package. In Chrome or Edge open Extensions, enable Developer mode and select Load unpacked. Select the folder with manifest.json. Reload after upgrading.</p><p>While casting, enable Allow TV playback controls on the PC. Within 90 seconds open the extension on the video page. Choose Playback only or Page pointer. Wait for the connected message. A pointer lets the TV click as you. Use a trusted page and TV.</p><p>Arrows move, OK clicks, Play pauses or resumes and Menu opens options. Point at a panel and use Rewind or Fast-forward to scroll. Some embedded players ignore commands.</p></details>
+<details><summary>Browser Input options</summary><p>Some web players ignore scripted clicks. The separate <a href="https://github.com/eddolo/hostia/releases/download/v0.54.0/Hostia-Browser-Input.zip">Browser Input extension</a> uses Chromium mouse and wheel events. Chrome requires powerful debugger access that can inspect page data. Only use it on a trusted tab with a trusted TV. Read the <a href="../browser-input.html">permission and setup guide</a> first. Use one remote extension at a time.</p></details>
+<details><summary>Add subtitles</summary><p>Keep a UTF-8 subtitle beside its movie. For example, pair <code>Trip.mp4</code> with <code>Trip.en.srt</code> or <code>Trip.vtt</code>. Keep the subtitle under 1 MiB. If you added it during playback, return to the library, select Refresh, reopen the title and choose Subtitles in the playback controls.</p></details>
+<details><summary>Prepare older video formats</summary><p>For older video formats, enable Compatible playback in Cinema → More → Manage video folder on a Windows or Linux hub with FFmpeg. The first play can take a few minutes. Press Down → Audio on TV to switch tracks.</p></details>
+<details><summary>Join a watch party</summary>
 <p>Open the same movie on hub 0.54.0. Choose Watch party on the TV or Start watch party in Cinema on the web. Give the ten digits to friends who have access to that title.</p>
 <p>Press Down during playback to open Together. Chat with the remote or select Connect phone for a private QR pass. Keep the pass to yourself. Voice and camera calls use a phone or browser with a trusted secure connection. Direct calls may fail on some networks.</p>
-<p>Upgrading? Install over the previous TV app and sign in once. Select Stay signed in before signing in. The owner can extend a paired home viewer session in Guest activity.</p></article>
-<footer><p>Use Hostia hub 0.54.0 with a viewer or member account. This page saves no addresses or passwords. Use invitation links directly in the browser.</p>
-<a href="../#download">Get the server</a> &nbsp; · &nbsp; <a href="../guide.html#hostia-tv">TV setup and help</a> &nbsp; · &nbsp; <a href="https://github.com/eddolo/hostia/releases/tag/v0.54.0">Release notes</a></footer>
-</main><script>
+<p>Upgrading? Install over the previous TV app and sign in once. Select Stay signed in before signing in. The owner can extend a paired home viewer session in Guest activity.</p></details>
+</div></section></main><footer><div class="wrap"><a class="brand" href=".././"><img src="../mark.svg?v=2" alt="">Hostia</a><a href="../guide.html">Guide</a><a href="https://github.com/eddolo/hostia/issues/new/choose">Report a bug</a><a href="https://github.com/eddolo/hostia/security/advisories/new">Security</a><a href="https://github.com/eddolo/hostia">GitHub ↗</a></div></footer>
+<script>
+const shots={music:"Music player and track list",folders:"Folder grid with Nature selected",playback:"Video conversion progress"};
+const shot=document.querySelector('#shot');
+for(const item of document.querySelectorAll('[data-shot]'))item.ontoggle=()=>{
+ if(!item.open)return;
+ const key=item.dataset.shot;
+ shot.src=shot.parentElement.href=key+'.png';
+ shot.alt=shots[key];
+};
+function reveal(){
+ const target=document.getElementById(location.hash.slice(1));
+ if(!target)return;
+ const topic=target.id==='install'?document.querySelector('.tvhelp details'):target;
+ if(topic.tagName==='DETAILS')topic.open=true;
+ requestAnimationFrame(()=>target.scrollIntoView());
+}
+window.addEventListener('hashchange',reveal);reveal();
+
 const field=document.getElementById('hub');
 function connect(){
  const s=field.value.trim().replace(/^https:\/\//i,'').replace(/\/$/,'');

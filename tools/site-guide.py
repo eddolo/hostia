@@ -1,0 +1,15 @@
+"""Render the hosted guide with the same navigation as the homepage. The offline build stays independent."""
+from pathlib import Path
+import re
+root=Path(__file__).resolve().parents[1]
+docs=root/'docs'
+home=(docs/'index.html').read_text(encoding='utf8')
+page=(root/'dist/Hostia-Guide.html').read_text(encoding='utf8')
+def part(tag):
+    return re.search(f'<{tag}>.*?</{tag}>',home,re.S)[0].replace('href="#','href="./#')
+links=home[home.index('<link rel="icon"'):home.index('</head>')]
+header=part("header").replace('href="guide.html"','href="guide.html" aria-current="page"')
+offline=re.search(r'https://github.com/eddolo/hostia/releases/download/[^"]+/Hostia-Guide-[^"]+.html',home)[0]
+page=page.replace('</head><body>',links+'</head><body>'+header+'<main>').replace('<h1>',f'<a href="{offline}">Download the offline guide ↓</a><h1>',1)
+page=page.replace('</body>','</main>'+part("footer")+'<script>function openTopic(){const t=document.getElementById(location.hash.slice(1));if(t){if(t.tagName==="DETAILS")t.open=true;t.scrollIntoView()}}window.addEventListener("hashchange",openTopic);openTopic()</script></body>')
+(docs/'guide.html').write_text(page,encoding='utf8',newline='\n')
