@@ -100,6 +100,17 @@ jobs:
         run: |
           $version = (Get-Content desktop/tauri.conf.json -Raw | ConvertFrom-Json).version
           node tests/owner_windows.cjs "extracted/Hostia-$version"
+      - name: Exercise Cinema, subtitles, parties and Music in Edge
+        shell: pwsh
+        run: |
+          if (!(Get-Command ffmpeg -ErrorAction SilentlyContinue)) {
+            choco install ffmpeg --yes --no-progress
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+          npm ci --prefix tools/browser --ignore-scripts --no-audit --no-fund
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $version = (Get-Content desktop/tauri.conf.json -Raw | ConvertFrom-Json).version
+          node tests/cinema_browser.cjs "extracted/Hostia-$version/hostia-hub.exe"
   tv-playback:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
