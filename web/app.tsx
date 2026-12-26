@@ -9,7 +9,8 @@ import {Manage} from "./Manage";
 import "./setup.css";
 import React,{useState,useEffect,useRef} from "react";
 import {createRoot} from "react-dom/client";
-import {Server, LockKeyhole, Copy, Activity, RefreshCw, Clock3, Monitor, ArrowRight} from "lucide-react";
+import {HostiaMark} from "./HostiaMark";
+import {LockKeyhole, Copy, Activity, RefreshCw, Clock3, Monitor, ArrowRight} from "lucide-react";
 import "./app.css";
 import "./alpha.css";
 
@@ -162,7 +163,7 @@ function App(){
  }
  const profile=hub?.profile;
  const first=hub&&!hub.configured&&step===1;
- return <><header><div><b><Server/> Hostia <small className="alpha">ALPHA</small></b><span><LockKeyhole size={15}/> {remote?"HTTPS guest":offline?"Disconnected":sharing?"Sharing on":"Local dashboard"}</span><Hubs/><Help/></div></header>
+ return <><header><div><b><HostiaMark/> Hostia <small className="alpha">ALPHA</small></b><span><LockKeyhole size={15}/> {remote?"HTTPS guest":offline?"Disconnected":sharing?"Sharing on":"Local dashboard"}</span><Hubs/><Help/></div></header>
  <main className={profile?"inside":""}>
  {profile&&receipt.startsWith("Signed in once.")&&<p role="status">{receipt}</p>}{(!profile||offline)&&<section><div><small>{hub?.configured?"ACCOUNT":"LOCAL SETUP"}</small>
  <h1>{profile?.name||"Local hub"}</h1></div>

@@ -1,3 +1,4 @@
+import {HostiaMark} from "./HostiaMark";
 import {Music, song} from "./Music";
 import {Together} from "./Together";
 import {Cast} from "./Cast";
@@ -430,7 +431,7 @@ export function Cinema({exit,queue,request,url,history,owner}:Options){
  return <Theater playing={!!active} back={back}>
  <div className="theaterNav">
   <button className="cineBrand" aria-label="Cinema" onClick={()=>{open(undefined);go("Home")}}>
-   <svg width="26" height="28" viewBox="0 0 26 28" fill="currentColor" aria-hidden="true"><path d="M1 1L16 9L10 13L1 8ZM1 10L8 14L1 18ZM1 20L10 15L16 19L1 27ZM12 14L18 10L25 14L18 18Z"/></svg>
+   <HostiaMark cinema/>
    <span><b>Hostia</b> Cinema</span>
   </button>
   {!active&&<div role="navigation" aria-label="Browse Cinema">
