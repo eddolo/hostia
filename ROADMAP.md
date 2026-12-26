@@ -10,6 +10,9 @@ The starting point is hub 0.54.0 and TV 0.1.20. A personal hub should survive an
 
 ## 0.55.0 development checks
 
+- [x] [Windows, Linux and TV regression checks](https://github.com/eddolo/hostia/actions/runs/52010722897) passed at 98162c1, including delayed watch party controls and the packaged Windows upgrade. [Both Mac preview builds](https://github.com/eddolo/hostia/actions/runs/52010726015) passed.
+- [x] Tested Cast Remote 0.2.1 with `tests/remote_browser.cjs` in Edge. Verified pointer clicks, scrolling inside a same-origin frame, search input, media-only click suppression, play, pause, seeking and navigation cleanup. The extension grant and command transport are simulated. Audio sync and the end-to-end physical remote still need testing.
+
 - [x] Packaged Windows hub, 5a78708, disposable Edge profiles. Ran `tests/apps_browser.cjs` twice with desktop owner, 390 px member and 360 px viewer. Verified private photo albums, full image decoding, nested Drive sharing in both directions, revocation, recycling and recovery. Interrupted a multi-chunk upload, checked that a viewer could not see the partial file, rejected a different first chunk with the same name and size, then resumed and compared every byte. Also checked room and private messages, viewer restrictions, site draft, published iframe and removal, shared file download and deletion, and disabled viewer sign-out.
 - [x] Android Chrome, API 36 x86_64 emulator, Windows 0.55.0 loopback fixture. Verified the TLS fingerprint and opened a member invitation by its URL. Sent a room message in landscape. After Chrome restarted, the password worked without a second code. Created a private Drive folder at 412 CSS pixels with no horizontal overflow. Owner revocation returned the open page to sign-in and the same password alone was rejected. Camera scanning and physical LAN discovery remain untested.
 

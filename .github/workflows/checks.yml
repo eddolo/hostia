@@ -116,6 +116,8 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $version = (Get-Content desktop/tauri.conf.json -Raw | ConvertFrom-Json).version
           node tests/cinema_browser.cjs "extracted/Hostia-$version/hostia-hub.exe"
+      - name: Exercise Cast Remote input on an embedded test page in Edge
+        run: node tests/remote_browser.cjs
       - name: Check the standalone TV image and gallery controls in Edge
         run: node tests/gallery.cjs
   tv-playback:
