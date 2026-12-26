@@ -2,17 +2,18 @@
 
 The first milestone is a complete recovery rehearsal on a disposable hub. A person who loses their account password should know what they can recover, which devices will be signed out and what to do next. Keep the 1.0 evidence below as the baseline.
 
-## 1. Account recovery and security
+## 1. Account recovery and internal security review
+
+Start with [the recovery acceptance tests](RECOVERY-PLAN.md). These describe the planned 1.1 behaviour. Version 1.0 has no forgotten owner password reset.
 
 - [ ] Add password change and an optional offline owner recovery kit. Require owner reauthentication to create or replace it. Explain the difference between password, authenticator recovery codes and storage passphrase during setup and in Settings.
 - [ ] Test recovery on an unlocked local hub. Reject missing, invalid, reused and replaced recovery credentials. Preserve two-step verification, invalidate existing logins and pending approvals, and confirm the owner can sign in again after restart. Check that logs and backups handle recovery state as documented. Keep secrets out of logs.
 - [ ] Let owners reset a member or viewer password without revealing the old one. Show which sessions and devices will lose access before confirmation.
 - [ ] Review permissions, invitations, revocation, file boundaries, Cast controls, backup handling, logging, dependencies and release integrity. Track fixes privately where necessary and add regression tests. Record the scope, build and limitations of this internal review.
-- [ ] Arrange an independent security audit with an external reviewer. Record remediation and retest results before making an audit claim.
 
 ## 2. Setup, updates and reliability
 
-- [ ] Sign Windows Setup and the bundled executables with a publisher identity. Verify signatures on a clean PC. Make the hub updater offer the right package for installed and portable users.
+- [ ] Make the hub updater offer the right package for installed and portable users. Show the download source, version, size and SHA-256. Explain the unsigned Windows installer before download.
 - [ ] Rehearse setup, phone connection, TV approval and denial, timer changes, restart, update, rollback and recovery through the interface. Confirm the tray remains discoverable and no console appears on ordinary startup.
 - [ ] Test power loss, interrupted transfers, missing media drives and low storage using disposable profiles. Explain the next safe step in the app and the offline guide.
 - [ ] Measure 1.0 startup, idle CPU and memory, scan time, search latency, first playable frame and Cast timing on fixed fixtures. Compare 1.1 on the same devices and publish the measured differences.
