@@ -162,8 +162,13 @@ pub struct Inspection {
 }
 
 pub fn inspect(file: &Path, key: Option<&Key>) -> ResultBox<Inspection> {
-    let encrypted = protected(file)?;
-    let db = Connection::open_with_flags(file,
+    // macOS temp folders can start at /var, an alias of /private/var.
+    // Resolve the parent only. Never resolve a link in place of the backup.
+    let parent = file.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
+    let path = parent.canonicalize()?.join(file.file_name().ok_or(FAIL)?);
+    if !fs::symlink_metadata(&path)?.is_file() { return Err(FAIL.into()); }
+    let encrypted = protected(&path)?;
+    let db = Connection::open_with_flags(&path,
         OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NOFOLLOW)?;
     if encrypted { key_connection(&db, key.ok_or(FAIL)?)?; }
     db.execute_batch("PRAGMA trusted_schema=OFF; PRAGMA query_only=ON; BEGIN;")?;

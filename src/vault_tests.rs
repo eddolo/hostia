@@ -64,6 +64,17 @@ fn upgrade_and_restore(){
         }
     }
     assert_eq!(checked,2);
+    #[cfg(unix)]
+    {
+        let alias = dir.join("alias");
+        std::os::unix::fs::symlink(&backups, &alias).unwrap();
+        let real = fs::read_dir(&backups).unwrap().flatten().map(|e| e.path())
+            .find(|p| p.extension().is_some_and(|e| e == "sqlite3")).unwrap();
+        inspect(&alias.join(real.file_name().unwrap()), Some(&key)).unwrap();
+        let shortcut = dir.join("shortcut.sqlite3");
+        std::os::unix::fs::symlink(&real, &shortcut).unwrap();
+        assert!(inspect(&shortcut, Some(&key)).is_err());
+    }
     let fresh=dir.join("fresh.sqlite3");
     migrate(&fresh,&key).unwrap();
     let db=read(&fresh,&key);
