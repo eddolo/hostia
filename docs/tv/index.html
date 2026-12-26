@@ -8,6 +8,7 @@
 <meta name="theme-color" content="#f8f9f3">
 <link rel="icon" href="../mark.svg?v=2">
 <link rel="stylesheet" href="../site.css?v=5">
+<link rel="stylesheet" href="../gallery.css"><script defer src="../gallery.js"></script>
 </head>
 <body>
 <header><nav class="wrap" aria-label="Main"><a class="brand" href=".././"><img src="../mark.svg?v=2" alt="">Hostia</a>
@@ -20,19 +21,10 @@
 <p>Stream films, home videos and music from your own Hostia hub to the big screen. Pick up where you left off or invite friends to a watch party.</p>
 <div class="buttons"><a class="btn" href="../tv.apk" download="Hostia-TV-0.1.20.apk">Download Fire TV APK <span>↓</span></a><a class="btn light" href="#install">How to install <span>→</span></a></div>
 <small>Free for personal use · <a href="../#download">Get the hub</a> · <a href="#silk">Watch in Silk</a></small></div>
-<img src="cinema.svg" alt="A TV showing a mountain lake, with a remote and a music note" width="620" height="500">
-</section>
+<div class="television"><a class="zoom" href="../tv/music.png" data-caption="TV app · The Music player"><img src="../tv/music.png" alt="The Music player on TV app" loading="eager"></a></div></section>
 <div class="platforms"><div class="wrap"><small>Watch on</small><b>Fire TV</b><b>Android TV</b><b>Desktop</b><b>Web browser</b></div></div>
-<section class="wrap block" id="inside"><small>Inside Cinema</small><h2>From movies to <em>music.</em></h2>
-<div class="tour">
-<div>
-<details open name="tour" data-shot="music"><summary><span>01</span>Music</summary><p>Put songs in the Music folder inside your Cinema library. Browse tracks and favourites, line up the next song and seek with your remote.</p></details>
-<details name="tour" data-shot="folders"><summary><span>02</span>Video library</summary><p>Browse by folder, save a watchlist and resume across devices with the same account. Your videos stay on the hub.</p></details>
-<details name="tour" data-shot="playback"><summary><span>03</span>Compatible playback</summary><p>For older video formats, your hub can prepare a temporary copy with FFmpeg. Watch its progress on TV while the original stays untouched.</p></details>
-</div>
-<a class="screen" href="music.png"><img id="shot" src="music.png" alt="Hostia TV Music with the player beside the track list" width="1280" height="720"></a>
-</div>
-<div class="steps"><div><strong>Cast</strong><h3>Share a browser tab</h3><p>Send a tab from your PC to a paired TV. Include tab audio when the browser offers it. <a href="#cast">Set up Cast</a> or <a href="../#extensions">get the Chrome extensions</a>.</p></div>
+<section class="wrap block" id="inside"><small>TV app · Emulator screenshots</small><h2>On the <em>big screen.</em></h2><p>Use the remote to browse folders, choose an album or resume a video. Select any screenshot to enlarge it.</p><div class="gallery"><figure><a class="zoom" href="../screens/resume.png" data-caption="TV app · Continue watching"><img src="../screens/resume.png" alt="Continue watching on TV app" loading="lazy"></a><figcaption><small>TV app</small><h3>Continue watching</h3>Return to a film from Home. Sign in with the same account to pick up on another screen.</figcaption></figure><figure><a class="zoom" href="../tv/folders.png" data-caption="TV app · Video folders"><img src="../tv/folders.png" alt="Video folders on TV app" loading="lazy"></a><figcaption><small>TV app</small><h3>Video folders</h3>Browse your own folders and open a collection with the remote.</figcaption></figure><figure><a class="zoom" href="../screens/albums.png" data-caption="TV app · Albums and artists"><img src="../screens/albums.png" alt="Albums and artists on TV app" loading="lazy"></a><figcaption><small>TV app</small><h3>Albums and artists</h3>Browse by artist, album or genre when your music has tags. You can also find tracks by folder.</figcaption></figure><figure><a class="zoom" href="../tv/playback.png" data-caption="TV app · Playback preparation"><img src="../tv/playback.png" alt="Playback preparation on TV app" loading="lazy"></a><figcaption><small>TV app</small><h3>Playback preparation</h3>For older formats, follow along while FFmpeg prepares a temporary copy on the hub. Your original stays untouched.</figcaption></figure></div>
+  <div class="cross"><div><small>Desktop and mobile web</small><h2>Take your music <em>with you.</em></h2><p>Open your hub in a browser and choose Cinema → Music. Put songs in the Music folder inside your Cinema library. Search songs, save favourites and queue the next track.</p></div><div class="devices"><a class="zoom" href="../screens/song-wide.png" data-caption="Desktop browser · Music library and queue"><img src="../screens/song-wide.png" alt="Music library and queue on Desktop browser" loading="eager"></a><a class="zoom" href="../screens/song-phone.png" data-caption="Phone browser · Music player"><img src="../screens/song-phone.png" alt="Music player on Phone browser" loading="eager"></a></div></div><div class="gallery"><figure><a class="zoom" href="../screens/movies.png" data-caption="Desktop browser · Movie grid"><img src="../screens/movies.png" alt="Movie grid on Desktop browser" loading="lazy"></a><figcaption><small>Desktop browser</small><h3>Movie grid</h3>Scroll through your library and save titles for later.</figcaption></figure><figure><a class="zoom" href="../screens/details.png" data-caption="TV app · Video details"><img src="../screens/details.png" alt="Video details on TV app" loading="lazy"></a><figcaption><small>TV app</small><h3>Video details</h3>Check playback settings, start a watch party or pick another video from the same folder.</figcaption></figure></div><div class="steps"><div><strong>Cast</strong><h3>Share a browser tab</h3><p>Send a tab from your PC to a paired TV. Include tab audio when the browser offers it. <a href="#cast">Set up Cast</a> or <a href="../#extensions">get the Chrome extensions</a>.</p></div>
 <div><strong>Together</strong><h3>Start a watch party</h3><p>Invite people with access to the same title. Use your phone to chat while the movie plays on TV.</p></div>
 <div><strong>Playback</strong><h3>Use your remote</h3><p>Press OK to pause, hold Left or Right to seek and press Down for playback settings and subtitles.</p></div></div>
 <div class="help" id="install"><div><h3>Install on Fire TV</h3><p>In Downloader by AFTVnews, enter <a href="../tv.apk"><code>eddolo.github.io/hostia/tv.apk</code></a></p><p>Requires Android-based Fire OS or Android TV 7+. Vega OS is unsupported.</p></div><a class="btn" href="../tv.apk" download="Hostia-TV-0.1.20.apk">Get the APK ↓</a></div>
@@ -64,14 +56,6 @@
 <p>Upgrading? Install over the previous TV app and sign in once. Select Stay signed in before signing in. The owner can extend a paired home viewer session in Guest activity.</p></details>
 </div></section></main><footer><div class="wrap"><a class="brand" href=".././"><img src="../mark.svg?v=2" alt="">Hostia</a><a href="../guide.html">Guide</a><a href="https://github.com/eddolo/hostia/issues/new/choose">Report a bug</a><a href="https://github.com/eddolo/hostia/security/advisories/new">Security</a><a href="https://github.com/eddolo/hostia">GitHub ↗</a></div></footer>
 <script>
-const shots={music:"Music player and track list",folders:"Folder grid with Nature selected",playback:"Video conversion progress"};
-const shot=document.querySelector('#shot');
-for(const item of document.querySelectorAll('[data-shot]'))item.ontoggle=()=>{
- if(!item.open)return;
- const key=item.dataset.shot;
- shot.src=shot.parentElement.href=key+'.png';
- shot.alt=shots[key];
-};
 function reveal(){
  const target=document.getElementById(location.hash.slice(1));
  if(!target)return;
