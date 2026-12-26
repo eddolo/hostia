@@ -10,6 +10,12 @@ Self-host a personal media library, files and backups on Windows, Linux, Docker 
 
 For Fire TV, enter **eddolo.github.io/hostia/tv.apk** in Downloader. Keep the app installed when updating. The Android hub APK runs a server and is a separate download.
 
+### Windows setup
+
+[Download Windows Setup](https://github.com/eddolo/hostia/releases/download/windows-setup-1.0.0/Hostia-1.0.0-Setup.exe) · [Verify SHA-256](https://github.com/eddolo/hostia/releases/download/windows-setup-1.0.0/Hostia-1.0.0-Setup.sha256)
+
+Run Hostia Setup on Windows x64 to install for your account. Launch **Hostia** from Start or the desktop. The server runs in the background. Use the H beside the clock to reopen the dashboard or stop the hub. A protected hub asks for its storage passphrase in a dialog. The original portable 1.0.0 ZIP uses Start Hostia.cmd and keeps a console open.
+
 ### What’s new in 1.0.0
 
 Before upgrading, verify a backup and keep your original media. Stop the old hub and preserve its data folder or volume. [Release checks and remaining hardware tests](ROADMAP.md). Android host and TV upgrades were tested on emulators. Check Cast timing on your own device.
@@ -69,7 +75,7 @@ Windows release builds install pinned dependencies under tools/browser. The TV-B
 
 | Platform | Start here |
 | --- | --- |
-| Windows x64 | Extract the ZIP. For encryption, run `Protect Hostia.cmd` first. Use `Start Hardened.cmd` or `Start Hostia.cmd`. Keep the console open. The dashboard uses WebView2. |
+| Windows x64 | Run Setup, then open Hostia. For encryption from the first launch, deselect Launch Hostia and run `Protect Hostia.cmd` from the installation folder first. The original ZIP uses `Start Hardened.cmd` or `Start Hostia.cmd` and keeps a console open. The dashboard uses WebView2. |
 | Linux x86-64 or ARM64 | Extract the matching archive on a compatible Ubuntu 24.04 system. Run `./hostia-hub --protect` for encryption, then `./hostia-hub`. |
 | Docker on Linux amd64 | Run `docker load -i Hostia-1.0.0-Docker-amd64.tar.gz`. Save the supplied Compose file as `compose.yaml`. Run `docker compose run --rm hub --protect` for encryption and then `docker compose run --rm hub`. Preserve the named volume. |
 | Android 7+ | Verify the APK, install it and create a storage phrase. Tap **Start hub** and **Open dashboard** on the phone. This is a separately signed preview. |

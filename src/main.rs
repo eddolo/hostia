@@ -319,13 +319,22 @@ async fn run_hub()->Result<(),Box<dyn std::error::Error>>{
     println!("Hostia running at {LOCAL} on this PC. Press Ctrl+C to stop.");
     let server=axum::serve(listener,router(h,None));
     #[cfg(windows)]
+    let desktop=std::env::args().nth(1).as_deref()==Some("--desktop");
+    #[cfg(windows)]
+    if desktop{
+        use std::io::Write;
+        let mut out=std::io::stdout().lock();
+        writeln!(out,"HOSTIA_READY")?;
+        out.flush()?;
+    }
+    #[cfg(windows)]
     if let Some(stop)=tray_event::listen("stop"){
         tokio::select!{
             result=server=>result?,
             _=async{
                 while !tray_event::triggered(&stop,0){tokio::time::sleep(Duration::from_millis(400)).await;}
                 backups::wait_for_shutdown().await;
-            }=>println!("Hub stopped from the dashboard tray."),
+            }=>if !desktop {println!("Hub stopped from the dashboard tray.")},
         }
         return Ok(())
     }

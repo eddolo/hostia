@@ -21,6 +21,10 @@ The release uses c4b1db6, with the same reviewed standalone guide in all seven W
 
 ## Baseline
 
+### Windows Setup for 1.0.0
+
+On a disposable Windows profile and isolated port, checked the background launcher, repeated launch, tray hide and restore, cancelled unlock, incorrect storage phrase and successful unlock. Both plain and encrypted upgrade checks and offline Help passed. Tested silent installation and removal in a new folder with an unrelated file, checked shortcut preservation and verified the installed guide. A second installation opened one dashboard and a background server. The installer is unsigned. The original portable ZIP remains available.
+
 - [x] [Windows and Linux checks](https://github.com/eddolo/hostia/actions/runs/51995361067) passed on 1a6d06a. The main workflow runs Drive and media tests on both hosts and backup tests on Linux.
 - [x] [Mac preview builds](https://github.com/eddolo/hostia/actions/runs/51991439550) passed on Intel and Apple silicon. The preview database is unencrypted. Interactive first launch still needs testing.
 - [x] Ran ReadAheadTest and SeekRampTest on JDK 17 with assertions enabled. These cover TV buffering and seeking logic only.

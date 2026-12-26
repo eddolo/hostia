@@ -23,6 +23,9 @@ output=root/"releases"
 output.mkdir(exist_ok=True)
 for exe in [Path("target/debug/hostia-hub.exe"),Path("desktop/target/debug/hostia-desktop.exe")]:
     shutil.copy2(exe,portable/exe.name)
+run(Path(os.environ["WINDIR"])/"Microsoft.NET/Framework64/v4.0.30319/csc.exe",
+    "/nologo","/target:winexe","/platform:x64","/optimize+","/win32icon:"+str(root/"desktop/icons/icon.ico"),
+    "/out:"+str(portable/"Hostia.exe"),root/"tools/Hostia.cs")
 guide="Hostia-Guide.html"
 run("python","tools/notices.py")
 for folder in [portable,output]:
@@ -49,7 +52,7 @@ for file in pw.rglob("*"):
 package=output/f"Hostia-{version}-Windows.zip"
 prefix=f"Hostia-{version}/"
 with zipfile.ZipFile(package,"w",zipfile.ZIP_DEFLATED) as z:
-    for n in ["hostia-hub.exe","hostia-desktop.exe","README.txt","Start Hostia.cmd","Start Hardened.cmd","Start Cinema.cmd","Protect Hostia.cmd","Check backup.cmd","Restore backup.cmd","LICENSE","STORAGE-NOTICES.txt","QR-NOTICES.txt",guide]:
+    for n in ["Hostia.exe","hostia-hub.exe","hostia-desktop.exe","README.txt","Start Hostia.cmd","Start Hardened.cmd","Start Cinema.cmd","Protect Hostia.cmd","Check backup.cmd","Restore backup.cmd","LICENSE","STORAGE-NOTICES.txt","QR-NOTICES.txt",guide]:
         z.write(portable/n,prefix+n)
     for n in remote_files:z.write(portable/"Cast-Remote"/n,prefix+"Cast-Remote/"+n)
     for file in [runtime/"node.exe",runtime/"NODE-LICENSE.txt",runtime/"browser.cjs",*(runtime/"node_modules/playwright-core").rglob("*")]:

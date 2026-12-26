@@ -119,6 +119,18 @@ pub fn open(path:&Path)->ResultBox<(Connection,Option<Key>)>{
 #[cfg(not(target_os="android"))]
 pub fn open_encrypted(path:&Path)->ResultBox<(Connection,Option<Key>)>{
     println!("Hostia is locked. Typing is hidden. Enter the hub passphrase, not your account password.");
+    #[cfg(windows)]
+    let key=if std::env::args().nth(1).as_deref()==Some("--desktop"){
+        use std::io::{BufRead,Write};
+        let mut out=std::io::stdout().lock();
+        writeln!(out,"HOSTIA_UNLOCK")?;
+        out.flush()?;
+        let mut value=Zeroizing::new(String::new());
+        std::io::stdin().lock().take(2049).read_line(&mut value)?;
+        if value.pop()!=Some('\n') || value.contains(['\r','\0']) || value.is_empty(){return Err(FAIL.into())}
+        Arc::new(value)
+    }else{prompt("Unlock hub: ")?};
+    #[cfg(not(windows))]
     let key=prompt("Unlock hub: ")?;
     let db=Connection::open_with_flags(path,OpenFlags::SQLITE_OPEN_READ_WRITE)?;
     key_connection(&db,&key)?;

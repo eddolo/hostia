@@ -1,5 +1,9 @@
 # Release history
 
+## Windows Setup for 1.0.0
+
+Hostia.exe starts the hub without a terminal, prompts for protected storage in a Windows dialog and reopens the existing dashboard. Windows Setup adds shortcuts and a per-user uninstaller. The original portable ZIP remains available.
+
 ## Hub 1.0.0 · Personal edition · 26 December 2026
 
 TV 0.1.22 adds a Music grid for folders, artists, albums and genres. The hub reads embedded tags locally and shares those labels with authorised library viewers. Cast keeps sending audio over a still picture and switches to the new tab as soon as its first frame is ready. TV 0.1.22 measures the current audio queue during Cast so an earlier burst of sound cannot keep delaying new pictures after it has played. After updating, try Menu → Audio sync → Reset to automatic.
