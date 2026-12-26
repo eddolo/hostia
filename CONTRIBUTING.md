@@ -20,3 +20,13 @@ Use python instead of python3 on Windows. Build the Windows dashboard with `carg
 ## Changes
 
 Follow AGENTS.md. Update guide/content.html whenever behavior changes, review it, then run `npm run guide:review` and commit guide/review.json. Check desktop and narrow layouts, offline guide search and recovery instructions. Keep signing material outside the source tree. On Windows run `npm run release`. Test upgrades and fresh encrypted and unencrypted profiles.
+
+## Publishing the hub update listing
+
+After public packages and SHA-256 files are available, run the generator from the repository root. For example, the original listing used the following command.
+
+```
+python tools/update-feed.py 0.54.0 0.54.0 --checksums Hostia-checksums-v054.txt
+```
+
+Use the public hub version first and the Mac preview version second. The two releases can advance independently. The generator downloads the Windows, Linux, Android, Docker and Mac files anonymously, checks the published digests and writes `docs/updates.json` only after all checks pass. Never advertise a candidate before publication. Review the diff, deploy via Pages, then check from the preceding package in Control Centre → Settings. Verify a downloaded file and rehearse the upgrade on a disposable profile. The listing checks file integrity and is not a signing mechanism.

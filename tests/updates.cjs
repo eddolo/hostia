@@ -52,6 +52,34 @@ module.exports=async function checkUpdates(page){
  for(const headers of observed){
   for(const name of ["authorization","cookie","referer"])assert(!headers[name]);
  }
+ // Only the platform and CPU are substituted. Use the actual hub login,
+ // dashboard version, CSP, release names and sizes from the checked-in feed.
+ data={...versions,hub:"99.0.0",mac:"98.0.0"};
+ for(const [platform,arch,suffix] of [
+   ["linux","x86_64","v99.0.0/Hostia-99.0.0-Linux-x86_64.tar.gz"],
+   ["linux","aarch64","v99.0.0/Hostia-99.0.0-Linux-arm64.tar.gz"],
+   ["android","aarch64","v99.0.0/Hostia-99.0.0.apk"],
+   ["macos","x86_64","v98.0.0-mac-preview/Hostia-macOS-x86_64.zip"],
+   ["macos","aarch64","v98.0.0-mac-preview/Hostia-macOS-arm64.zip"]
+ ]){
+  const before=observed.length;
+  await page.route("**/api/status",async route=>{
+    const response=await route.fetch();
+    await route.fulfill({response,json:{...await response.json(),platform,arch}});
+  });
+  await page.reload();
+  await click("Control Centre");await click("Settings");
+  assert.equal(observed.length,before);
+  await check();await message("Update available");
+  assert.equal(await link.getAttribute("href"),"https://github.com/eddolo/hostia/releases/download/"+suffix);
+  if(platform==="linux"&&arch==="x86_64"){
+    await page.getByLabel("I use Docker").check();
+    await panel.getByText("Download compose-99.0.0.yaml").waitFor();
+    assert((await link.first().getAttribute("href")).endsWith("Hostia-99.0.0-Docker-amd64.tar.gz"));
+  }
+  await page.unroute("**/api/status");
+ }
+ console.log("Simulated package selection on Linux x64 and ARM64, Docker, Android and both Mac platforms passed");
  page.off("request",inspect);await page.unroute(feed);
  await click("Home");
  console.log("Opt-in updates, offline, invalid, older, same, newer, file size, checksum and 375px passed");
