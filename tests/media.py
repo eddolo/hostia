@@ -136,12 +136,23 @@ with tempfile.TemporaryDirectory() as tmp:
         album=folder/'Music'/'Album'
         album.mkdir(parents=True)
         (album/'song.mp3').write_bytes(b'abc')
+        # ID3v2.3 frames with empty MPEG payloads. No external track or encoder.
+        def tag(key,text):
+            value=bytes([0])+text.encode('ascii')
+            return key+len(value).to_bytes(4,'big')+bytes(2)+value
+        tags=tag(b'TPE1','Player')+tag(b'TPE2','Artist')+tag(b'TALB','Voyage')+tag(b'TCON','Jazz')
+        assert len(tags)<128
+        tagged=b'ID3'+bytes([3,0,0,0,0,0,len(tags)])+tags+(bytes.fromhex('fffb9064')+bytes(413))*4
+        (album/'tagged.mp3').write_bytes(tagged)
         (album/'ignored.mp4').write_bytes(b'ab')
         (folder/'unshared.mp3').write_bytes(b'ab')
         Path(tmp,'outside.mp4').write_bytes(b'ab')
         catalog(owner,True)
         tracks=catalog(alex)['items']
         track=next(f for f in tracks if f['name']=='song.mp3')
+        assert 'tags' not in track
+        assert next(f for f in tracks if f['name']=='tagged.mp3')['tags']==dict(artist='Artist',album='Voyage',genre='Jazz')
+        assert (album/'tagged.mp3').read_bytes()==tagged
         assert track['folder']=='Music/Album' and not any(f['name'] in ['ignored.mp4','unshared.mp3','outside.mp4'] for f in tracks)
         song=api('cinema',alex,dict(source='disk',id=track['id']))
         assert api('cinema/'+song,status=206)==b'ab'

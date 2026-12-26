@@ -14,9 +14,8 @@ final class CastTiming {
     private final ArrayDeque<Frame> video=new ArrayDeque<>(),audio=new ArrayDeque<>();
     private int bytes,adjust;
     private long lastAudio=-10000;
-    private int lead;
     void reset(int correction){
-        video.clear();audio.clear();bytes=0;lead=0;lastAudio=-10000;
+        video.clear();audio.clear();bytes=0;lastAudio=-10000;
         adjust=Math.max(-500,Math.min(500,correction));
     }
     void put(byte[] data,int offset,int pcm,long now,int queuedMs){
@@ -26,12 +25,11 @@ final class CastTiming {
             byte[] chunk=Arrays.copyOfRange(data,8+pcm-n,8+pcm);
             audio.add(new Frame(chunk,0,now+Math.max(0,-adjust)));
             while(audio.size()>40)audio.remove();
-            int target=Math.min(180,queuedMs+n/48);
-            lead=now-lastAudio>350?target:(lead*3+target)/4;
+            queuedMs+=n/48;
             lastAudio=now;
         }
         if(data.length==0)return;
-        int delay=now-lastAudio<350?Math.max(0,lead+Math.max(0,adjust)):0;
+        int delay=now-lastAudio<350?Math.min(180,queuedMs)+Math.max(0,adjust):0;
         video.add(new Frame(data,offset,now+delay));bytes+=data.length;
         while(video.size()>1&&(bytes>6291456||video.size()>50))bytes-=video.remove().data.length;
     }

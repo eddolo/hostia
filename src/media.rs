@@ -17,11 +17,11 @@ struct StateData {
 #[derive(Default)]
 struct Index {entries:HashMap<i64,Entry>,online:bool,partial:bool}
 #[derive(Clone)]
-struct Entry {path:PathBuf,id:i64,folder:String,name:String,size:i64,caption:bool}
+struct Entry {tags:Option<SongTags>,path:PathBuf,id:i64,folder:String,name:String,size:i64,caption:bool}
 #[derive(Serialize)]
 pub struct Listing {settings:Option<Settings>,configured:bool,online:bool,partial:bool,scanning:bool,guest:Option<String>,items:Vec<Item>}
 #[derive(Serialize)]
-struct Item {compatible:bool,id:i64,name:String,folder:String,size:i64,cover:bool,description:Option<String>}
+struct Item {#[serde(skip_serializing_if="Option::is_none")] tags:Option<SongTags>,compatible:bool,id:i64,name:String,folder:String,size:i64,cover:bool,description:Option<String>}
 
 #[derive(Serialize)]
 struct Settings {phone:bool,compatible:bool,native:bool, path:Option<String>, people:Vec<String>,revision:u64}
@@ -124,7 +124,22 @@ fn changed(stamps:&Stamps)->bool{
             m.is_dir()&&regular(&m)&&m.modified().ok().as_ref()==Some(old))
     })
 }
-fn scan(raw:&Path,storage:&Path,stamps:&mut Stamps)->Index{
+#[derive(Clone,Serialize)]
+struct SongTags {artist:String,album:String,genre:String}
+fn song_tags(file:File)->Option<SongTags>{
+    use lofty::{config::ParseOptions,file::TaggedFileExt,probe::Probe,tag::{Accessor,ItemKey}};
+    let options=ParseOptions::new().read_cover_art(false).read_properties(false);
+    let data=Probe::new(std::io::BufReader::new(file)).options(options).guess_file_type().ok()?.read().ok()?;
+    let tag=data.primary_tag().or_else(||data.first_tag())?;
+    let clean=|s:&str|s.trim().chars().filter(|c|!c.is_control()).take(72).collect::<String>();
+    let artist=tag.artist();
+    let artist=clean(tag.get_string(&ItemKey::AlbumArtist).or(artist.as_deref()).unwrap_or_default());
+    let album=clean(&tag.album().unwrap_or_default());
+    let genre=clean(&tag.genre().unwrap_or_default());
+    if artist.is_empty()&&album.is_empty()&&genre.is_empty(){return None}
+    Some(SongTags{artist,album,genre})
+}
+fn scan(raw:&Path,storage:&Path,stamps:&mut Stamps,cache:&mut HashMap<i64,Option<SongTags>>)->Index{
     let mut out=Index::default();
     let Some(root)=directory(raw,storage) else{return out};
     let mut stack=vec![(root.clone(),0usize)];
@@ -156,9 +171,12 @@ fn scan(raw:&Path,storage:&Path,stamps:&mut Stamps)->Index{
                 false
             }else if let Some(c)=kind(&name){c}else{continue};
             if caption&&meta.len()>1048576{continue}
-            let Some((_,id,size))=checked(&path) else{out.partial=true;continue};
+            let Some((file,id,size))=checked(&path) else{out.partial=true;continue};
             let folder=dir.strip_prefix(&root).unwrap().to_string_lossy().replace('\\',"/");
-            out.entries.insert(id,Entry{path,id,folder,name,size,caption});
+            let tags=if cinema::audio(&name){
+                cache.entry(id).or_insert_with(||song_tags(file)).clone()
+            }else{None};
+            out.entries.insert(id,Entry{tags,path,id,folder,name,size,caption});
         }
     }
     out
@@ -181,6 +199,7 @@ pub fn start(storage:&Path,db:&Connection)->rusqlite::Result<()>{
     std::thread::spawn(move||{
         let l=LIBRARY.get().unwrap();
         let mut settling=false;
+        let mut tags=HashMap::new();
         loop{
             let (root,revision)={
                 let Ok(mut state)=l.state.write() else{return};
@@ -188,7 +207,8 @@ pub fn start(storage:&Path,db:&Connection)->rusqlite::Result<()>{
                 (state.root.clone(),state.revision)
             };
             let mut stamps=Vec::new();
-            let mut next=root.map(|path|scan(&path,&l.storage,&mut stamps)).unwrap_or_default();
+            let mut next=root.map(|path|scan(&path,&l.storage,&mut stamps,&mut tags)).unwrap_or_default();
+            tags.retain(|id,_|next.entries.contains_key(id));
             // A subtitle must have a companion video in the same directory.
             let stems:std::collections::HashSet<_>=next.entries.values().filter(|e|!e.caption&&!cinema::audio(&e.name))
                 .map(|e|(&e.folder,e.name.rsplit_once('.').unwrap().0.to_lowercase()))
@@ -299,7 +319,7 @@ pub async fn list(State(h):State<Shared>,headers:HeaderMap,axum::extract::Query(
     let compatible=compat::enabled();
     for e in index.entries.values(){
         let (cover,description)=q.query_row([e.id],|r|Ok((r.get(0)?,r.get(1)?))).map_err(|_|INTERNAL)?;
-        result.items.push(Item{compatible:compatible&&!cinema::audio(&e.name),id:e.id,folder:e.folder.clone(),name:e.name.clone(),size:e.size,cover,description});
+        result.items.push(Item{tags:e.tags.clone(),compatible:compatible&&!cinema::audio(&e.name),id:e.id,folder:e.folder.clone(),name:e.name.clone(),size:e.size,cover,description});
     }
     result.items.sort_by(|a,b|(&a.folder,&a.name).cmp(&(&b.folder,&b.name)));
     Ok(Json(result))

@@ -112,6 +112,7 @@ public final class Cinema extends Activity {
         if(lounge!=null){lounge.endTrailer();browser.removeCallbacks(lounge.motionStart);browser.removeCallbacks(lounge.fetchArt);lounge=null;}
         scanningPoster=false;attempted.clear();
         if(preview!=null){preview.close();preview=null;}
+        if(browserDialog!=null)browserDialog.dismiss();
         if(page==MUSIC){if(status!=null)status.removeCallbacks(tickAudio);musicDesk=null;status=null;}
         revision++;page=state;
         panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);
@@ -383,6 +384,7 @@ public final class Cinema extends Activity {
         });
     }
     private void logout(){
+        Arrays.fill(shelfTop,0);Arrays.fill(shelfKey,"");Arrays.fill(shelfQuery,"");returnToShelf=false;albumMode=0;
         stopAudio();playlist.clear();lastFolder=folder=album=musicQuery=musicError="";offset=0;repeatSong=likedOnly=false;status=null;
         featured=null;backdrop=null;queue=null;retain="";cards=null;poster=null;
         if(player!=null){player.finish(false);player=null;}
@@ -452,12 +454,21 @@ public final class Cinema extends Activity {
     }
     private android.media.AudioTrack castSound;
     private long samplesWritten;
-    private volatile int soundQueue,correction;
-    private void stopSound(){
-        samplesWritten=0;soundQueue=0;
+    private volatile int correction;
+    // Read the playback head when a packet arrives. An earlier write can
+    // already have drained, especially when a tab is still or Wi-Fi stalls.
+    private synchronized int queuedSoundMs(){
+        if(castSound==null)return 0;
+        try{
+            long played=castSound.getPlaybackHeadPosition()&0xffffffffL;
+            return (int)Math.min(180,Math.max(0,samplesWritten-played)/24);
+        }catch(IllegalStateException ignored){return 0;}
+    }
+    private synchronized void stopSound(){
+        samplesWritten=0;
         if(castSound!=null){try{castSound.pause();castSound.flush();}catch(Exception ignored){}castSound.release();castSound=null;}
     }
-    private void tabSound(byte[] bytes){
+    private synchronized void tabSound(byte[] bytes){
         try{
             if(castSound!=null){
                 long played=castSound.getPlaybackHeadPosition()&0xffffffffL;
@@ -472,7 +483,6 @@ public final class Cinema extends Activity {
             int n=castSound.write(bytes,0,bytes.length,android.media.AudioTrack.WRITE_NON_BLOCKING);
             if(n<0){stopSound();return;}
             samplesWritten+=n/2;
-            soundQueue=(int)Math.max(0,(samplesWritten-(castSound.getPlaybackHeadPosition()&0xffffffffL))/24);
         }catch(Exception ignored){stopSound();}
     }
     private void audioOptions(){
@@ -620,7 +630,7 @@ public final class Cinema extends Activity {
                 int adjust=correction;
                 if(adjust!=previousCorrection)timing.reset(adjust);
                 long now=SystemClock.elapsedRealtime();
-                timing.put(data,offset,pcm,now,soundQueue);
+                timing.put(data,offset,pcm,now,queuedSoundMs());
                 CastTiming.Frame picture=timing.picture(now);
                 ArrayList<byte[]> sounds=new ArrayList<>();
                 for(byte[] audio=timing.sound(now);audio!=null;audio=timing.sound(now))sounds.add(audio);
@@ -771,6 +781,11 @@ public final class Cinema extends Activity {
     private static final int MUSIC=11;
     private android.media.MediaPlayer radio;
     private Hub.Stream audioStream;
+    private Dialog browserDialog;
+    private final String[] shelfKey={"","","",""},shelfQuery={"","","",""};
+    private final int[] shelfTop=new int[4];
+    private int albumMode;
+    private boolean returnToShelf;
     private String audioKey="",musicQuery="",album="";
     private int audioGeneration,at,offset;
     private boolean readySong,repeatSong,likedOnly,startSong;
@@ -909,8 +924,8 @@ public final class Cinema extends Activity {
         final List<Film> list=new ArrayList<>();
         final Map<String,LinearLayout> entries=new HashMap<>();
         final Map<String,TextView> songTitles=new HashMap<>();
-        final Map<String,Integer> groups=new TreeMap<>(String.CASE_INSENSITIVE_ORDER.thenComparing(Comparator.naturalOrder()));
-        final String heading=likedOnly?"Liked songs":album.isEmpty()?"All tracks":clean(album);
+
+        final String heading=likedOnly?"Liked songs":album.isEmpty()?"All tracks":categoryName(album,albumMode);
         final float unit=Math.min(getResources().getDisplayMetrics().widthPixels/1280f,
                 getResources().getDisplayMetrics().heightPixels/690f);
         LinearLayout now;
@@ -988,14 +1003,139 @@ public final class Cinema extends Activity {
             sleeve(g,t.name,size);gap(g,10);
             LinearLayout lines=group(g,true,0,-2,1);
             TextView title=label(lines,t.name,16,TEXT,-1,21,true);
-            label(lines,clean(t.folder),14,MUTED,-1,18,false);
+            label(lines,t.artist.isEmpty()?clean(t.folder):t.artist,14,MUTED,-1,18,false);
             return title;
         }
+        String category(Film t,int mode){
+            if(mode==0)return t.folder;
+            if(mode==1)return t.artist.isEmpty()?"Unknown artist":t.artist;
+            if(mode==2)return t.record.isEmpty()?"Unknown album":t.record+"\n"+category(t,1);
+            return t.genre.isEmpty()?"Unknown genre":t.genre;
+        }
+        String categoryName(String key,int mode){
+            if(mode==0)return clean(key);
+            return mode==2?key.split("\n",2)[0]:key;
+        }
+        String subtitle(String key,int mode){
+            if(mode==0)return origin(key);
+            if(mode==2&&key.contains("\n"))return key.substring(key.indexOf('\n')+1);
+            return modes[mode];
+        }
+        String origin(String path){
+            int cut=path.lastIndexOf('/');
+            if(cut<0)return "Music";
+            String parent=path.substring(0,cut);
+            return parent.startsWith("Music/")?parent.substring(6):parent;
+        }
+        final String[] modes={"Folders","Artists","Albums","Genres"};
+        void browse(int mode){
+            if(browserDialog!=null)browserDialog.dismiss();
+            Dialog d=new Dialog(Cinema.this,android.R.style.Theme_Material_NoActionBar_Fullscreen);
+            browserDialog=d;
+            LinearLayout sheet=group(null,true,0,0,0);sheet.setBackgroundColor(base);pad(sheet,40,18);
+            LinearLayout head=group(sheet,false,-1,64,0);
+            label(head,modes[mode],30,TEXT,0,54,true);
+            for(int i=0;i<modes.length;i++){
+                final int choice=i;
+                TextView b=control(head,modes[i],modes[i],130,()->browse(choice));
+                if(i==mode){b.setBackground(box(0xff203735));b.setTextColor(accent);}
+            }
+            control(head,"Close","Close",94,d::dismiss);
+            Map<String,Integer> counts=new HashMap<>();
+            for(Film t:library.songs){
+                String key=category(t,mode);
+                counts.put(key,counts.getOrDefault(key,0)+1);
+            }
+            List<String> keys=new ArrayList<>(counts.keySet());
+            keys.sort(Comparator.comparing((String k)->categoryName(k,mode),String.CASE_INSENSITIVE_ORDER).thenComparing(Comparator.naturalOrder()));
+            LinearLayout tools=group(sheet,false,-1,65,0);
+            TextView counter=label(tools,"",16,MUTED,0,40,false);
+            label(tools,"Rewind / Fast-forward   ±10",15,MUTED,223,40,false);
+            TextView find=control(tools,"Search library","Filter library",250,()->{});
+            find.setBackground(box(0xff1e2c30));
+            GridView tiles=add(sheet,new GridView(Cinema.this),-1,0,1);
+            tiles.setNumColumns(5);tiles.setHorizontalSpacing(px(12));tiles.setVerticalSpacing(px(12));
+            tiles.setDrawSelectorOnTop(true);
+            GradientDrawable ring=box(0x1894f4d4);ring.setStroke(px(4),accent);tiles.setSelector(ring);
+            tiles.setVerticalScrollBarEnabled(true);
+            List<String> visible=new ArrayList<>();
+            BaseAdapter adapter=new BaseAdapter(){
+                public int getCount(){return visible.size();}
+                public String getItem(int i){return visible.get(i);}
+                public long getItemId(int i){return i;}
+                public View getView(int i,View recycled,ViewGroup parent){
+                    String key=getItem(i);
+                    LinearLayout card=group(null,true,0,0,0);
+                    card.setLayoutParams(new AbsListView.LayoutParams(-1,px(202)));
+                    card.setBackground(box(surface));pad(card,12,10);
+                    LinearLayout top=group(card,false,-1,108,0);
+                    sleeve(top,key,104);gap(top,12);
+                    label(top,counts.get(key)+(counts.get(key)==1?" track":" tracks"),15,MUTED,0,36,false);
+                    TextView name=label(card,categoryName(key,mode),18,key.equals(album)&&mode==albumMode?accent:TEXT,-1,52,true);
+                    name.setSingleLine(false);name.setMaxLines(2);
+                    label(card,subtitle(key,mode),14,MUTED,-1,21,false);
+                    return card;
+                }
+            };
+            tiles.setAdapter(adapter);
+            Runnable reload=()->{
+                visible.clear();
+                String q=shelfQuery[mode].toLowerCase(Locale.ROOT);
+                for(String key:keys)if(key.replace('_',' ').toLowerCase(Locale.ROOT).contains(q))visible.add(key);
+                find.setText(q.isEmpty()?"Search library":shelfQuery[mode]);
+                counter.setText(visible.isEmpty()?"No matches. Clear the search or choose another category.":visible.size()+" results");
+                String anchor=shelfKey[mode];
+                adapter.notifyDataSetChanged();
+                if(visible.isEmpty()){find.requestFocus();return;}
+                int pos=Math.max(0,visible.indexOf(anchor));
+                tiles.setFocusableInTouchMode(true);tiles.requestFocus();tiles.setSelectionFromTop(pos,visible.contains(anchor)?shelfTop[mode]:0);
+            };
+            tiles.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
+                public void onNothingSelected(AdapterView<?> a){}
+                public void onItemSelected(AdapterView<?> a,View v,int i,long id){
+                    if(i<0||i>=visible.size())return;
+                    String key=visible.get(i);shelfKey[mode]=key;shelfTop[mode]=v==null?0:v.getTop();
+                    counter.setText(mode==0?key.replaceFirst("^Music/",""):key.replace("\n","  ·  "));
+                }
+            });
+            tiles.setOnItemClickListener((a,v,i,id)->{
+                String key=visible.get(i);shelfKey[mode]=key;
+                if(!key.equals(album)||albumMode!=mode||!musicQuery.isEmpty())offset=0;
+                albumMode=mode;album=key;likedOnly=false;musicQuery="";returnToShelf=true;
+                d.dismiss();music();
+            });
+            find.setOnClickListener(v->{
+                EditText input=new EditText(Cinema.this);input.setSingleLine();input.setHint("Name or path");
+                input.setText(shelfQuery[mode]);input.selectAll();
+                new AlertDialog.Builder(Cinema.this).setTitle("Search "+modes[mode]).setView(input)
+                    .setPositiveButton("Search",(x,y)->{shelfQuery[mode]=input.getText().toString().trim();reload.run();})
+                    .setNeutralButton("Clear",(x,y)->{shelfQuery[mode]="";reload.run();})
+                    .setNegativeButton("Cancel",null).show();
+            });
+            d.setOnKeyListener((dialog,key,event)->{
+                if(key==KeyEvent.KEYCODE_MENU){
+                    if(event.getAction()==KeyEvent.ACTION_DOWN&&event.getRepeatCount()==0)find.performClick();
+                    return true;
+                }
+                if(key==KeyEvent.KEYCODE_MEDIA_FAST_FORWARD||key==KeyEvent.KEYCODE_MEDIA_REWIND){
+                    if(event.getAction()==KeyEvent.ACTION_DOWN&&!visible.isEmpty()){
+                        int delta=key==KeyEvent.KEYCODE_MEDIA_FAST_FORWARD?10:-10;
+                        int pos=Math.max(0,visible.indexOf(shelfKey[mode]));
+                        tiles.requestFocus();tiles.setSelection(Math.max(0,Math.min(visible.size()-1,pos+delta)));
+                    }
+                    return true;
+                }
+                return false;
+            });
+            d.setOnDismissListener(x->{if(browserDialog==d)browserDialog=null;});
+            d.setContentView(sheet);d.show();reload.run();
+        }
+
         void collection(LinearLayout bin,String title,String path,boolean liked){
             boolean selected=liked==likedOnly&&path.equals(album);
             TextView v=label(bin,title,16,selected?accent:TEXT,-1,44,true);pad(v,10,0);
             if(selected){chosenFolder=v;v.setBackground(box(0xff1c2827));}
-            action(v,title,()->{offset=0;album=path;likedOnly=liked;musicQuery="";music();});
+            action(v,title,()->{offset=0;returnToShelf=false;album=path;likedOnly=liked;musicQuery="";music();});
         }
         void choose(int pos,boolean shuffle){
             if(list.isEmpty())return;
@@ -1046,9 +1186,9 @@ public final class Cinema extends Activity {
 
         void build(){
             for(Film t:library.songs){
-                groups.put(t.folder,groups.getOrDefault(t.folder,0)+1);
-                if((!likedOnly||t.saved)&&(album.isEmpty()||album.equals(t.folder))&&
-                    (t.name+" "+t.folder).toLowerCase(Locale.ROOT).contains(musicQuery.toLowerCase(Locale.ROOT)))list.add(t);
+
+                if((!likedOnly||t.saved)&&(album.isEmpty()||album.equals(category(t,albumMode)))&&
+                    (t.name+" "+t.folder+" "+t.artist+" "+t.record+" "+t.genre).toLowerCase(Locale.ROOT).contains(musicQuery.toLowerCase(Locale.ROOT)))list.add(t);
             }
             panel.setBackgroundColor(base);
             libraryHeader("Music",0);
@@ -1057,21 +1197,12 @@ public final class Cinema extends Activity {
             LinearLayout bin=scroll(body,230,-2,0);bin.setBackground(box(surface));pad(bin,14,12);
             label(bin,"▥  Library",22,TEXT,-1,40,true);
             collection(bin,"◉   All tracks","",false);collection(bin,"♡   Liked songs","",true);
-            label(bin,"F O L D E R S",12,MUTED,-1,36,true);
-            for(String g:groups.keySet()){
-                String shortName=clean(g);
-                LinearLayout item=group(bin,false,-1,58,0);pad(item,6,0);
-                sleeve(item,g,36);gap(item,9);
-                LinearLayout lines=group(item,true,0,-2,1);
-                boolean selected=g.equals(album);
-                if(selected){chosenFolder=item;item.setBackground(box(0xff1c2827));}
-                TextView folderName=label(lines,shortName,15,selected?accent:TEXT,-1,21,true);
-                folderName.setEllipsize(android.text.TextUtils.TruncateAt.MARQUEE);
-                folderName.setMarqueeRepeatLimit(-1);
-                label(lines,groups.get(g)+(groups.get(g)==1?" track":" tracks"),13,MUTED,-1,18,false);
-                action(item,g,()->{offset=0;album=g;likedOnly=false;musicQuery="";music();});
-                View.OnFocusChangeListener highlight=item.getOnFocusChangeListener();
-                item.setOnFocusChangeListener((view,on)->{highlight.onFocusChange(view,on);folderName.setSelected(on);});
+            label(bin,"B R O W S E",12,MUTED,-1,36,true);
+            for(int i=0;i<modes.length;i++){
+                final int mode=i;
+                TextView v=label(bin,modes[i],17,TEXT,-1,48,true);pad(v,10,0);
+                action(v,modes[i],()->browse(mode));
+                if(!album.isEmpty()&&i==albumMode){chosenFolder=v;v.setTextColor(accent);v.setBackground(box(0xff1c2827));}
             }
             gap(body,10);
             LinearLayout center=group(body,true,0,-1,1);center.setBackground(box(surface));
@@ -1092,7 +1223,7 @@ public final class Cinema extends Activity {
             TextView search=control(tools,musicQuery.isEmpty()?"Search songs or folders":musicQuery,"Search music",332,this::searchSongs);
             search.setBackground(box(0xff233043));search.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,px(15));
             search.setTextColor(MUTED);search.setGravity(Gravity.CENTER_VERTICAL);pad(search,16,0);
-            control(tools,"↻","Refresh",50,()->{Hub h=hub;run("Finding songs…",()->new Library(h),l->{library=l;offset=0;music();},Cinema.this::logout);});
+            control(tools,"↻","Refresh",50,()->{Hub h=hub;run("Finding songs…",()->new Library(h),l->{library=l;music();},Cinema.this::logout);});
             LinearLayout tracks=scroll(center,-1,0,1);pad(tracks,9,0);
             if(list.isEmpty()){
                 TextView empty=label(tracks,library.songs.isEmpty()?"Add songs to Music inside your linked Cinema folder, then refresh.":"No matches. Select All tracks to reset.",16,MUTED,-1,70,false);
@@ -2143,7 +2274,7 @@ private Showcase lounge;
         if(page==PREPARE){details();return;}
         if(menu!=null){closeMenu();return;}
         if(page==NEXT||(page==DETAIL&&selected!=null&&showingSettings)){details();return;}
-        if(page==MUSIC){if(status==null)music();else grid();return;}
+        if(page==MUSIC){if(status==null)music();else if(returnToShelf&&musicDesk!=null){returnToShelf=false;musicDesk.browse(albumMode);}else grid();return;}
         if(page==CAST){endCast();return;}
         if(page==PHONE){cancelPhone();return;}
         if(page==PLAYER){if(!player.dismissControls())player.finish(false);return;}
@@ -2203,5 +2334,5 @@ private Showcase lounge;
     public void onUserInteraction(){super.onUserInteraction();lastInput=SystemClock.elapsedRealtime();}
     protected void onPause(){if(lounge!=null)lounge.endTrailer();if(lounge!=null&&preview!=null)preview.close();if(page==PREPARE)details();browser.removeCallbacks(activityPulse);paused=true;pauseAudio();if(page==NEXT)details();if(page==CAST)endCast();if(pending!=null)cancelPhone();browser.removeCallbacks(poll);if(player!=null)player.finish(false);super.onPause();}
     protected void onResume(){super.onResume();paused=false;browser.postDelayed(activityPulse,10000);if(updates!=null)updates.resume();schedulePoll();if(lounge!=null)browser.postDelayed(lounge.fetchArt,300);browser.postDelayed(fillPosters,300);}
-    protected void onDestroy(){stopAudio();if(preview!=null)preview.close();lounge=null;revision++;tasks.shutdown();images.shutdownNow();super.onDestroy();}
+    protected void onDestroy(){if(browserDialog!=null)browserDialog.dismiss();stopAudio();if(preview!=null)preview.close();lounge=null;revision++;tasks.shutdown();images.shutdownNow();super.onDestroy();}
 }

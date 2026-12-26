@@ -4,7 +4,7 @@ import org.json.*;
 
 final class Library {
     static final class Film {
-        final String name,source,folder,key,note,format;
+        final String name,source,folder,key,note,format,artist,record,genre;
         final long id,size;
         final boolean cover,compatible;
         boolean saved;
@@ -12,6 +12,10 @@ final class Library {
         int position,duration;
         Film(JSONObject data,String src,String group)throws Exception{
             String file=data.getString("name");
+            JSONObject tags=data.optJSONObject("tags");
+            artist=tags==null?"":tags.optString("artist","");
+            record=tags==null?"":tags.optString("album","");
+            genre=tags==null?"":tags.optString("genre","");
             format=file.substring(file.lastIndexOf('.')+1).toUpperCase(Locale.ROOT);
             name=file.substring(0,file.lastIndexOf('.')).replace('_',' ').replace('.',' ');
             id=data.getLong("id");size=data.getLong("size");
