@@ -58,3 +58,20 @@ jobs:
           name: windows-preview
           path: releases/*-Windows.zip
           if-no-files-found: error
+  tv-playback:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Test TV read-ahead and remote seeking
+        run: |
+          out="$RUNNER_TEMP/tv-tests"
+          javac -d "$out" tv/ReadAhead.java tv/SeekRamp.java tests/ReadAheadTest.java tests/SeekRampTest.java
+          java -ea -cp "$out" local.hostia.tv.ReadAheadTest
+          java -ea -cp "$out" local.hostia.tv.SeekRampTest
