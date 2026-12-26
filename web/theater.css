@@ -197,3 +197,5 @@
 
 .theater .filmstrip{grid-auto-flow:row;grid-template-columns:repeat(auto-fill,minmax(min(232px,100%),1fr));gap:20px 14px;overflow:visible;scroll-snap-type:none}
 @media(max-width:540px){.theater .filmstrip{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 8px}}
+
+.theater .converting{padding:16px;color:#d6fff1}.theater .converting progress{display:block;width:100%;margin-top:10px;accent-color:#87f1cc}

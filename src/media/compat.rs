@@ -1,7 +1,65 @@
 //! Only indexed, owner-linked files enter the local decoder. Never pass a client path or URL.
 use super::*;
 use std::process::{Command,Stdio};
-static JOB:Mutex<Option<i64>>=Mutex::new(None);
+static JOB:Mutex<Option<(i64,Option<u8>)>>=Mutex::new(None);
+
+// Read only timing fields. Never forward decoder diagnostics or input metadata.
+#[derive(Default)]
+struct Meter { duration_us: f64, percent: Option<u8> }
+impl Meter {
+    fn line(&mut self, line:&str) {
+        if let Some(clock)=line.strip_prefix("  Duration: ").and_then(|s|s.split_once(',').map(|v|v.0)){
+            let mut parts=clock.split(':').filter_map(|s|s.parse::<f64>().ok());
+            if let (Some(h),Some(m),Some(s))=(parts.next(),parts.next(),parts.next()){
+                let us=(3600.*h+60.*m+s)*1e6;
+                if self.duration_us==0. && us.is_finite() && us>0. {
+                    self.duration_us=us;self.percent=Some(0);
+                }
+            }
+        }else if let Some(us)=line.strip_prefix("out_time_us=").and_then(|s|s.parse::<u64>().ok()){
+            if self.duration_us>0. {
+                let value=(us as f64*100./self.duration_us).min(99.) as u8;
+                self.percent=Some(value.max(self.percent.unwrap_or(0)));
+            }
+        }
+    }
+}
+fn monitor(input:std::process::ChildStderr,id:i64) {
+    use std::io::{BufRead,BufReader,Read};
+    let mut reader=BufReader::new(input);
+    let mut meter=Meter::default();
+    let mut bytes=Vec::new();
+    loop {
+        bytes.clear();
+        if !matches!(reader.by_ref().take(4096).read_until(b'\n',&mut bytes),Ok(n) if n>0){break}
+        let old=meter.percent;
+        if let Ok(line)=std::str::from_utf8(&bytes){meter.line(line.trim_end());}
+        if meter.percent!=old {
+            if let Ok(mut slot)=JOB.lock(){
+                if let Some((active,percent))=slot.as_mut(){
+                    if *active==id{*percent=meter.percent;}
+                }
+            }
+        }
+    }
+}
+pub fn progress(id:i64)->(bool,Option<u8>){
+    match JOB.lock().ok().and_then(|v|*v){
+        Some((active,percent)) if active==id=>(false,percent),
+        Some(_)=>(true,None),
+        None=>(false,None)
+    }
+}
+#[test]
+fn conversion_meter(){
+    let mut m=Meter::default();
+    m.line("  Duration: N/A, start: 0");
+    m.line("out_time_us=5000000");assert_eq!(m.percent,None);
+    m.line("  Duration: 00:01:40.00, start: 0");
+    m.line("out_time_us=50000000");assert_eq!(m.percent,Some(50));
+    m.line("out_time_us=100");assert_eq!(m.percent,Some(50));
+    m.line("out_time_us=110000000");assert_eq!(m.percent,Some(99));
+}
 static FAILED:Mutex<Option<(i64,Instant)>>=Mutex::new(None);
 const OFF:Failure=(StatusCode::CONFLICT,"Turn on Compatible playback in Cinema → Manage video folder on the hub.");
 const ERROR:Failure=(StatusCode::UNPROCESSABLE_ENTITY,"Preparation failed. Check FFmpeg with fd input, codecs and disk space on the hub.");
@@ -83,14 +141,16 @@ fn convert(p:&Principal,id:i64,temp:&Path)->Result<(),Failure>{
         use std::os::windows::process::CommandExt;
         cmd.creation_flags(0x08000000);
     }
-    let mut child=cmd.current_dir(&dir).stdin(Stdio::from(input(p,id)?)).stdout(Stdio::null()).stderr(Stdio::null())
-        .args(["-nostdin","-hide_banner","-loglevel","error","-n","-protocol_whitelist","fd",
+    let mut child=cmd.current_dir(&dir).stdin(Stdio::from(input(p,id)?)).stdout(Stdio::null()).stderr(Stdio::piped())
+        .args(["-nostdin","-hide_banner","-loglevel","info","-nostats","-progress","pipe:2","-n","-protocol_whitelist","fd",
             "-format_whitelist","avi,matroska,webm,mov,mp4,m4a,3gp,3g2,mj2,mpeg,mpegts,flv,asf,ogg",
             "-threads","3","-i","fd:","-map","0:V:0","-map","0:a:0?","-map","0:a:1?","-map","0:a:2?","-map","0:a:3?",
             "-map_metadata","-1","-map_chapters","-1","-vf","scale=w='min(1920,iw)':h='min(1080,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2",
             "-c:v","libx264","-preset","veryfast","-threads","4","-crf","19","-pix_fmt","yuv420p",
             "-maxrate","6M","-bufsize","12M","-c:a","aac","-ac","2","-ar","48000","-b:a","160k",
             "-movflags","+faststart","-f","mp4"]).arg(temp).spawn().map_err(|_|ERROR)?;
+    let pipe=child.stderr.take().ok_or(ERROR)?;
+    let reader=std::thread::spawn(move||monitor(pipe,id));
     let start=Instant::now();
     loop{
         if start.elapsed()>Duration::from_secs(7200)||!enabled()||entry(p,id,false).is_err()||
@@ -103,6 +163,7 @@ fn convert(p:&Principal,id:i64,temp:&Path)->Result<(),Failure>{
             _=>return Err(ERROR)
         }
     }
+    let _=reader.join();
     let _guard=JOB.lock().map_err(|_|INTERNAL)?;
     input(p,id)?;
     if !checked(temp).is_some_and(|(_,_,n)|n>0&&n<=LIMIT as i64){return Err(ERROR)}
@@ -115,7 +176,7 @@ pub fn prepare(p:Principal,id:i64)->Result<Option<i64>,Failure>{
     if job.is_some(){return Ok(None)}
     if FAILED.lock().map_err(|_|INTERNAL)?.is_some_and(|(i,t)|i==id&&t.elapsed()<Duration::from_secs(60)){return Err(ERROR)}
     let temp=folder()?.join(format!("{id}.partial"));
-    *job=Some(id);
+    *job=Some((id,None));
     std::thread::spawn(move||{
         if convert(&p,id,&temp).is_err(){
             let _=fs::remove_file(temp);

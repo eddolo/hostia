@@ -433,7 +433,13 @@ public final class Cinema extends Activity {
                             Film choice=(Film)cards.getSelectedItem();
                             if(choice!=null)retain=choice.key;
                         }
+                        View focused=getCurrentFocus();
                         library=updated;grid();
+                        if(focused instanceof Category){
+                            ArrayList<View> matches=new ArrayList<>();
+                            getWindow().getDecorView().findViewsWithText(matches,((Category)focused).getText(),View.FIND_VIEWS_WITH_TEXT);
+                            for(View v:matches)if(v instanceof Category){v.requestFocus();break;}
+                        }
                     }else schedulePoll();
                 });
             });
@@ -835,6 +841,37 @@ public final class Cinema extends Activity {
         if(!readySong){if(!playlist.isEmpty())tune(at);return;}
         if(radio.isPlaying())pauseAudio();else{startSong=true;radio.start();updateAudio();}
     }
+    // Draw from the actual focus state, including after a surface or window change.
+    private final class Category extends TextView {
+        final boolean active;
+        final Paint ink=new Paint(Paint.ANTI_ALIAS_FLAG);
+        Category(String name,int font,boolean active,Runnable open){
+            super(Cinema.this);this.active=active;
+            setText(name);setTextSize(font);setTypeface(Typeface.DEFAULT_BOLD);
+            setMaxLines(1);setGravity(Gravity.CENTER);setFocusable(true);
+            if(android.os.Build.VERSION.SDK_INT>=26)setDefaultFocusHighlightEnabled(false);
+            setOnClickListener(v->open.run());
+            setTextColor(new android.content.res.ColorStateList(
+                new int[][]{{android.R.attr.state_focused},{}},new int[]{Color.WHITE,active?MINT:TEXT}));
+        }
+        protected void onFocusChanged(boolean focused,int direction,android.graphics.Rect old){
+            super.onFocusChanged(focused,direction,old);
+            invalidate();
+        }
+        public void draw(Canvas c){
+            int saved=c.save();
+            super.draw(c);
+            c.restoreToCount(saved);
+            if(!isFocused()&&!active)return;
+            saved=c.save();
+            c.translate(getScrollX(),getScrollY());
+            int h=getHeight(),w=getWidth();
+            ink.setColor(isFocused()?Color.WHITE:MINT);
+            c.drawRoundRect(dp(3),h-dp(isFocused()?5:2),w-dp(3),h,dp(2),dp(2),ink);
+            if(isFocused())c.drawCircle(w/2f,dp(4),dp(3),ink);
+            c.restoreToCount(saved);
+        }
+    }
     private TextView libraryHeader(String selectedTab,int existingPadding){
         LinearLayout top=row();
         int width=getResources().getConfiguration().screenWidthDp;
@@ -851,19 +888,8 @@ public final class Cinema extends Activity {
         TextView home=null;
         for(int i=0;i<titles.length;i++){
             if(i==5)top.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));
-            TextView tab=text(titles[i],font,TEXT);tab.setTypeface(Typeface.DEFAULT_BOLD);
-            tab.setGravity(Gravity.CENTER);tab.setSingleLine();tab.setFocusable(true);
+            TextView tab=new Category(titles[i],font,selectedTab.equals(titles[i]),open[i]);
             if(i==0)home=tab;
-            Runnable target=open[i];
-            tab.setOnClickListener(v->target.run());
-            tab.setOnFocusChangeListener((v,on)->{
-                GradientDrawable outline=box(0x1894f4d4);outline.setStroke(dp(2),MINT);
-                v.setForeground(on?outline:null);
-            });
-            if(selectedTab.equals(titles[i])){
-                tab.setTextColor(MINT);
-                tab.setBackground(new InsetDrawable(box(MINT),0,dp(font+19),0,0));
-            }
             tab.setPadding(dp(font*2/3),0,dp(font*2/3),0);
             top.addView(tab,new LinearLayout.LayoutParams(-2,dp(font+22)));
         }
@@ -887,7 +913,7 @@ public final class Cinema extends Activity {
         final String heading=likedOnly?"Liked songs":album.isEmpty()?"All tracks":clean(album);
         final float unit=Math.min(getResources().getDisplayMetrics().widthPixels/1280f,
                 getResources().getDisplayMetrics().heightPixels/690f);
-        LinearLayout queue,now,dock;
+        LinearLayout now;
         View chosenFolder;
         TextView play,elapsed,duration;
         Timeline progress;
@@ -1077,20 +1103,19 @@ public final class Cinema extends Activity {
             for(int i=offset;i<Math.min(offset+40,list.size());i++)song(tracks,i);
             if(offset+40<list.size())control(tracks,"More songs","More songs",-1,()->{offset+=40;music();});
             gap(body,10);
-            LinearLayout side=group(body,true,268,-1,0);side.setBackground(box(surface));pad(side,16,8);
-            label(side,"Now playing",18,TEXT,-1,46,true);
-            now=group(side,true,-1,-2,0);
-            label(side,"Up next",18,TEXT,-1,48,true);
-            queue=scroll(side,-1,0,1);
-            footer();
+            LinearLayout side=group(body,true,348,-1,0);side.setBackground(box(surface));pad(side,18,8);
+            label(side,"Now playing",19,TEXT,-1,44,true);
+            now=group(side,true,-1,-2,0);now.setGravity(Gravity.CENTER_HORIZONTAL);
+            playerControls(side);
             updateAudio();
             View first=list.isEmpty()?start:entries.get(list.get(offset).key);
             first.setFocusableInTouchMode(true);first.requestFocus();
         }
-        void footer(){
-            LinearLayout bottom=group(panel,false,-1,88,0);bottom.setBackgroundColor(0xff080b0e);pad(bottom,26,5);
-            dock=group(bottom,false,0,-1,1);
-            LinearLayout mid=group(bottom,true,620,-2,0);
+        void playerControls(LinearLayout mid){
+            LinearLayout bar=group(mid,false,-1,40,0);
+            elapsed=label(bar,"0:00",14,MUTED,54,32,false);
+            progress=add(bar,new Timeline(),0,36,1);
+            duration=label(bar,"0:00",14,MUTED,54,32,false);duration.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);
             LinearLayout keys=group(mid,false,-1,46,0);keys.setGravity(Gravity.CENTER);
 
             control(keys,"|◀","Previous",50,()->tune(at-1));
@@ -1101,15 +1126,19 @@ public final class Cinema extends Activity {
             repeat.setOnClickListener(v->{repeatSong=!repeatSong;if(readySong)radio.setLooping(repeatSong);repeat.setTextColor(repeatSong?accent:TEXT);});
             control(keys,"□","Stop",45,()->{stopAudio();playlist.clear();at=0;musicError="";updateAudio();});
 
-            LinearLayout bar=group(mid,false,-1,28,0);
-            elapsed=label(bar,"0:00",13,MUTED,60,28,false);
-            progress=add(bar,new Timeline(),0,31,1);
-            duration=label(bar,"0:00",13,MUTED,60,28,false);duration.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);
-            LinearLayout levels=group(bottom,false,0,-1,1);levels.setGravity(Gravity.CENTER_VERTICAL|Gravity.END);
+            LinearLayout levels=group(mid,false,-1,48,0);levels.setGravity(Gravity.CENTER);
             control(levels,"−","Volume down",40,()->changeVolume(-.1f));
             status=label(levels,"100%",15,TEXT,56,42,false);status.setGravity(Gravity.CENTER);
             control(levels,"+","Volume up",40,()->changeVolume(.1f));
-            control(levels,"≡","Queue",48,()->{if(queue.getChildCount()>0)queue.getChildAt(0).requestFocus();});
+            control(levels,"Queue","Queue",96,this::showQueue);
+        }
+        void showQueue(){
+            if(playlist.isEmpty()){Toast.makeText(Cinema.this,"Choose a track first",Toast.LENGTH_SHORT).show();return;}
+            String[] names=new String[playlist.size()];
+            for(int i=0;i<names.length;i++)names[i]=(i==at?"▶  ":"")+playlist.get(i).name;
+            new AlertDialog.Builder(Cinema.this).setTitle("Play queue")
+                .setSingleChoiceItems(names,at,(dialog,n)->{dialog.dismiss();tune(n);})
+                .setNegativeButton("Close",null).show();
         }
         void changeVolume(float delta){
             songVolume=Math.max(0,Math.min(1,songVolume+delta));
@@ -1152,7 +1181,7 @@ public final class Cinema extends Activity {
                     }
                     return true;
                 }
-                if(key==KeyEvent.KEYCODE_DPAD_UP){play.requestFocus();return true;}
+                if(key==KeyEvent.KEYCODE_DPAD_DOWN){play.requestFocus();return true;}
                 return super.onKeyDown(key,e);
             }
             protected void onDraw(Canvas c){
@@ -1178,21 +1207,16 @@ public final class Cinema extends Activity {
             if(cursor==at&&displayed==t)return;
             displayed=t;cursor=at;
             if(musicError.isEmpty())message.setVisibility(View.GONE);
-            now.removeAllViews();dock.removeAllViews();queue.removeAllViews();
-            sleeve(now,t==null?"Hostia":t.name,236);
+            now.removeAllViews();
+            sleeve(now,t==null?"Hostia":t.name,284);
             label(now,t==null?"Choose a song":t.name,21,TEXT,-1,40,true);
             label(now,t==null?"Your queue starts here":clean(t.folder),15,MUTED,-1,20,false);
-            if(t!=null)track(dock,t,49);else label(dock,"Ready to play",16,TEXT,-1,42,true);
+
             for(Map.Entry<String,LinearLayout> pair:entries.entrySet()){
                 boolean on=t!=null&&pair.getKey().equals(t.key);
                 LinearLayout row=pair.getValue();
                 row.setBackground(box(on?0xff1c2827:surface));
                 songTitles.get(pair.getKey()).setTextColor(on?accent:TEXT);
-            }
-            for(int i=at+1;i<Math.min(playlist.size(),at+51);i++){
-                int index=i;Film next=playlist.get(i);
-                LinearLayout q=group(queue,false,-1,58,0);track(q,next,40);
-                action(q,"Play "+next.name,()->{play.requestFocus();tune(index);});
             }
         }
     }
@@ -1257,17 +1281,9 @@ private Showcase lounge;
             return nav(row,label,click,false);
         }
         TextView nav(LinearLayout row,String label,Runnable click,boolean activeTab){
-            TextView t=button(row,label,click);
-            t.setTextSize(wide<960?13:17);t.setSingleLine();t.setTypeface(Typeface.DEFAULT_BOLD);
-            t.setPadding(dp(wide<960?7:12),dp(6),dp(wide<960?7:12),dp(6));
-            View.OnFocusChangeListener highlight=(v,on)->{
-                t.setTextColor(on?Color.WHITE:activeTab?MINT:TEXT);
-                t.setBackground(new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT),new android.graphics.drawable.ColorDrawable(on?Color.WHITE:activeTab?MINT:0)}));
-                ((android.graphics.drawable.LayerDrawable)t.getBackground()).setLayerHeight(1,dp(3));
-                ((android.graphics.drawable.LayerDrawable)t.getBackground()).setLayerGravity(1,Gravity.BOTTOM);
-            };
-            t.setOnFocusChangeListener(highlight);
-            highlight.onFocusChange(t,false);
+            TextView t=new Category(label,wide<960?13:17,activeTab,click);
+            t.setPadding(dp(wide<960?7:12),0,dp(wide<960?7:12),0);
+            row.addView(t,new LinearLayout.LayoutParams(-2,dp(wide<960?37:43)));
             return t;
         }
         void shade(GradientDrawable.Orientation o,int... colors){
@@ -2059,10 +2075,16 @@ private Showcase lounge;
         layout(PREPARE,"Preparing compatible playback");
         line(f.name,20,MINT);
         line("Your hub is preparing this video. The first play may take several minutes. You can return to Cinema while it finishes.",16,TEXT);
+        ProgressBar meter=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+        meter.setMax(100);meter.setIndeterminate(true);
+        meter.setProgressTintList(android.content.res.ColorStateList.valueOf(MINT));
+        meter.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(MINT));
+        panel.addView(meter,new LinearLayout.LayoutParams(-1,dp(23)));
+        TextView state=text("Checking the hub…",18,MINT);panel.addView(state);
         button(row(),"Back to details",this::details).requestFocus();
-        checkPrepared(hub,f,pos,together,revision);
+        checkPrepared(hub,f,pos,together,revision,meter,state,SystemClock.elapsedRealtime());
     }
-    private void checkPrepared(Hub h,Film f,int pos,boolean together,int id){
+    private void checkPrepared(Hub h,Film f,int pos,boolean together,int id,ProgressBar meter,TextView state,long started){
         if(id!=revision||paused||page!=PREPARE||h!=hub)return;
         tasks.execute(()->{
             try{
@@ -2071,7 +2093,16 @@ private Showcase lounge;
                 if(!key.isEmpty()&&(!key.matches("[0-9a-f]{64}")||size<=0))throw new java.io.IOException();
                 runOnUiThread(()->{
                     if(id!=revision||paused||h!=hub)return;
-                    if(key.isEmpty())browser.postDelayed(()->checkPrepared(h,f,pos,together,id),2500);
+                    if(key.isEmpty()){
+                        int percent=result.optInt("percent",-1);
+                        boolean waiting=result.optBoolean("waiting",false);
+                        meter.setIndeterminate(waiting||percent<0);
+                        if(!meter.isIndeterminate())meter.setProgress(percent,true);
+                        long seconds=(SystemClock.elapsedRealtime()-started)/1000;
+                        state.setText((waiting?"Waiting for the hub":percent<0?"Preparing video":percent>=99?"Finishing video   ·   99%":"Converting   ·   "+percent+"%")
+                            +String.format(Locale.ROOT,"     ·     %d:%02d elapsed",seconds/60,seconds%60));
+                        browser.postDelayed(()->checkPrepared(h,f,pos,together,id,meter,state,started),1500);
+                    }
                     else openScreen(h,f,key,size,pos,together,true);
                 });
             }catch(Exception e){runOnUiThread(()->{

@@ -1,5 +1,9 @@
 # Release history
 
+## Hub 0.54.0 and TV 0.1.20
+
+Video preparation reports queue status and conversion progress. TV Music puts the player on the right and the queue behind a button. A white underline and dot show remote focus across categories.
+
 ## TV 0.1.19
 
 Home and Details scroll through one continuous list. Short sections take only the rows they need.

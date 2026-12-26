@@ -188,19 +188,22 @@ pub async fn open(State(h):State<Shared>,headers:HeaderMap,Json(movie):Json<Movi
     Ok(Json(key))
 }
 #[derive(Serialize)]
-pub struct Prepared {size:i64,key:String}
+pub struct Prepared {size:i64,key:String,waiting:bool,percent:Option<u8>}
 pub async fn compatible(State(h):State<Shared>,headers:HeaderMap,Json(movie):Json<Movie>)->Result<Json<Prepared>,Failure>{
     if !matches!(movie.source,Source::Disk){return Err(MISSING)}
     let p=principal(&h,&headers)?;
     let id=movie.id;
     let size=tokio::task::spawn_blocking(move||media::compat::prepare(p,id)).await.map_err(|_|INTERNAL)??;
-    let Some(size)=size else{return Ok(Json(Prepared{size:0,key:String::new()}))};
+    let Some(size)=size else{
+        let (waiting,percent)=media::compat::progress(id);
+        return Ok(Json(Prepared{size:0,key:String::new(),waiting,percent}))
+    };
     let p=principal(&h,&headers)?;
     media::video(&p,id)?;
     let key=pairing::random(32);
     let mut sessions=h.sessions.lock().map_err(|_|INTERNAL)?;
     sessions.get_mut(token(&headers)).ok_or(FORBIDDEN)?.playback=Some(Playback{compatible:true,key:key.clone(),movie});
-    Ok(Json(Prepared{size,key}))
+    Ok(Json(Prepared{size,key,waiting:false,percent:Some(100)}))
 }
 pub async fn stop(State(h):State<Shared>,headers:HeaderMap,Path(key):Path<String>)->Result<StatusCode,Failure>{
     principal(&h,&headers)?;

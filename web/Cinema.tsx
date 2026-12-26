@@ -59,6 +59,7 @@ function Screening({auto,describe,queue,report,item,save,request,url,history,clo
    }).catch(()=>{last.current=-1;report("Could not sync playback. Check your connection and pause again.")})
  }
  const [error,fail]=useState(""),[ready,set]=useState(false);
+ const [conversion,progress]=useState<{waiting?:boolean,percent?:number|null}|null>(null);
  useEffect(()=>{if(ref.current)ref.current.playbackRate=party?1:speed},[speed,party,ready]);
  const [compat,fallback]=useState(!!item.compatible&&item.source==="disk"&&/\.(avi|flv|wmv|mpg|mpeg)$/i.test(item.name));
  const [start]=useState(history.get(item.key)?.seconds||0);
@@ -71,15 +72,16 @@ function Screening({auto,describe,queue,report,item,save,request,url,history,clo
    async function prepare(){
      const body={method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:item.id,source:item.source})};
      if(compat){
-       fail("Preparing compatible playback on your hub. The first play can take several minutes.");
+       fail("");progress({});
        while(!disposed){
          const result=await (await request("cinema/compatible",body)).json();
          if(result.key){key=result.key;break}
+         if(!disposed)progress(result);
          await new Promise(resolve=>setTimeout(resolve,2500))
        }
      }else key=await (await request("cinema",body)).json();
      if(disposed){release();return}
-     fail("");keyRef.current=key;
+     progress(null);fail("");keyRef.current=key;
      video.src=url+"/api/cinema/"+key;
      video.focus({preventScroll:true});
      video.scrollIntoView({block:"nearest"});
@@ -120,7 +122,10 @@ function Screening({auto,describe,queue,report,item,save,request,url,history,clo
    {editing&&<div className="editNote"><label>Description · visible to everyone with access<textarea maxLength={500} value={draft} onChange={e=>write(e.target.value)}/></label>
     <div className="cineBar"><button disabled={pending} onClick={commit}>Save description</button><button disabled={pending} onClick={()=>edit(false)}>Cancel</button></div></div>}
    {item.manage&&<Cover video={ref} existing={!!item.cover} path={coverPath(item)} title={item.title} request={request} onSave={save}/>}
-   {error?<p role="alert">{error}</p>:!ready?<p role="status">Opening video…</p>:start>0&&<button onClick={()=>{ref.current!.currentTime=0;history.delete(item.key)}}>Start over</button>}
+   {error?<p role="alert">{error}</p>:conversion?<div role="status" className="converting">
+    {conversion.waiting?"Waiting for the hub to finish another conversion":"Preparing compatible playback"} {conversion.percent!=null?conversion.percent+"%":""}
+    <progress aria-label="Video preparation" value={conversion.percent??undefined} max={100}/>
+   </div>:!ready?<p role="status">Opening video…</p>:start>0&&<button onClick={()=>{ref.current!.currentTime=0;history.delete(item.key)}}>Start over</button>}
  </div>
 }
 

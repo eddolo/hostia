@@ -2,9 +2,9 @@
 
 Self-host a personal media library, files and backups on Windows, Linux, Docker or Android. Hostia Cinema brings videos, music and watch parties to a browser or Fire TV.
 
-**Public alpha · Hub 0.53.0 · TV 0.1.19 · Cast Remote 0.2.1**
+**Public alpha · Hub 0.54.0 · TV 0.1.20 · Cast Remote 0.2.1**
 
-[Website](https://eddolo.github.io/hostia/) · [Hub downloads and checksums](https://github.com/eddolo/hostia/releases/tag/v0.53.0) · [Fire TV APK](https://eddolo.github.io/hostia/tv.apk) · [TV installation and Cast](https://eddolo.github.io/hostia/tv/) · [Offline guide](https://eddolo.github.io/hostia/guide.html)
+[Website](https://eddolo.github.io/hostia/) · [Hub downloads and checksums](https://github.com/eddolo/hostia/releases/tag/v0.54.0) · [Fire TV APK](https://eddolo.github.io/hostia/tv.apk) · [TV installation and Cast](https://eddolo.github.io/hostia/tv/) · [Offline guide](https://eddolo.github.io/hostia/guide.html)
 
 For Fire TV, enter **eddolo.github.io/hostia/tv.apk** in Downloader. Keep the app installed when updating. The Android hub APK runs a server and is a separate download.
 
@@ -12,7 +12,7 @@ For Fire TV, enter **eddolo.github.io/hostia/tv.apk** in Downloader. Keep the ap
 
 - Viewer invitations now default to single-use instant sign-in. Share the QR or link privately. It expires after five minutes.
 - Cast a Windows browser window or a single Chrome or Edge tab. Switch sources, check the preview and adjust audio sync from the TV remote.
-- [Cast Remote](https://github.com/eddolo/hostia/releases/download/v0.53.0/Hostia-Cast-Remote.zip) adds optional playback controls and a page pointer. For pages that ignore scripted input, the separate [Browser Input](https://eddolo.github.io/hostia/browser-input.html) extension uses Chromium debugging permission. Only use it on a trusted page. Install one extension at a time.
+- [Cast Remote](https://github.com/eddolo/hostia/releases/download/v0.54.0/Hostia-Cast-Remote.zip) adds optional playback controls and a page pointer. For pages that ignore scripted input, the separate [Browser Input](https://eddolo.github.io/hostia/browser-input.html) extension uses Chromium debugging permission. Only use it on a trusted page. Install one extension at a time.
 
 ### Cinema setup
 
@@ -47,7 +47,7 @@ Windows release builds install pinned dependencies under tools/browser. The TV-B
 | --- | --- |
 | Windows x64 | Extract the ZIP. For encryption, run `Protect Hostia.cmd` first. Use `Start Hardened.cmd` or `Start Hostia.cmd`. Keep the console open. The dashboard uses WebView2. |
 | Linux x86-64 or ARM64 | Extract the matching archive on a compatible Ubuntu 24.04 system. Run `./hostia-hub --protect` for encryption, then `./hostia-hub`. |
-| Docker on Linux amd64 | Run `docker load -i Hostia-0.53.0-Docker-amd64.tar.gz`. Save the supplied Compose file as `compose.yaml`. Run `docker compose run --rm hub --protect` for encryption and then `docker compose run --rm hub`. Preserve the named volume. |
+| Docker on Linux amd64 | Run `docker load -i Hostia-0.54.0-Docker-amd64.tar.gz`. Save the supplied Compose file as `compose.yaml`. Run `docker compose run --rm hub --protect` for encryption and then `docker compose run --rm hub`. Preserve the named volume. |
 | Android 7+ | Verify the APK, install it and create a storage phrase. Tap **Start hub** and **Open dashboard** on the phone. This is a separately signed preview. |
 
 1. Open http://127.0.0.1:47831 on the host. Use **Open dashboard** for first setup on Android. Choose a hub name and create the owner.
@@ -63,9 +63,9 @@ In the Windows desktop app or a browser on the hub PC, choose Stay signed in on 
 
 Instant access is the default for Viewer invitations in Browser pairing. Opening the QR or private link signs in the first browser as that Viewer. The link expires after five minutes or one use. Choose Password required for manual codes, Members and two-step accounts. Existing manual pairing and TV approval remain separate.
 
-## Hostia TV 0.1.19
+## Hostia TV 0.1.20
 
-Home scrolls continuously from Continue watching into All videos. Look for the mint H formed by two upright drives. Music matches the desktop view with folders on the left, songs in the middle, the queue on the right and playback along the bottom. Select the list-plus icon to play a song next.
+Home scrolls continuously from Continue watching into All videos. Look for the mint H formed by two upright drives. TV Music keeps playback in the right column. Choose Queue to see the play order. Select the list-plus icon to play a song next.
 
 Cinema Home and Details share a wide layout on desktop and TV. The mint underline marks Home even when you move to the videos. Open Details for Watchlist and nearby episodes. On a narrow screen, controls wrap to leave room for touch.
 
