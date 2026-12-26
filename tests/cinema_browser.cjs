@@ -72,6 +72,11 @@ async function run(){
    await btn('Close details').click();
   };
   await enter();
+  if(width===1280){
+   await require('./cast_static.cjs')(p,btn);
+   await p.goto('about:blank');
+   await enter();
+  }
   await play(first+'.mp4');
   assert.equal(await video.evaluate(v=>v.videoWidth/v.videoHeight),180/320);
   if(width===1280){

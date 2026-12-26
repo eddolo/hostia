@@ -12,7 +12,7 @@ For Fire TV, enter **eddolo.github.io/hostia/tv.apk** in Downloader. Keep the ap
 
 ### In development · 0.55.0
 
-TV 0.1.22 adds a Music grid for folders, artists, albums and genres. The hub reads embedded tags locally and shares those labels with authorised library viewers. TV 0.1.22 in testing measures the current audio queue during Cast so an earlier burst of sound cannot keep delaying new pictures after it has played. After updating, try Menu → Audio sync → Reset to automatic.
+TV 0.1.22 adds a Music grid for folders, artists, albums and genres. The hub reads embedded tags locally and shares those labels with authorised library viewers. Cast keeps sending audio over a still picture and switches to the new tab as soon as its first frame is ready. TV 0.1.22 measures the current audio queue during Cast so an earlier burst of sound cannot keep delaying new pictures after it has played. After updating, try Menu → Audio sync → Reset to automatic.
 
 On Windows, closing the dashboard hides it beside the clock. Click the Hostia H to reopen it or right-click to maximise, exit the dashboard alone or stop the matching hub after confirmation. Stop waits for active backup work. Finish transfers first.
 

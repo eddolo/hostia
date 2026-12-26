@@ -72,8 +72,7 @@ export function Cast({request}:{request:Request}){
    if(done||!active)return;
    const source=active;
    try{
-    const number=source.number;
-    const body=await source.packet();
+    const {number,body}=await source.packet();
     if(done)return;
     if(source===active&&source.valid()){
      sending=true;
@@ -107,7 +106,7 @@ export function Cast({request}:{request:Request}){
     }
     // One upload in flight. Skip stale pictures instead of queueing them.
     // When the tab is still, keep the audio and receiver lease moving.
-    if(active!==source||source.number!==number){void send();return}
+    if(active!==source||source.ready(number)||source.audioReady()){void send();return}
     const wake=()=>{source.wake=undefined;clearTimeout(timer);void send()};
     source.wake=wake;
     timer=window.setTimeout(wake,90);
@@ -136,7 +135,9 @@ export function Cast({request}:{request:Request}){
     const previous=active;
     active=next;pending=undefined;
     next.track.onended=stop.current;
-    if(previous){toggleRemote(false);previous.close()}
+    // A background tab may throttle the old still-frame timer. Transfer
+    // the idle sender now. An in-flight request picks up active on return.
+    if(previous){toggleRemote(false);previous.wake?.();previous.close()}
     shared(true);show("Sending the selected "+label+"…");
     if(!previous)void send();
    }catch{
@@ -199,12 +200,21 @@ class Source {
  private context?:AudioContext;
  private processor?:ScriptProcessorNode;
  private chunks:ArrayBuffer[]=[];
+ private encoded?:{number:number,blob:Blob};
+ private encoding?:Promise<void>;
+ private encodeFailed=false;
+ private flushAudio?:()=>void;
+ ready(sent:number){return !this.encoding&&this.number!==sent}
  private cancel?:()=>void;
  constructor(private stream:MediaStream,private kind:"window"|"browser"){this.track=stream.getVideoTracks()[0]}
  valid(){return !this.closed&&this.track.readyState==="live"&&!this.track.muted&&this.track.getSettings().displaySurface===this.kind}
+ // Three 512-sample blocks are 64 ms at 24 kHz. Dispatch before the
+ // five-block cap even if there is no new picture to wake the sender.
+ audioReady(){return this.chunks.length>=3}
  sound(){return this.context?.state==="running"&&!!this.processor}
  async open(audio:boolean){
-  const ctx=this.canvas.getContext("2d")!;
+  const ctx=this.canvas.getContext("2d");
+  if(!ctx||!("drawImage" in ctx))throw Error();
   const Processor=(window as Window & {MediaStreamTrackProcessor?:new(options:{track:MediaStreamTrack})=>{readable:ReadableStream<VideoFrame>}}).MediaStreamTrackProcessor;
   await new Promise<void>((resolve,reject)=>{
    const timeout=setTimeout(()=>reject(Error()),9000);
@@ -217,7 +227,7 @@ class Source {
     if(this.canvas.width!==width)this.canvas.width=width;
     if(this.canvas.height!==height)this.canvas.height=height;
     ctx.drawImage(image,0,0,this.canvas.width,this.canvas.height);
-    this.number++;this.wake?.();
+    this.number++;if(!this.encoding)this.wake?.();
     clearTimeout(timeout);resolve();
    };
    if(Processor){
@@ -254,22 +264,43 @@ class Source {
      const input=e.inputBuffer.getChannelData(0),pcm=new DataView(new ArrayBuffer(input.length*2));
      for(let i=0;i<input.length;i++)pcm.setInt16(i*2,Math.max(-1,Math.min(1,input[i]))*32767,true);
      if(this.chunks.length>=5)this.chunks.shift();
-     this.chunks.push(pcm.buffer)
+     this.chunks.push(pcm.buffer);
+     if(this.audioReady()){this.flushAudio?.();this.wake?.()}
     };
     source.connect(processor);processor.connect(context.destination);
     void context.resume().catch(()=>{})
    }catch{this.closeAudio()}
   }
  }
- async packet(){
+ // At most one JPEG conversion and one upload at a time. A background
+ // browser can postpone toBlob for a second. Send sound with the last
+ // picture from this source while waiting, without inflating the FPS count.
+ private async encode(){
   const jpeg=(quality:number)=>new Promise<Blob>((resolve,reject)=>this.canvas.toBlob(b=>b?resolve(b):reject(Error()),"image/jpeg",quality));
+  const number=this.number;
   let blob=await jpeg(.63);
   if(blob.size>500000)blob=await jpeg(.4);
-  if(!this.sound())return blob;
+  this.encoded={number,blob}
+ }
+ async packet(){
+  if(this.encodeFailed)throw Error();
+  if(!this.encoding&&this.number!==this.encoded?.number){
+   this.encoding=this.encode().catch(()=>{this.encodeFailed=true}).finally(()=>{this.encoding=undefined;this.wake?.()})
+  }
+  if(this.encoding){
+   if(!this.encoded||!this.sound())await this.encoding;
+   else if(!this.audioReady()){
+    const audio=new Promise<void>(resolve=>{this.flushAudio=resolve});
+    try{await Promise.race([this.encoding,audio])}finally{this.flushAudio=undefined}
+   }
+  }
+  if(!this.encoded||this.encodeFailed)throw Error();
+  const {number,blob}=this.encoded;
+  if(!this.sound())return {number,body:blob};
   const pcm=this.chunks.splice(0);
   const header=new DataView(new ArrayBuffer(8));
   header.setUint32(0,0x48544131);header.setUint32(4,pcm.reduce((n,b)=>n+b.byteLength,0));
-  return new Blob([header,...pcm,blob])
+  return {number,body:new Blob([header,...pcm,blob])}
  }
  private closeAudio(){
   if(this.processor){this.processor.onaudioprocess=null;this.processor.disconnect();this.processor=undefined}

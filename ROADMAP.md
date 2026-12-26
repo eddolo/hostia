@@ -10,6 +10,10 @@ The starting point is hub 0.54.0 and TV 0.1.20. A personal hub should survive an
 
 ## 0.55.0 development checks
 
+- [x] At 383d106 the [Windows, Linux and Java checks](https://github.com/eddolo/hostia/actions/runs/52015048428) and [both Mac previews](https://github.com/eddolo/hostia/actions/runs/52015051269) passed. Verified embedded album, album artist and genre tags on synthetic files, including an unchanged source hash.
+- [x] On API 28 x86_64, paired TV 0.1.20 and installed the signed 0.1.22 test build in place. The remembered viewer returned. Checked the Music grid with 24 tagged silent tracks and two untagged tracks. Back returned to Voyage 19. The genre counts were 24 Jazz and two unknown. An Edge tab switch reached the receiver, its 24 kHz audio track was active and the 50 ms picture delay appeared. The emulator had no audio output. Physical sync and throughput remain unverified.
+- [x] In the next Windows package rehearsal, [a delayed encoder test](tests/cast_static.cjs) verified audio during a frozen picture, switching and stopping. In Edge with a simulated receiver and a 950 ms delay every 40th encode, the sender packed 1,987 of 1,991 captured audio blocks across two tabs. This measures packet creation only. Rechecked browser parties, subtitles, conversion, Music, both upgrade paths, backup and Help.
+
 - [x] [Mac preview on Intel and Apple silicon](https://github.com/eddolo/hostia/actions/runs/52013552281) passed at c31859c with the new Drive recovery checks. The earlier source review mismatch was resolved by regenerating the guide review and checking a clean staged archive.
 - [x] Ran `tools/tidy-releases.ps1` against the Windows maintainer checkout at public hub 0.54.0 and TV 0.1.20. Verified the active Windows ZIP, host APK, TV APK and guide. A second pass found zero obsolete outputs. Include the same cleanup after publication.
 
@@ -45,14 +49,14 @@ The starting point is hub 0.54.0 and TV 0.1.20. A personal hub should survive an
 
 ## 1. Protect existing hubs
 
-- [ ] Upgrade disposable 0.54.0 hubs with encryption on and off. Check accounts, permissions, media links, watch progress and file hashes before and after restart.
-- [ ] Restore to a clean profile. Check damaged backups, wrong passphrases, insufficient space and interruption. Keep the working data intact on failure and document recovery.
+- [x] Upgrade disposable 0.54.0 hubs with encryption on and off. Check accounts, permissions, media links, watch progress and file hashes before and after restart.
+- [x] Restore to a clean profile. Check damaged backups, wrong passphrases, insufficient space and interruption. Keep the working data intact on failure and document recovery.
 - [ ] Verify account separation, linked-folder boundaries, lost-device revocation and expiry. Test TV, browser and local owner independently, including a hub restart.
 
 ## 2. Make the everyday workflows dependable
 
 - [ ] Complete first setup, connect a phone, approve or deny a TV, change sharing and session timers, update and recover using the interface. Check narrow and desktop layouts and offline Help.
-- [ ] Exercise Drive, Photos, Chat, Sites and Files with owner and guest accounts. Confirm what is private, shared or published and what changes when access is removed.
+- [x] Exercise Drive, Photos, Chat, Sites and Files with owner and guest accounts. Confirm what is private, shared or published and what changes when access is removed.
 - [ ] On browser and TV check folders, covers, subtitles, direct and converted video, seeking, resume, autoplay, music queue and focus after Back. Record physical Fire TV playback separately from emulator results.
 - [ ] Test Cast with tab switching, remote controls and audio sync. Check watch party join, reconnect and end.
 
