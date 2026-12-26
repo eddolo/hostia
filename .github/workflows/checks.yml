@@ -90,6 +90,14 @@ jobs:
           python tests/upgrade_windows.py $old $new --version $version --plain
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python tests/upgrade_windows.py $old $new --version $version
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check saved sign-ins across restarts in Edge
+        shell: pwsh
+        run: |
+          $version = (Get-Content desktop/tauri.conf.json -Raw | ConvertFrom-Json).version
+          node tests/owner_windows.cjs "extracted/Hostia-$version"
   tv-playback:
     runs-on: ubuntu-24.04
     timeout-minutes: 5

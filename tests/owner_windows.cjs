@@ -1,0 +1,122 @@
+// Run with Node 22 and Edge on a test PC. Supply the extracted portable folder.
+const {spawn}=require('node:child_process');
+const {once}=require('node:events');
+const fs=require('node:fs'), path=require('node:path'), os=require('node:os');
+const assert=require('node:assert/strict');
+const folder=path.resolve(process.argv[2]);
+const {chromium}=require(path.join(folder,'TV-Browser/node_modules/playwright-core'));
+const port=Number(process.argv[3]||47831);
+const base='http://127.0.0.1:'+port;
+const password='disposable-test-account';
+const profile=fs.mkdtempSync(path.join(os.tmpdir(),'hostia-signin-'));
+const env=Object.fromEntries(Object.entries(process.env).filter(([name])=>!/^HOSTIA_/i.test(name)));
+env.LOCALAPPDATA=profile;
+let hub,browser;
+async function start(){
+  hub=spawn(path.join(folder,'hostia-hub.exe'),[],{env,windowsHide:true});
+  const [line]=await Promise.race([once(hub.stdout,'data'), once(hub,'exit').then(()=>{throw Error('Test port unavailable')})]);
+  assert(String(line).includes(base));
+}
+async function stop(){
+  if(!hub||hub.exitCode!==null||hub.signalCode!==null)return;
+  const done=once(hub,'exit');
+  hub.kill();
+  await done;
+}
+const button=(page,name)=>page.getByRole('button',{name,exact:true});
+async function signIn(page,setup=false){
+  if(setup){
+    await page.getByPlaceholder('Home server').fill('Demo hub');
+    await button(page,'Continue').click();
+    await page.locator('[name=confirm]').fill(password);
+  }
+  await page.locator('[name=user]').fill('owner');
+  await page.locator('[name=password]').fill(password);
+  await page.locator('[name=stay]').check();
+  await button(page,setup?'Create hub':'Sign in').click();
+  await button(page,'Sign out').waitFor();
+}
+(async()=>{
+  assert.equal(process.platform,'win32');
+  await start();
+  browser=await chromium.launch({channel:'msedge'});
+  const page=await browser.newPage();
+  page.setDefaultTimeout(8500);
+  await page.goto(base);
+  await signIn(page,true);
+  await stop();
+  await start();
+  await page.reload();
+  await button(page,'Sign out').waitFor();
+  console.log('Saved owner returned after process restart');
+  let dropped=false;
+  await page.route('**/api/local-login',async route=>{
+    if(!dropped){dropped=true;await route.abort('connectionreset')}
+    else await route.continue();
+  });
+  await page.reload();
+  await button(page,'Sign out').waitFor();
+  assert(dropped);
+  console.log('Recovered after a dropped saved sign-in request');
+  await page.unroute('**/api/local-login');
+  let failures=0;
+  await page.route('**/api/local-login',async route=>{
+    failures++;
+    await route.abort('connectionreset');
+  });
+  await page.reload();
+  await button(page,'Sign in').waitFor({timeout:16000});
+  assert.equal(failures,4);
+  await page.unroute('**/api/local-login');
+  await page.reload();
+  await button(page,'Sign out').waitFor();
+  console.log('Retries bounded, reload recovered saved sign-in');
+  const second=await browser.newPage();
+  second.setDefaultTimeout(8500);
+  await second.goto(base);
+  await signIn(second);
+  await button(page,'Control Centre').click();
+  await button(page,'Settings').click();
+  page.once('dialog',d=>d.accept());
+  await button(page,'Forget all saved owner sign-ins').click();
+  await page.getByText('Saved sign-ins cleared.',{exact:false}).first().waitFor();
+  await button(second,'Sign in').waitFor();
+  await button(page,'Sign out').waitFor();
+  await stop();
+  await start();
+  for(const tab of [page,second]){
+    await tab.reload();
+    await button(tab,'Sign in').waitFor();
+  }
+  console.log('Forget all removed both profiles across restart');
+  await signIn(page);
+  await button(page,'Sign out').click();
+  await button(page,'Sign in').waitFor();
+  await page.reload();
+  await button(page,'Sign in').waitFor();
+  console.log('Explicit sign out survived reload');
+  await signIn(page);
+  await button(page,'Control Centre').click();
+  await button(page,'Settings').click();
+  await page.locator('.hubTimers select').first().selectOption('idle');
+  await button(page,'Save settings').click();
+  await page.locator('.hubTimers').getByText('Settings saved.',{exact:false}).waitFor();
+  await stop();
+  await start();
+  await page.reload();
+  await button(page,'Sign in').waitFor();
+  console.log('Timed sign-out cleared saved owner access');
+  await page.route('**/api/status',async route=>{
+    const response=await route.fetch();
+    await route.fulfill({response,json:{...await response.json(),version:'0.99.0-test'}});
+  });
+  await page.reload();
+  await page.locator('.waiting').filter({hasText:'hub 0.99.0-test differ'}).waitFor();
+  assert(!(await page.locator('.waiting').innerText()).includes('Hostia 0.46'));
+  console.log('Version mismatch identifies running hub');
+})().catch(e=>{console.error(e);process.exitCode=1}).finally(async()=>{
+  await browser?.close();
+  await stop();
+  if(path.dirname(profile)===path.resolve(os.tmpdir())&&path.basename(profile).startsWith('hostia-signin-'))
+    fs.rmSync(profile,{recursive:true,force:true,maxRetries:2});
+});

@@ -16,6 +16,7 @@ import "./alpha.css";
 type Hub={pairing:boolean,sharing:boolean,service:string,version:string,address:string,pid:number,platform:string,uptime:number,configured:boolean,profile:null|{user:string,name:string,role:string,storage:string}};
 const remote=location.protocol==="https:" && (/^\d+\.\d+\.\d+\.\d+$/.test(location.hostname)||location.hostname.startsWith("["));
 const url=remote?location.origin:"http://127.0.0.1:47831";
+const dashboardVersion="0.55.0";
 const duration=(s:number)=>[Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(n=>String(n).padStart(2,"0")).join(":");
 
 function App(){
@@ -28,7 +29,7 @@ function App(){
  const [step,setStep]=useState(1),[name,setName]=useState(""),[error,setError]=useState("");
  const [saving,setSaving]=useState(false),[checking,setChecking]=useState(false),[receipt,setReceipt]=useState("");
  const [copied,setCopied]=useState("");
- const tried=useRef(false),submitting=useRef(false);
+ const retries=useRef(0),tried=useRef(false),submitting=useRef(false);
  const local=!remote&&(location.origin===url||location.origin==="http://tauri.localhost")&&canRemember();
  const session=useRef(""),pending=useRef<AbortController|null>(null);
  function headers():Record<string,string>{return session.current?{Authorization:"Bearer "+session.current}:{}}
@@ -44,24 +45,39 @@ function App(){
      let info:Hub=await res.json();
      if(!res.ok||info.service!=="hostia-hub"||info.address!=="127.0.0.1:47831")throw Error();
      if(pending.current!==controller)return;
-     if(info.version!=="0.55.0"){
-       setOffline("An older hub is running. Stop it and start Hostia 0.46.");return;
+     if(info.version!==dashboardVersion){
+       const action=location.origin==="http://tauri.localhost"
+         ?"Open the dashboard from the same release as the running hub."
+         :"Reload this page to use the dashboard served by the hub.";
+       setOffline("Dashboard "+dashboardVersion+" and hub "+info.version+" differ. "+action);return;
      }
      if(local&&info.configured&&!info.profile&&(!tried.current||session.current)){
-       const value=await restore(url,controller.signal).catch(()=>"");
-       if(pending.current!==controller||controller.signal.aborted)return;
-       tried.current=true;
-       if(value){
-         const check=await fetch(url+"/api/status",{headers:{Authorization:"Bearer "+value},signal:controller.signal});
-         const resumed:Hub=await check.json();
+       try{
+         const value=await restore(url,controller.signal);
          if(pending.current!==controller)return;
-         if(check.ok&&resumed.profile?.role==="owner"&&resumed.version===info.version){
-           session.current=value;info=resumed;setError("")
+         if(value){
+           const check=await fetch(url+"/api/status",{headers:{Authorization:"Bearer "+value},signal:controller.signal});
+           if(!check.ok)throw Error("Could not confirm saved sign-in");
+           const resumed:Hub=await check.json();
+           if(pending.current!==controller)return;
+           if(resumed.profile?.role==="owner"&&resumed.version===info.version){
+             session.current=value;info=resumed;setError("")
+           }
          }
+         retries.current=0;
+       }catch{
+         if(pending.current!==controller)return;
+         // A rejected key returns an empty value. Only transient failures reach here.
+         if(++retries.current<=3){
+           setOffline("Saved sign-in was interrupted. Retrying automatically…");
+           return;
+         }
+         setError("Could not use your saved sign-in. Reload to retry or sign in manually.");
        }
+       tried.current=true;
      }
      if(!info.profile&&session.current){
-       session.current="";setError("Your session ended. Sign in again.");
+       session.current="";if(!retries.current)setError("Your session ended. Sign in again.");
      }
      network(info.sharing);setHub(info);setMs(Math.max(1,Math.round(performance.now()-start)));setOffline("");
    }catch{
@@ -117,7 +133,7 @@ function App(){
      });
      if(!res.ok){setError(await res.text());return}
      const login=await res.json();
-     session.current=login.token;code("");invite.clear();tried.current=true;
+     session.current=login.token;retries.current=0;code("");invite.clear();tried.current=true;
      if(requested){
        if(enrollment&&login.device){
          try{await enrollment.save(login.device)}catch{setReceipt("Signed in once. This profile could not save the sign-in key.")}
