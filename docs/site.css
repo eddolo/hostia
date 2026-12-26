@@ -11,7 +11,7 @@ nav{height:86px;justify-content:space-between}
 nav a,.brand,.btn,.tag,.downloads a{text-decoration:none}
 .brand{font-size:28px;font-weight:730;letter-spacing:-1.3px;gap:10px}
 .brand img{width:38px}
-nav .links{gap:36px;font-size:15px;font-weight:550}
+nav .links{gap:clamp(13px,2.3vw,32px);font-size:15px;font-weight:550}
 nav .links a:hover,footer a:hover{color:var(--green);text-decoration:underline}
 .btn{width:fit-content;padding:14px 23px;justify-content:center;gap:16px;border-radius:11px;font-weight:650;background:var(--ink);color:white;border:1px solid var(--ink);line-height:1.45}
 .btn:hover{background:var(--green);color:white}
@@ -93,7 +93,7 @@ footer .brand{width:100%}footer>div{gap:16px}
 /* Shared navigation and page anchors */
 html{scroll-padding-top:100px}
 body>header{position:sticky;top:0;z-index:20;background:var(--paper)}
-nav .links a[aria-current],body:has(#tour:target) nav a[href="#tour"],body:has(#start:target) nav a[href="#start"]{color:var(--green);text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:8px}
+nav .links a[aria-current]:not(.home-link),body:not(:has(:target)) nav .home-link,body:has(#tour:target) nav a[href="#tour"],body:has(#start:target) nav a[href="#start"]{color:var(--green);text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:8px}
 #shot{height:auto}
 .tvhelp{min-width:0;overflow-wrap:anywhere}
 .tvhelp li{margin-bottom:14px}
@@ -117,7 +117,10 @@ body .manual{background:var(--paper);color:var(--ink)}
 .manual .guideHero>a{font-size:14px;font-weight:600;color:var(--green)}
 @media(max-width:760px){
  html{scroll-padding-top:130px}
- nav .links{flex-wrap:wrap;gap:8px;font-size:clamp(11px,3.3vw,14px)}
+ nav .links{flex-wrap:wrap;gap:5px;font-size:clamp(11px,3.1vw,14px)}
  #install code{word-break:break-word}
 }
 @media print{body>header,body>footer{display:none}}
+
+@media(min-width:761px) and (max-width:935px){nav .links{gap:11px;font-size:13px}nav .brand{font-size:23px}nav .btn{padding:9px 12px}}
+@media(max-width:360px){nav .links{display:grid;grid-template-columns:repeat(3,1fr);gap:10px 0;text-align:center;font-size:13px}html{scroll-padding-top:163px}}

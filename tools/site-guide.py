@@ -8,7 +8,7 @@ page=(root/'dist/Hostia-Guide.html').read_text(encoding='utf8')
 def part(tag):
     return re.search(f'<{tag}>.*?</{tag}>',home,re.S)[0].replace('href="#','href="./#')
 links=home[home.index('<link rel="icon"'):home.index('</head>')]
-header=part("header").replace('href="guide.html"','href="guide.html" aria-current="page"')
+header=part("header").replace(' class="home-link" aria-current="page"','').replace('href="guide.html"','href="guide.html" aria-current="page"')
 offline=re.search(r'https://github.com/eddolo/hostia/releases/download/[^"]+/Hostia-Guide-[^"]+.html',home)[0]
 page=page.replace('</head><body>',links+'</head><body>'+header+'<main>').replace('<h1>',f'<a href="{offline}">Download the offline guide ↓</a><h1>',1)
 page=page.replace('</body>','</main>'+part("footer")+'<script>function openTopic(){const t=document.getElementById(location.hash.slice(1));if(t){if(t.tagName==="DETAILS")t.open=true;t.scrollIntoView()}}window.addEventListener("hashchange",openTopic);openTopic()</script></body>')
