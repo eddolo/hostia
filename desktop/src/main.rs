@@ -19,7 +19,7 @@ fn main(){
     log("Desktop started");
     tauri::Builder::default()
         .manage(nearby::Recent::default())
-        .invoke_handler(tauri::generate_handler![nearby::nearby_hubs,nearby::open_nearby,nearby::open_bookmark])
+        .invoke_handler(tauri::generate_handler![nearby::nearby_hubs,nearby::open_nearby,nearby::open_bookmark,nearby::download_windows])
         .on_window_event(|window,event|{
             if let tauri::WindowEvent::CloseRequested{api,..}=event{
                 use windows_sys::Win32::UI::WindowsAndMessaging::{MessageBoxW,MB_YESNO,MB_ICONQUESTION,MB_DEFBUTTON2,IDYES};

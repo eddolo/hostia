@@ -62,6 +62,7 @@ async function signIn(page,setup=false){
   await page.reload();
   await button(page,'Sign out').waitFor();
   console.log('Saved owner returned after process restart');
+  await require('./updates.cjs')(page);
   let dropped=false;
   await page.route('**/api/local-login',async route=>{
     if(!dropped){dropped=true;await route.abort('connectionreset')}

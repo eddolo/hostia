@@ -1,0 +1,14 @@
+.manage .hubUpdates{max-width:850px;margin:18px auto;padding:clamp(14px,3vw,30px);background:white;border:1px solid #d8e4df;border-radius:18px;color:#123632;text-align:left;overflow-wrap:anywhere}
+.hubUpdates .updateTop,.hubUpdates h2,.hubUpdates a{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.hubUpdates .updateTop{justify-content:space-between}
+.hubUpdates h2{margin:0}
+.hubUpdates .updateTop span{font-size:13px;background:#e4f5ed;border-radius:16px;padding:6px 12px}
+.hubUpdates p,.hubUpdates label,.hubUpdates summary{font-size:14px;line-height:1.55;color:#45635e;margin:10px 0}
+.hubUpdates label{display:block}
+.hubUpdates a,.hubUpdates p[role=status]{color:#00634e;font-weight:700}
+.hubUpdates p[role=alert]{color:#9a280b;font-weight:600}
+.hubUpdates button{max-width:100%;white-space:normal}
+.hubUpdates .updateFile{border-top:1px solid #d8e4df;padding-top:14px;margin-top:12px}
+.hubUpdates input[type=file],.hubUpdates code{display:block;max-width:100%;margin-top:5px;white-space:normal}
+.hubUpdates input[type=checkbox]{width:auto;margin-right:8px}
+.hubUpdates summary{cursor:pointer}

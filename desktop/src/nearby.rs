@@ -92,6 +92,29 @@ pub fn open_bookmark(ip:std::net::IpAddr,port:u16)->Result<(),String>{
     if unsafe{MessageBoxW(std::ptr::null_mut(),prompt.as_ptr(),title.as_ptr(),MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2)}!=IDYES{return Ok(())}
     launch(&format!("https://{dest}/\0").encode_utf16().collect::<Vec<_>>())
 }
+// The renderer supplies only three numeric components. No arbitrary URL or file path.
+fn windows_package(version:&str)->Result<String,String>{
+    if version.split('.').count()!=3 || !version.split('.').all(|n|
+        (1..=5).contains(&n.len()) && (n=="0" || !n.starts_with('0')) && n.bytes().all(|b|b.is_ascii_digit())){
+        return Err("Invalid release version.".into())
+    }
+    Ok(format!("https://github.com/eddolo/hostia/releases/download/v{version}/Hostia-{version}-Windows.zip"))
+}
+
+#[tauri::command]
+pub fn download_windows(version:String)->Result<(),String>{
+    let url=windows_package(&version)?;
+    launch(&format!("{url}\0").encode_utf16().collect::<Vec<_>>())
+}
+
+#[test]
+fn windows_update_destination(){
+    assert_eq!(windows_package("1.0.0").unwrap(),"https://github.com/eddolo/hostia/releases/download/v1.0.0/Hostia-1.0.0-Windows.zip");
+    for bad in ["", "0..1", "1.2", "1.02.3", "1.2.3/other", "1.0.0?x", "1.0.0\0", "1.2.3.4"]{
+        assert!(windows_package(bad).is_err());
+    }
+}
+
 fn launch(url:&[u16])->Result<(),String>{
     let verb:Vec<u16>="open\0".encode_utf16().collect();
     let result=unsafe{windows_sys::Win32::UI::Shell::ShellExecuteW(std::ptr::null_mut(),verb.as_ptr(),url.as_ptr(),std::ptr::null(),std::ptr::null(),1)};

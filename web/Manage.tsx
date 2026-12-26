@@ -13,6 +13,7 @@ import {Visibility} from "./Nearby";
 import {TVRequests} from "./TVRequests";
 import {Devices} from "./Devices";
 import {Chat} from "./Chat";
+import {Updates} from "./Updates";
 import {Backups} from "./Backups";
 import React,{useState,useEffect} from 'react';
 import {FolderOpen,MessagesSquare,Users,Wifi,Database,Globe,Route,PanelsTopLeft,ShieldCheck,Download,Trash2,Upload,RefreshCw} from 'lucide-react';
@@ -32,7 +33,7 @@ const apps=[
  {title:"Files",icon:Files,caption:"Shared with everyone",color:"amber"}
 ];
 const controls=["People","Connect","Network","Internet","Backups","Settings"];
-export function Manage({logout,name,overview,url,user,role,auth,onNetwork,platform}:{logout:()=>void,name:string,overview:React.ReactNode,platform:string,user:string,url:string,role:string,auth:()=>Record<string,string>,onNetwork:(x:boolean)=>void}){
+export function Manage({logout,name,overview,url,user,role,auth,onNetwork,platform,version,arch}:{version:string,arch:string,logout:()=>void,name:string,overview:React.ReactNode,platform:string,user:string,url:string,role:string,auth:()=>Record<string,string>,onNetwork:(x:boolean)=>void}){
  const cinemaQueue=React.useRef(Promise.resolve());
  const history=React.useRef<History>(new Map());
  const owner=role==="owner";
@@ -131,7 +132,7 @@ export function Manage({logout,name,overview,url,user,role,auth,onNetwork,platfo
    const Icon=[Users,Route,Wifi,Globe,Database,SlidersHorizontal][i];
    return <button key={t} aria-pressed={page===t} disabled={busy||!!locked&&["Connect","Network","Internet"].includes(t)} onClick={()=>go(t)}><Icon size={17}/>{t}</button>
  })}</nav>}
- {owner&&page==="Settings"&&<Timers request={request}/>}
+ {owner&&page==="Settings"&&<><Timers request={request}/><Updates version={version} platform={platform} arch={arch}/></>}
  {page==="Control Centre"&&overview}
  {owner&&lib&&page==="Control Centre"&&<details className="firstSteps" open={!lib.files.length&&!lib.users.length}>
  <summary>Get started with Hostia</summary>

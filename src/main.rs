@@ -53,7 +53,7 @@ const LIMIT:Failure=(StatusCode::TOO_MANY_REQUESTS,"Too many attempts. Wait a mi
 #[derive(Serialize)]
 struct Status {
     service:&'static str,version:&'static str,uptime:u64,address:&'static str,
-    platform:&'static str,pid:u32,sharing:bool,pairing:bool,configured:bool,profile:Option<Profile>,
+    platform:&'static str,arch:&'static str,pid:u32,sharing:bool,pairing:bool,configured:bool,profile:Option<Profile>,
 }
 #[derive(Serialize)]
 struct Profile { name:String, user:String, storage:String,role:String }
@@ -99,7 +99,7 @@ async fn status(State(h):State<Shared>,headers:HeaderMap)->Result<Json<Status>,F
     });
     let net=h.network.lock().map_err(|_|INTERNAL)?;
     Ok(Json(Status{service:"hostia-hub",version:env!("CARGO_PKG_VERSION"),uptime:h.started.elapsed().as_secs(),
-        address:ADDR,platform:std::env::consts::OS,pid:std::process::id(),sharing:net.is_some(),pairing:net.as_ref().is_some_and(|n|n.info.pairing),configured,
+        address:ADDR,platform:std::env::consts::OS,arch:std::env::consts::ARCH,pid:std::process::id(),sharing:net.is_some(),pairing:net.as_ref().is_some_and(|n|n.info.pairing),configured,
         profile}))
 }
 #[derive(Deserialize)]
@@ -452,11 +452,14 @@ fn router(h:Shared,lan:Option<(String,internet::Gate,String)>)->Router{
                 discard_small(req).await;
                 return Err(StatusCode::FORBIDDEN)
             }
+            let dashboard=!remote && req.uri().path()=="/";
             let frame=req.uri().path()=="/site-frame";
             let mut res=next.run(req).await;
             res.headers_mut().insert("cache-control","no-store".parse().unwrap());
             if !res.headers().contains_key(header::CONTENT_SECURITY_POLICY){
-                let policy="default-src 'self'; media-src 'self' blob:; img-src 'self' blob:; frame-ancestors 'none'; object-src 'none'";
+                let policy=if dashboard{
+                    "default-src 'self'; connect-src 'self' https://eddolo.github.io/hostia/updates.json; media-src 'self' blob:; img-src 'self' blob:; frame-ancestors 'none'; object-src 'none'"
+                }else{"default-src 'self'; media-src 'self' blob:; img-src 'self' blob:; frame-ancestors 'none'; object-src 'none'"};
                 res.headers_mut().insert(header::CONTENT_SECURITY_POLICY,policy.parse().unwrap());
             }
             if frame{res.headers_mut().insert("referrer-policy","no-referrer".parse().unwrap());}

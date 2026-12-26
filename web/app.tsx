@@ -14,7 +14,7 @@ import {LockKeyhole, Copy, Activity, RefreshCw, Clock3, Monitor, ArrowRight} fro
 import "./app.css";
 import "./alpha.css";
 
-type Hub={pairing:boolean,sharing:boolean,service:string,version:string,address:string,pid:number,platform:string,uptime:number,configured:boolean,profile:null|{user:string,name:string,role:string,storage:string}};
+type Hub={pairing:boolean,sharing:boolean,service:string,version:string,address:string,pid:number,platform:string,arch:string,uptime:number,configured:boolean,profile:null|{user:string,name:string,role:string,storage:string}};
 const remote=location.protocol==="https:" && (/^\d+\.\d+\.\d+\.\d+$/.test(location.hostname)||location.hostname.startsWith("["));
 const url=remote?location.origin:"http://127.0.0.1:47831";
 const dashboardVersion="0.55.0";
@@ -199,7 +199,7 @@ function App(){
  <aside><label><Monitor/> Server process · {hub.platform}</label><strong>PID {hub.pid}</strong></aside></div>
  <footer><section><div><h3>Dashboard address</h3><code>{url}</code></div><button onClick={copy}><Copy size={15}/>{copied||"Copy address"}</button></section>
  {profile.storage&&<p>Database location<br/><code>{profile.storage}</code></p>}
-</footer></>:null} platform={hub.platform} user={profile.user} url={url} role={profile.role} auth={headers} onNetwork={network}/>
+</footer></>:null} platform={hub.platform} version={hub.version} arch={hub.arch} user={profile.user} url={url} role={profile.role} auth={headers} onNetwork={network}/>
  {remote&&hub.pairing&&<p>This browser stays paired after sign-out. Ask the owner to revoke access on a shared device.</p>}
 </>}
  <section className="meta"><span>Hostia {hub?"v"+hub.version:""}</span>{(!profile||profile.role==="owner")&&"Checks every 3 seconds"}</section>
