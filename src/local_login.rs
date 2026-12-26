@@ -37,7 +37,7 @@ pub async fn restore(State(h):State<Shared>,headers:HeaderMap,Json(req):Json<Pro
     let (key,user):(Vec<u8>,String)=db.query_row(
         "SELECT public,user FROM local_devices CROSS JOIN owner WHERE local_devices.id=?1 AND origin=?2",
         params![req.id,origin],|r|Ok((r.get(0)?,r.get(1)?))).optional().map_err(|_|INTERNAL)?.ok_or(FORBIDDEN)?;
-    let now=h.started.elapsed().as_secs();
+    let now=i64::try_from(h.started.elapsed().as_secs()).map_err(|_|INTERNAL)?;
     if let (Some(nonce),Some(signature))=(req.nonce,req.signature){
         if nonce.len()!=64||signature.len()!=128{return Err(FORBIDDEN)}
         if db.execute("DELETE FROM local_challenges WHERE nonce=?1 AND device=?2 AND created+30>?3",params![nonce,req.id,now]).map_err(|_|INTERNAL)?!=1{return Err(FORBIDDEN)}

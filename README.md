@@ -2,6 +2,8 @@
 
 ## 1.1.0 in development
 
+This update includes a newer SQLite and SQLCipher build. Verify your backup before upgrading. Existing accounts keep their storage passphrase and start without a recovery kit.
+
 Music has a folder filter. Cinema explains disconnected drives and conversion. Cast identifies the source type and parties show when reconnecting. Updated esbuild to 0.28.2.
 
 Drive adds one-click transfer retry and clearer sharing labels. Files checks duplicate names. Photos shows batch position, Chat retries on reconnect and Sites identifies the page before publication.

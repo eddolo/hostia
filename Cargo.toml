@@ -25,7 +25,7 @@ serde={version="1",features=["derive"]}
 argon2="0.5"
 lofty = { version = "0.22.4", default-features = false }
 rand="0.8"
-rusqlite={version="0.37",features=["bundled-sqlcipher-vendored-openssl","backup"]}
+rusqlite={version="0.44",features=["bundled-sqlcipher-vendored-openssl","backup"]}
 tower-http={version="0.6",features=["cors"]}
 [target.'cfg(any(target_os="linux",target_os="macos",target_os="android"))'.dependencies]
 libc="0.2"

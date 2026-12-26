@@ -19,11 +19,14 @@ $expected = @{
     "Hostia-$v.apk" = $feed.files.android.sha256
     "Hostia-TV-$tv.apk" = $tvHash
 }
+if ($feed.files.setup) { $expected["Hostia-$v-Setup.exe"] = $feed.files.setup.sha256 }
 $guide = "Hostia-Guide-$v.html"
 $old = @()
 foreach ($file in Get-ChildItem -LiteralPath $out -File) {
     if ($file.Attributes -band [IO.FileAttributes]::ReparsePoint) { continue }
     if ($file.Name -match '^Hostia-(?:Guide-)?(\d+\.\d+\.\d+)(?:-Windows\.zip|-(?:Linux-(?:arm64|x86_64)|Docker-amd64)\.tar\.gz|\.apk|\.html)$') {
+        if ([version]$Matches[1] -lt $v) { $old += $file }
+    } elseif ($feed.files.setup -and $file.Name -match '^Hostia-(\d+\.\d+\.\d+)-Setup\.(?:exe|sha256)$') {
         if ([version]$Matches[1] -lt $v) { $old += $file }
     } elseif ($file.Name -match '^Hostia-TV-(\d+\.\d+\.\d+)\.(?:apk|sha256)$') {
         if ([version]$Matches[1] -lt $tv) { $old += $file }

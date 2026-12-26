@@ -18,9 +18,9 @@ pub fn clear(db:&Connection)->Result<(),Failure>{
     Ok(())
 }
 pub fn identity(db:&Connection,address:&str)->Result<Option<(Vec<u8>,Vec<u8>)>,Failure>{
-    let t=now();
+    let t=i64::try_from(now()).map_err(|_|INTERNAL)?;
     db.execute("DELETE FROM home_viewers WHERE address<>?1 OR until<=?2 OR until>?3 OR user NOT IN
-        (SELECT user FROM people WHERE enabled=1 AND role='viewer')",params![address,t,t+MONTH]).map_err(|_|INTERNAL)?;
+        (SELECT user FROM people WHERE enabled=1 AND role='viewer')",params![address,t,t.saturating_add(MONTH as i64)]).map_err(|_|INTERNAL)?;
     db.query_row("SELECT cert,private FROM home_viewers LIMIT 1",[],|row|Ok((row.get(0)?,row.get(1)?))).optional().map_err(|_|INTERNAL)
 }
 impl Registry{
@@ -42,13 +42,14 @@ pub fn resume(h:&Hub,headers:&HeaderMap)->Result<(),Failure>{
     let net=h.network.lock().map_err(|_|INTERNAL)?;
     let Some(n)=net.as_ref().filter(|n|n.identity.is_some()&&n.info.pairing&&matches!(n.scope,internet::Scope::Lan(..))) else{return Ok(())};
     if headers.get("x-hostia-lan").and_then(|v|v.to_str().ok())!=Some(&n.info.fingerprint)||h.security.locked(){return Ok(())}
-    let t=now();
-    let row:Option<(String,String,u64)>=db.query_row(
+    let t=i64::try_from(now()).map_err(|_|INTERNAL)?;
+    let row:Option<(String,String,i64)>=db.query_row(
         "SELECT v.id,v.user,v.until FROM home_viewers v JOIN people p ON p.user=v.user
          WHERE v.session=?1 AND v.cert=?2 AND p.enabled=1 AND p.role='viewer' AND v.until>?3 AND v.until<=?4",
-        params![digest(bearer),n.identity.as_ref().unwrap().0,t,t+MONTH],
+        params![digest(bearer),n.identity.as_ref().unwrap().0,t,t.saturating_add(MONTH as i64)],
         |r|Ok((r.get(0)?,r.get(1)?,r.get(2)?))).optional().map_err(|_|INTERNAL)?;
     if let Some((id,user,until))=row{
+        let until=u64::try_from(until).map_err(|_|INTERNAL)?;
         if !n.registry.entries.iter().any(|e|e.id==id&&e.paired&&e.user==user){return Ok(())}
         h.sessions.lock().map_err(|_|INTERNAL)?.entry(bearer.into()).or_insert_with(||Principal{media_only:bearer.starts_with("tv-")||id.starts_with("tv-"),
             timer:timeouts::Timer::new(Default::default()),trusted:true,until:Some(until),audio:None,playback:None,
@@ -280,7 +281,7 @@ pub async fn trust_viewer(State(h):State<Shared>,headers:HeaderMap,Json(input):J
         if n.tv.pending_token(bearer){return Err(GONE)}
         let until=now()+MONTH;
         db.execute("INSERT OR REPLACE INTO home_viewers(id,user,label,cookie,session,until,address,cert,private)
-            VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9)",params![e.id,e.user,e.label,e.secret,digest(bearer),until,n.info.url.trim_start_matches("https://"),cert,key]).map_err(|_|INTERNAL)?;
+            VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9)",params![e.id,e.user,e.label,e.secret,digest(bearer),i64::try_from(until).map_err(|_|INTERNAL)?,n.info.url.trim_start_matches("https://"),cert,key]).map_err(|_|INTERNAL)?;
         p.until=Some(until);
     }
     p.trusted=true;
