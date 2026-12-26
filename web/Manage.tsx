@@ -136,7 +136,7 @@ export function Manage({logout,name,overview,url,user,role,auth,onNetwork,platfo
  {page==="Control Centre"&&overview}
  {owner&&lib&&page==="Control Centre"&&<details className="firstSteps" open={!lib.files.length&&!lib.users.length}>
  <summary>Get started with Hostia</summary>
- <p>Try the alpha with test data. Keep originals and a separate backup. Sharing starts off.</p>
+ <p>Try Hostia with test data. Keep originals and a separate backup. Sharing starts off.</p>
  <div>{[["Drive","01","Store a private file"],["Security","02","Protect your account"],["Backups","03","Make a backup"],["Connect","04","Invite someone"]].map(([t,n,title])=><button key={t} type="button" disabled={busy||!!locked&&t==="Connect"} onClick={()=>{ask(null);choose("");advance(false);select(t);run(load)}}><small>{n}</small>{title}</button>)}</div>
  </details>}
  {!home&&["Files","People","Network","Internet","Connect"].includes(page)&&<button className="reload" aria-label="Refresh list" disabled={busy} onClick={()=>run(load,"Updated")}><RefreshCw size={16}/></button>}

@@ -19,7 +19,7 @@ parser.add_argument("baseline", type=Path)
 parser.add_argument("candidate", type=Path)
 parser.add_argument("--plain", action="store_true", help="upgrade before enabling encryption")
 parser.add_argument("--port", type=int, default=47831)
-parser.add_argument("--version", default="0.55.0")
+parser.add_argument("--version", default="1.0.0")
 args = parser.parse_args()
 if not __debug__:
     parser.error("Run with Python assertions enabled")
