@@ -1,0 +1,31 @@
+name: macOS preview
+on:
+  push:
+    branches: [preview/macos]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    env:
+      RUST_TEST_THREADS: 2
+      CARGO_PROFILE_DEV_DEBUG: 0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci && npm run build
+      - run: cargo build --locked
+      - run: cargo test --locked
+      - run: python3 tests/media.py
+      - run: python3 tests/drive.py
+      - run: python3 tests/backups.py

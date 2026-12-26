@@ -2,6 +2,8 @@
 
 Self-host a personal media library, files and backups on Windows, Linux, Docker or Android. Hostia Cinema brings videos, music and watch parties to a browser or Fire TV.
 
+Mac hosting is in development for Apple silicon and Intel.
+
 **Public alpha · Hub 0.54.0 · TV 0.1.20 · Cast Remote 0.2.1**
 
 [Website](https://eddolo.github.io/hostia/) · [Hub downloads and checksums](https://github.com/eddolo/hostia/releases/tag/v0.54.0) · [Fire TV APK](https://eddolo.github.io/hostia/tv.apk) · [TV installation and Cast](https://eddolo.github.io/hostia/tv/) · [Offline guide](https://eddolo.github.io/hostia/guide.html)

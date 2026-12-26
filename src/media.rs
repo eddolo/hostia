@@ -50,7 +50,7 @@ fn checked(path:&Path)->Option<(File,i64,i64)>{
     if !before.is_file()||!regular(&before){return None}
     let mut opts=fs::OpenOptions::new();
     opts.read(true);
-    #[cfg(target_os="linux")]{
+    #[cfg(any(target_os="linux",target_os="macos"))]{
         use std::os::unix::fs::OpenOptionsExt;
         opts.custom_flags(libc::O_NOFOLLOW|libc::O_NONBLOCK);
     }
@@ -69,6 +69,14 @@ fn checked(path:&Path)->Option<(File,i64,i64)>{
         use std::os::unix::fs::MetadataExt;
         if info.nlink()!=1 || info.dev()!=before.dev() || info.ino()!=before.ino(){return None}
         hash.update(info.dev().to_be_bytes());hash.update(info.ino().to_be_bytes());
+    }
+    #[cfg(target_os="macos")]{
+        use std::os::{fd::AsRawFd,unix::ffi::OsStrExt};
+        let mut buf=[0u8;libc::PATH_MAX as usize];
+        // F_GETPATH resolves the already-open descriptor. Reject changes through parent symlinks.
+        if unsafe{libc::fcntl(file.as_raw_fd(),libc::F_GETPATH,buf.as_mut_ptr())}!=0{return None}
+        let length=buf.iter().position(|&b|b==0)?;
+        if std::ffi::OsStr::from_bytes(&buf[..length])!=path.as_os_str(){return None}
     }
     #[cfg(any(target_os="linux",target_os="android"))]{
         use std::os::fd::AsRawFd;
@@ -156,7 +164,7 @@ fn scan(raw:&Path,storage:&Path,stamps:&mut Stamps)->Index{
     out
 }
 pub fn start(storage:&Path,db:&Connection)->rusqlite::Result<()>{
-    if !cfg!(any(windows,target_os="linux",target_os="android")){return Ok(())}
+    if !cfg!(any(windows,target_os="linux",target_os="macos",target_os="android")){return Ok(())}
     db.execute_batch("CREATE TABLE IF NOT EXISTS cinema_link(id INTEGER PRIMARY KEY CHECK(id=1),path TEXT,guest TEXT,marker TEXT)")?;
     let saved=db.query_row("SELECT path,guest,marker FROM cinema_link WHERE id=1",[],
         |r|Ok((r.get::<_,Option<String>>(0)?,r.get::<_,Option<String>>(1)?,r.get::<_,String>(2)?))).optional()?;
