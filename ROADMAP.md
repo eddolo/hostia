@@ -12,6 +12,13 @@ The release uses c4b1db6, with the same reviewed standalone guide in all seven W
 - On API 28 x86_64 with a disposable Windows fixture, matched the TV request on 0.1.20, approved and remembered the viewer, upgraded in place to 0.1.22, reopened Cinema, force-stopped, reopened signed in and uninstalled. Verified the TV package identity, increasing version code, matching signing certificate and size within the updater limit.
 - Physical Fire TV audio sync, Android ARM hardware, interactive uninstall on desktop operating systems, QR camera scanning and a complete physical remote session remain field checks. See the evidence below for individual workflow coverage. No independent security audit has taken place.
 
+### Public delivery · 26 December 2026
+
+- [x] Downloaded all 13 main release assets and four Mac preview files. Each matched its local staged file and GitHub SHA-256 digest. Regenerated the hub update feed using eight verified public downloads.
+- [x] Checked the [Pages deployment](https://github.com/eddolo/hostia/actions/runs/52018740133) over HTTPS. Home, Features, Cinema, the guide, update JSON, TV APK and TV checksum all matched the checkout byte for byte.
+- [x] In a fresh read-only API 28 emulator, installed the archived 0.1.20 APK, selected Check for updates, then Update Hostia TV. Allowed installs for Hostia TV on the test device, accepted the Android installer and verified 0.1.22 opened. Removed the test installation and discarded the emulator session.
+- [x] Archived four superseded local outputs, verified the current Windows ZIP, both APKs and standalone guide, then rechecked for obsolete outputs. Zero remained in releases.
+
 ## Baseline
 
 - [x] [Windows and Linux checks](https://github.com/eddolo/hostia/actions/runs/51995361067) passed on 1a6d06a. The main workflow runs Drive and media tests on both hosts and backup tests on Linux.
@@ -74,5 +81,5 @@ The release uses c4b1db6, with the same reviewed standalone guide in all seven W
 
 - [ ] Record fresh install, upgrade, restart and uninstall results for Windows, Linux x64 and ARM64, Docker, Android host, Mac and TV. Label preview capabilities and hardware gaps in the download page and guide.
 - [x] Resolve reproducible data loss, unintended access, failed recovery, broken upgrades and critical workflow regressions before tagging. Re-run affected checks against the packaged candidate.
-- [ ] Verify in-app and offline Help, website, release notes, licenses and migration instructions. Preserve package identities and check the TV updater against signed artifacts.
-- [ ] Publish 1.0 packages and checksums. Download each public asset, compare hashes, check installation links and verify update discovery.
+- [x] Verify in-app and offline Help, website, release notes, licenses and migration instructions. Preserve package identities and check the TV updater against signed artifacts.
+- [x] Publish 1.0 packages and checksums. Download each public asset, compare hashes, check installation links and verify update discovery.
