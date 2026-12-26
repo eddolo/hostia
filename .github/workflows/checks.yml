@@ -100,6 +100,11 @@ jobs:
         run: |
           $version = (Get-Content desktop/tauri.conf.json -Raw | ConvertFrom-Json).version
           node tests/owner_windows.cjs "extracted/Hostia-$version"
+      - name: Exercise Drive, Photos, Chat, Sites and Files in separate Edge profiles
+        shell: pwsh
+        run: |
+          $version = (Get-Content desktop/tauri.conf.json -Raw | ConvertFrom-Json).version
+          node tests/apps_browser.cjs "extracted/Hostia-$version"
       - name: Exercise Cinema, subtitles, parties and Music in Edge
         shell: pwsh
         run: |
