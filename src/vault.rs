@@ -48,7 +48,9 @@ pub fn restore_phone(file: &Path) -> ResultBox<()> {
         || !name.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-' || c == b'.') {
         return Err(FAIL.into());
     }
-    let staged = file.with_file_name(name);
+    // Android can expose the app directory through /data/user/0. Resolve
+    // that parent before both SQLite opens, retaining NOFOLLOW on the file.
+    let staged = file.parent().ok_or(FAIL)?.canonicalize()?.join(name);
     install_phone_backup(&staged, file, &key)
 }
 
