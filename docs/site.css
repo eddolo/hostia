@@ -93,7 +93,7 @@ footer .brand{width:100%}footer>div{gap:16px}
 /* Shared navigation and page anchors */
 html{scroll-padding-top:100px}
 body>header{position:sticky;top:0;z-index:20;background:var(--paper)}
-nav .links a[aria-current]:not(.home-link),body:not(:has(:target)) nav .home-link,body:has(#tour:target) nav a[href="#tour"],body:has(#start:target) nav a[href="#start"]{color:var(--green);text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:8px}
+nav .links a[aria-current]:not(.home-link),body:not(:has(:target)) nav .home-link,body:has(#start:target) nav a[href="#start"]{color:var(--green);text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:8px}
 #shot{height:auto}
 .tvhelp{min-width:0;overflow-wrap:anywhere}
 .tvhelp li{margin-bottom:14px}
@@ -124,3 +124,17 @@ body .manual{background:var(--paper);color:var(--ink)}
 
 @media(min-width:761px) and (max-width:935px){nav .links{gap:11px;font-size:13px}nav .brand{font-size:23px}nav .btn{padding:9px 12px}}
 @media(max-width:360px){nav .links{display:grid;grid-template-columns:repeat(3,1fr);gap:10px 0;text-align:center;font-size:13px}html{scroll-padding-top:163px}}
+
+#download .tv-download{margin-top:32px;padding:26px 30px;border:1px solid #53746b;background:#183f39;border-radius:18px;display:flex;align-items:center;justify-content:space-between;gap:22px;flex-wrap:wrap}
+.tv-download h3{margin-top:0}
+.tv-download a{overflow-wrap:anywhere}
+.tv-download p+p{margin-top:8px}
+.tv-download .btn{background:var(--mint);color:var(--ink);border-color:var(--mint);text-decoration:none}
+.tv-download .btn:hover,.tv-download .btn:focus-visible{background:white;color:var(--ink);border-color:white}
+#features h1{font-size:clamp(44px,6vw,84px)}
+#features>p{font-size:19px}
+#features .tour{margin-top:52px}
+.platforms .media-feature{display:grid;grid-template-columns:2fr 3fr;gap:6%;padding-block:70px}
+.media-feature img{display:block;width:100%;height:auto;border-radius:15px;box-shadow:0 12px 35px #103a3222}
+.media-feature .btn{margin-top:24px}
+@media(max-width:760px){#download .tv-download{padding:20px}.platforms .media-feature{grid-template-columns:1fr;gap:28px;padding-block:45px}}
