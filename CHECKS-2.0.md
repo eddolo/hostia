@@ -1,16 +1,65 @@
 # Hostia 2.0 release checks
 
+## Release downloads
+
+Downloaded all 15 files from [Hostia 2.0.0](https://github.com/eddolo/hostia/releases/tag/v2.0.0) and the four [Mac preview files](https://github.com/eddolo/hostia/releases/tag/v2.0.0-mac-preview) over HTTPS after publication. Each matched the local staged file and the GitHub SHA-256 digest. The updater metadata was regenerated from the public downloads. The TV APK, both Android signing identities, setup links and package checksums were checked against the release. The Linux, Mac and Android builds used be30948. The Windows release and tags use 5629c84, which changes only the media test.
+
+## Windows on an isolated port
+
+[Windows release checks](https://github.com/eddolo/hostia/actions/runs/52118413112) built the portable archive and current-user installer. On Windows Server 2022 the tests downloaded the released 1.1.0 archive and checked its digest before upgrading plain and protected profiles. Recovery, installation, upgrade and uninstall passed. Edge checks covered saved sign-ins after restart, separate member and viewer profiles, built-in apps, watch parties, subtitles, Music and Cast Remote input. Windows Setup is unsigned.
+
+The local Windows checks ran with a compiled dashboard port of 49231 and disposable data folders. Both plain and protected 1.1.0 upgrades passed with the 2.0.0 release code. They retained the file digests, linked library identity, viewer grants, watchlist and playback position. During restoration the hub rejected an incorrect passphrase, retained the undamaged backup, restored the document and cleared transfer permissions. Checks also covered saved profiles and revocation, sign-in expiry, update metadata and offline recovery at desktop and phone widths.
+
+The final isolated hub passed folder sync and interruption, photo scans and the gallery, expiring transfers, Files, Chat and Sites. At 1280 and 390 pixels the Music and subtitle checks passed. Cast switched and stopped a simulated capture. A further six-client test passed on this build. The recovery workflow confirmed offline Help, Help before sign-in, on the dashboard and during disconnection at 1100 and 365 pixels.
+
+### 2.0.0 measurements
+
+The same Windows benchmark described below ran three times per version with an isolated, empty profile and 200 generated videos, alternating the order of the builds. The table gives medians. The clock for startup ends at the server ready message. Results on one PC are not minimum system requirements or a forecast for large media libraries.
+
+| Hub | Startup ms | Scan ms | Idle CPU % | RSS MiB | Search ms | First frame ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1.1.0 | 408.12 | 46.96 | 0 | 19.68 | 14.09 | 51.4 |
+| 2.0.0 | 89.58 | 63.86 | 0 | 15.31 | 16.27 | 48.3 |
+
+Startup and resident memory fell in this sample. Scan and search medians were higher, with overlapping ranges. Scanning took 45.88–81.53 ms in 1.1 and 44.66–73.94 ms in 2.0.
+
+## Stress test for Scan now
+
+Two earlier Windows CI runs reported a connection reset during concurrent media refreshes. On an isolated Windows development build, six workers sent 700 requests with an extra JSON body and 700 without it, alternating batches of 350. There were 75 resets with the extra body and zero without. The scan route takes no input. The test now sends the same bodyless POST as Cinema, including the check that a member cannot start a scan. Three local runs each passed 40 rounds of six concurrent clients with no retries. This comparison concerns the refresh endpoint only. It does not explain all Windows connection errors.
+
+## Offline Help
+
+With networking disabled, headless Chromium opened the separate 2.0.0 HTML guide from the release folder at widths of 1060, 390 and 320 pixels. Searches for Pause sharing, Mac preview and HOSTIA_DATA_DIR found the relevant topics. The pause instructions opened and closed, the page fit each width and no network requests were made. The hosted and offline builds passed the search and expand tests. The in-app test verified opening Help from Hub check, keyboard focus, Escape, a failed check and retry.
+
+## Pause and resume · 27 December 2026
+
+With the local owner signed in, the dashboard paused and resumed sharing at 1060, 390 and 320 px without horizontal overflow. Signing out hid the control. A separate headless test simulated the Windows tray connection, sent both actions and verified an outdated Resume callback had no effect. The Windows desktop build passed three tests. Selecting the native tray entry on a physical PC remains unverified.
+
+The home and direct connection tests check that a guest cannot pause the hub, that active and idle connections close, that new remote requests are rejected during the pause and that an authorised viewer can reconnect afterwards. The local isolated Windows suite passed 29 hub tests on a rerun. Earlier local runs during compilation saw intermittent connection resets (Windows error 10053) in the TLS tests. The cause is unconfirmed. The interactive browser fixture runs separately.
+
+## Mac preview
+
+[Apple silicon and Intel CI](https://github.com/eddolo/hostia/actions/runs/52116313352) passed package and upgrade checks. A restore test now compares resolved paths because the same macOS temporary folder can appear under /var or /private/var. The preview is limited to unencrypted test data. First launch through Gatekeeper and the physical menu bar remain unverified.
+
 ## Signed TV update and Android packages · 27 December 2026
 
 The Windows build host assembled and verified TV 0.2.0 (code 24) and Android hub 2.0.0 (code 200). Both APKs match the previous release certificate and contain the reviewed standalone guide. The TV APK fits the 8 MiB updater limit. The Android hub includes optimized, stripped binaries for ARM64, ARMv7 and x86-64.
 
+On a read-only Android 16 x86-64 emulator, the installed Android APK matched the signed release byte for byte. The in-place update from 1.1.0 kept the owner and test message. The encrypted hub rejected the wrong phrase, accepted the correct one and allowed account recovery. Recovery revoked the previous session. An initial post-recovery relaunch under load was inconclusive. On a fresh emulator the full signed upgrade and recovery ran again with each test input cleared and checked. After a force-stop and relaunch, the original storage phrase unlocked the upgraded hub on the first verified attempt. Signing in with the recovered credentials reopened the original message.
+
+On a separate fresh profile in the same emulator, Android Files granted access to the chosen folder. The default check collected one photo. Enabling subfolders brought the total to three and a manual scan found a fourth. The grant survived a restart and the next automatic check found a fifth. All five digests matched. Hidden files, .nomedia folders, siblings and duplicates were excluded. After stopping backup and restarting again a sixth photo stayed out of the hub. Physical ARM phones and battery restrictions remain untested.
+
 On a headless, read-only Android 9 x86-64 emulator at 1280 × 720, paired a synthetic viewer on the published TV 0.1.22 APK from 54e9860. After an in-place update to 0.2.0 followed by a cold start, exactly one remembered viewer session remained. A private playlist created after the update appeared without a second sign-in.
 
-With fresh app data the signed build reached Home in 18.5 seconds on a prepared fixture after matching the fingerprint and approving the request. This excludes initial hub setup. The TV retained access during an interrupted Music refresh, displayed a new playlist after reconnecting and returned to sign-in on revocation. Timeline seeking, playlist navigation, portrait playback with subtitles, Back and AVI conversion passed. Two empty accessibility snapshots retried during the run.
+A comparison of the signed TV packages before and after adding Pause sharing found just one changed payload file, the offline guide. The executable code was identical.
+
+The final signed 0.2.0 APK also passed a separate end-to-end check of Pause sharing on Android 9. The installed APK hash matched the staged release. With the network path still connected, a local owner paused access. A refresh on the TV showed cached Music data but did not fetch a newly created playlist. Resume restored access to the new playlist through the same viewer session. Music transport, seeking, subtitles, portrait playback, Back and compatible AVI playback passed. Revoking the TV while Music was open returned it to sign-in.
+
+With fresh app data the earlier signed build reached Home in 18.5 seconds on a prepared fixture after matching the fingerprint and approving the request. This excludes initial hub setup. The TV retained access during an interrupted Music refresh, displayed a new playlist after reconnecting and returned to sign-in on revocation. Timeline seeking, playlist navigation, portrait playback with subtitles, Back and AVI conversion passed. Two empty accessibility snapshots retried during the run.
 
 ## Linux and Docker
 
-[Package and upgrade runs](https://github.com/eddolo/hostia/actions/runs/52111828010) passed from the published 1.1.0 baselines on Ubuntu 24.04 x86-64 and ARM64, including plain and protected recovery. The x86-64 job also loaded the new Docker archive and upgraded a 1.1.0 volume. Both Linux archives and the separate CI guide matched the locally built standalone HTML byte for byte.
+[Package and upgrade runs](https://github.com/eddolo/hostia/actions/runs/52116318557) passed from the published 1.1.0 baselines on Ubuntu 24.04 x86-64 and ARM64, including plain and protected recovery. The x86-64 job also loaded the new Docker archive and upgraded a 1.1.0 volume. Both Linux archives and the separate CI guide matched the locally built standalone HTML byte for byte.
 
 ## Earlier development checks
 
@@ -18,9 +67,9 @@ With fresh app data the signed build reached Home in 18.5 seconds on a prepared 
 
 The updated TV app survived removal of its emulator port forwarding while refreshing Music. After forwarding returned it loaded a newly created playlist with no additional sign-in. Revoking the device from the hub closed the viewer's open playlist grid and returned to the sign-in screen. The combined test also repeated the video and Music checks below.
 
-In the dedicated headless Chromium build at 1280 and 390 px, Apps search, keyboard dismissal, direct Music entry and reopening Music after reconnect passed. A first Photos run used an older browser bundle with the new test. With the updated app script served over the isolated package the rerun passed. Among 33 eligible photos the next check read only the added file, and Scan now reread all 33. The test excluded .nomedia and dot folders. After dropping the first upload chunk the next run counted the unfinished copy and uploaded another photo. The separate packaged candidate still needs to repeat these tests.
+In the dedicated headless Chromium build at 1280 and 390 px, Apps search, keyboard dismissal, direct Music entry and reopening Music after reconnect passed. A first Photos run used an older browser bundle with the new test. With the updated app script served over the isolated package the rerun passed. Among 33 eligible photos the next check read only the added file, and Scan now reread all 33. The test excluded .nomedia and dot folders. After dropping the first upload chunk the next run counted the unfinished copy and uploaded another photo. See the Windows package checks above for the release run.
 
-Android camera scan logic passed its synthetic JVM fixture. Android API 35 Java and DEX compilation passed. Actual Android folder permissions and battery restrictions need a device test.
+Android camera scan logic passed its synthetic JVM fixture. Android API 35 Java and DEX compilation passed. See the Android 16 emulator results above for the real system picker. Battery restrictions need a physical device test.
 
 ## TV app on Android 9 · 27 December 2026
 

@@ -2,6 +2,12 @@
 
 See [the 2.0 release evidence](CHECKS-2.0.md) for packaged upgrades from 1.1, browser and emulator checks, measurements and hardware gaps. The numbered checkpoints below are part of the same 2.0 release.
 
+## 2.0 qualification
+
+- [x] Upgrade the packaged hub from 1.1 on Windows, Linux x64 and ARM64, Docker, Android and the Mac previews. Verify installation and recovery on disposable profiles.
+- [x] Check the final Android camera folder picker, nested photo scans, restart and Stop. Rehearse a signed TV update and demonstrate that Pause sharing retains an authorised viewer while revocation signs them out.
+- [x] Exercise all built-in apps, interrupted operations and account boundaries. Compare fresh profile performance and verify search and troubleshooting with networking off.
+
 ## Scope
 
 Hostia focuses on built-in apps. There is no third-party app platform or promise of personal support. Every feature should explain its own setup, limitations and recovery steps in the app and the standalone guide. Troubleshooting must work without an AI account or internet access.
@@ -11,14 +17,15 @@ Hostia focuses on built-in apps. There is no third-party app platform or promise
 - [ ] Help a first-time owner get from installation to a paired device in five minutes without a terminal. Test on clean devices.
 - [x] Show the local owner what needs attention and link each issue to the right control and offline help. Distinguish local checks from a successful guest connection.
 - [x] Add clear startup and update choices, trusted-device controls and simple access expiry.
-- [ ] Show resource usage and active streams. Test recovery after sleep, network changes, interrupted transfers and missing drives.
+- [x] Show resource usage and active streams. Let the local owner pause or resume guest access without shutting down.
+- [x] Test recovery after simulated network changes, interrupted transfers and missing drives. See the physical hardware checks below.
 - [x] Make backup scheduling, retention, checking and restoration usable through the dashboard. Keep a verified copy before changes.
-- [ ] Carry forward the physical device checks below.
+- [ ] Confirm recovery from physical sleep and real Wi-Fi roaming.
 
 ### Development evidence · 27 December 2026
 
 - Windows, isolated 1.1.0 and 1.2.0 development packages on port 49231. Both upgrade paths passed, including encrypted storage, unchanged file hashes, viewer grants, progress, watchlist, trial restoration of both local and mirrored backups, damaged mirror preservation and offline recovery. The second folder was on the same physical disk.
-- Chromium headless shell retained a real saved owner profile from the isolated 1.1.0 build. A second named profile kept its expiry across restart. Individual revocation signed it out without disrupting the first. Forget all, explicit sign-out and timed expiry passed. The release workflows now pin 1.1.0 assets. The new cross-platform workflow runs remain pending.
+- Chromium headless shell retained a real saved owner profile from the isolated 1.1.0 build. A second named profile kept its expiry across restart. Individual revocation signed it out without disrupting the first. Forget all, explicit sign-out and timed expiry passed. The release workflows now pin 1.1.0 assets. See [2.0 release checks](CHECKS-2.0.md) for the packaged builds.
 - On an isolated Windows hub at port 49231, the local owner could enable, pause and change the backup schedule. Verified retention after a new copy and recovery from invalid settings. Separate restore and rehearsal left the source intact. The dashboard recovery test exercised setup, Help, schedule and restore at 1100 px with layout checks at 365 px. Physical TV pairing time remains unmeasured.
 - Live activity counted an open video transfer until disconnect, counted audio bytes independently and refused a viewer. Checked the local dashboard at both widths. CPU is per process, one core at 100%. Check the Unix readings on their respective targets.
 - Dedicated Chromium headless shell, disposable profiles, simulated release feed. Owner sign-in reopened Control Centre, checked once across two reloads after opt-in and returned to Home with no check after opt-out. Verified upgrade file selection using simulated platform reports. This tests dashboard startup, not OS startup.
