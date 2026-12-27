@@ -1,68 +1,36 @@
 # Hostia
 
-## 1.2.0 in development
-
-Android hosts can include camera subfolders and request a scan. The TV app retains sign-in after a failed Music refresh and clears viewer data on confirmed revocation. Windows and Mac packages now use optimized Rust binaries.
-
-Photos skips folders marked with .nomedia, reports unfinished copies without blocking later photos and avoids rereading unchanged images every minute. Scan now forces a fresh check.
-
-Find an app from the Apps menu on desktop or phone. Open Music directly or choose it as the local owner's startup screen.
-
-TV Music now shows the artist and album alongside the current song when tags are available. Press Menu to focus the timeline, use Left or Right to preview a seek and OK to apply it.
-
-The dashboard rechecks the hub on return to the tab or network. After an outage it reopens the last section for the same signed-in account and fetches fresh content.
-
-Windows Setup can open Hostia at Windows sign-in for the current user. This is opt-in, survives an upgrade and still prompts for protected storage. See Control Centre → Settings → Windows sign-in to pause it or change the installation.
-
-Hostia Cast on the updated TV app shows the remote connection state in Menu. When controls disconnect, playback keeps streaming and the TV stops sending commands until the browser reconnects.
-
-The local owner can start TV or phone setup directly from Home without enabling sharing automatically. The local owner can use Control Centre → Hub check for sharing advice, guest session counts, storage limits and backup status. Troubleshooting opens the relevant offline help topic. Backups can run every six hours to weekly with a choice of 3–30 local automatic copies. Owners can rehearse a restore and keep a separate recovered database on desktop. Control Centre shows live media transfers, hub CPU and memory, and available space on the database drive. Local owners can label, expire or revoke one saved sign-in at a time. Music on desktop and phone now groups tagged songs by artist, album and genre alongside folders. Published downloads remain on 1.1.0.
-
-## 1.1.0
-
-This update includes a newer SQLite and SQLCipher build. Verify your backup before upgrading. Existing accounts keep their storage passphrase and start without a recovery kit.
-
-Music has a folder filter. Cinema explains disconnected drives and conversion. Cast identifies the source type and parties show when reconnecting. Updated esbuild to 0.28.2.
-
-Drive adds one-click transfer retry and clearer sharing labels. Files checks duplicate names. Photos shows batch position, Chat retries on reconnect and Sites identifies the page before publication.
-
-Hub updates distinguish installed Windows Setup from portable ZIPs and show package size and source. Check the SHA-256 before running the unsigned installer.
-
-Security adds password changes and an optional one-use owner recovery kit for an unlocked local hub. Owners can reset other accounts in People. Password changes revoke that account’s sessions. Storage encryption and two-step login remain separate.
-
 Self-host a personal media library, files and backups on Windows, Linux, Docker or Android. Hostia Cinema brings videos, music and watch parties to a browser or Fire TV.
 
 **[Mac preview downloads and setup](https://eddolo.github.io/hostia/#mac)** · macOS 15 or later on Apple silicon or Intel. Move Hostia to Applications and launch it. The menu bar controls the hub and opens the browser dashboard. This preview lacks Apple notarization and database encryption. Use test data. [Illustrated Mac guide](https://eddolo.github.io/hostia/guide.html#mac).
 
-**Personal edition · Hub 1.1.0 · TV 0.1.22 · Cast Remote 0.2.1**
+**Personal edition · Hub 2.0.0 · TV 0.2.0 · Cast Remote 0.2.1**
 
-[Website](https://eddolo.github.io/hostia/) · [Hub downloads and checksums](https://github.com/eddolo/hostia/releases/tag/v1.1.0) · [Fire TV APK](https://eddolo.github.io/hostia/tv.apk) · [TV installation and Cast](https://eddolo.github.io/hostia/tv/) · [Offline guide](https://eddolo.github.io/hostia/guide.html)
+[Website](https://eddolo.github.io/hostia/) · [Hub downloads and checksums](https://github.com/eddolo/hostia/releases/tag/v2.0.0) · [Fire TV APK](https://eddolo.github.io/hostia/tv.apk) · [TV installation and Cast](https://eddolo.github.io/hostia/tv/) · [Offline guide](https://eddolo.github.io/hostia/guide.html)
 
 For Fire TV, enter **eddolo.github.io/hostia/tv.apk** in Downloader. Keep the app installed when updating. The Android hub APK runs a server and is a separate download.
 
 ### Windows setup
 
-[Download Windows Setup](https://github.com/eddolo/hostia/releases/download/v1.1.0/Hostia-1.1.0-Setup.exe) · [Verify SHA-256](https://github.com/eddolo/hostia/releases/download/v1.1.0/Hostia-1.1.0-Setup.sha256)
+[Download Windows Setup](https://github.com/eddolo/hostia/releases/download/v2.0.0/Hostia-2.0.0-Setup.exe) · [Verify SHA-256](https://github.com/eddolo/hostia/releases/download/v2.0.0/Hostia-2.0.0-Setup.sha256)
 
 Run Hostia Setup on Windows x64 to install for your account. Launch **Hostia** from Start or the desktop. The server runs in the background. Use the H beside the clock to reopen the dashboard or stop the hub. A protected hub asks for its storage passphrase in a dialog. The original portable 1.0.0 ZIP uses Start Hostia.cmd and keeps a console open.
 
-### Earlier changes in 1.0.0
+### What's new in Hostia 2.0
 
-Before upgrading, verify a backup and keep your original media. Stop the old hub and preserve its data folder or volume. [Release checks and remaining hardware tests](ROADMAP.md). Android host and TV upgrades were tested on emulators. Check Cast timing on your own device.
+- Start phone or TV setup from Home. **Control Centre → Hub check** explains sharing, storage and backup issues and opens the relevant offline help. Inspect live media traffic and resources, and label, expire or revoke a saved owner sign-in.
+- Choose a landing screen, opt into update reminders or let Windows Setup launch Hostia at sign-in. After an outage the dashboard can reopen the same section for the same account.
+- Set automatic backups from every six hours to weekly, keep 3–30 local copies and rehearse a restore. Desktop owners can save a recovered database separately.
+- Search Apps or open Music directly. Browse by artist, album, genre or folder. Make private playlists on desktop or phone and play them on TV. Press Menu on TV to focus the timeline. Use Left or Right to preview, OK to seek and Back to cancel.
+- Refresh subtitles during playback. Cast shows when the remote disconnects. The TV keeps its sign-in through a failed Music refresh and clears the viewer's library when the hub confirms revocation.
+- Search accessible Drive folders and send a file to another account for 15 minutes to seven days. Either person can end the transfer. In a compatible desktop browser, preview two-way sync with a private folder. While open, copy missing files, review conflicts and keep deletions local.
+- Browse a continuous Photos gallery, filter by filename, sort and swipe between results. Open the same folder in Drive. Camera backups can include subfolders by request. Review unfinished copies and use Scan now to recheck the folder.
 
-Hub 1.2 development applies database setup in a single transaction. If schema setup fails, the hub rolls back the incomplete changes before it serves requests. Verify your backup before upgrading.
+### Upgrading from 1.1
 
-Home shows the number of transfers waiting for your account. Search Drive across folders you can access. Jump between a Photos album and its Drive folder without changing permissions. Automatic photo backup can include subfolders by request and warns about incomplete copies. Photos in 1.2 development has a continuous gallery, filename search and sorting. Move through a filtered album with arrow keys or a horizontal swipe and close the viewer to return to the grid.
+Verify a backup and keep a separate copy and your original media. Stop the old hub, preserve its data folder or volume and install the matching package. Database setup now runs in one transaction so incomplete schema changes roll back on failure. See the [test results and remaining device checks](CHECKS-2.0.md) and [roadmap](ROADMAP.md).
 
-In 1.2 development, preview two-way file sync between a private Drive folder and a chosen browser directory. Copy missing files once or check every minute while open. Conflicts require review, and deletions stay local. See the offline guide for supported types, permission requirements and interrupted copies.
-
-Drive in 1.2 development can send an individual file to a hub account for 15 minutes through 7 days. Both parties can end the transfer. Folder access stays unchanged.
-
-In 1.2 development, refresh linked subtitles during playback on desktop, phone or an updated TV. The hub matches language, region and accessibility suffixes and checks for conflicting releases in the same folder.
-
-In 1.2 development, save ordered playlists per account in Music on desktop or phone. Updated TV builds can browse and play them. Song access follows current folder sharing. See the guide for limits and missing tracks.
-
-TV 0.1.22 adds a Music grid for folders, artists, albums and genres. The hub reads embedded tags locally and shares those labels with authorised library viewers. Cast keeps sending audio over a still picture and switches to the new tab as soon as its first frame is ready. TV 0.1.22 measures the current audio queue during Cast so an earlier burst of sound cannot keep delaying new pictures after it has played. After updating, try Menu → Audio sync → Reset to automatic.
+TV includes a Music grid for folders, artists, albums and genres. The hub reads embedded tags locally and shares those labels with authorised library viewers. Cast keeps sending audio over a still picture and switches to the new tab as soon as its first frame is ready. The player measures the current audio queue during Cast so an earlier burst of sound cannot keep delaying new pictures after it has played. After updating, try Menu → Audio sync → Reset to automatic.
 
 On Windows, closing the dashboard hides it beside the clock. Click the Hostia H to reopen it or right-click to maximise, exit the dashboard alone or stop the matching hub after confirmation. Stop waits for active backup work. Finish transfers first.
 
@@ -84,7 +52,7 @@ The connected-drive H now appears across the dashboard, Cinema, Music and Help. 
 
 - Viewer invitations now default to single-use instant sign-in. Share the QR or link privately. It expires after five minutes.
 - Cast a Windows browser window or a single Chrome or Edge tab. Switch sources, check the preview and adjust audio sync from the TV remote.
-- [Cast Remote](https://github.com/eddolo/hostia/releases/download/v1.1.0/Hostia-Cast-Remote.zip) adds optional playback controls and a page pointer. For pages that ignore scripted input, the separate [Browser Input](https://eddolo.github.io/hostia/browser-input.html) extension uses Chromium debugging permission. Only use it on a trusted page. Install one extension at a time.
+- [Cast Remote](https://github.com/eddolo/hostia/releases/download/v2.0.0/Hostia-Cast-Remote.zip) adds optional playback controls and a page pointer. For pages that ignore scripted input, the separate [Browser Input](https://eddolo.github.io/hostia/browser-input.html) extension uses Chromium debugging permission. Only use it on a trusted page. Install one extension at a time.
 
 ### Cinema setup
 
@@ -119,7 +87,7 @@ Windows release builds install pinned dependencies under tools/browser. The TV-B
 | --- | --- |
 | Windows x64 | Run Setup, then open Hostia. For encryption from the first launch, deselect Launch Hostia and run `Protect Hostia.cmd` from the installation folder first. The original ZIP uses `Start Hardened.cmd` or `Start Hostia.cmd` and keeps a console open. The dashboard uses WebView2. |
 | Linux x86-64 or ARM64 | Extract the matching archive on a compatible Ubuntu 24.04 system. Run `./hostia-hub --protect` for encryption, then `./hostia-hub`. |
-| Docker on Linux amd64 | Run `docker load -i Hostia-1.1.0-Docker-amd64.tar.gz`. Save the supplied Compose file as `compose.yaml`. Run `docker compose run --rm hub --protect` for encryption and then `docker compose run --rm hub`. Preserve the named volume. |
+| Docker on Linux amd64 | Run `docker load -i Hostia-2.0.0-Docker-amd64.tar.gz`. Save the supplied Compose file as `compose.yaml`. Run `docker compose run --rm hub --protect` for encryption and then `docker compose run --rm hub`. Preserve the named volume. |
 | Android 7+ | Verify the APK, install it and create a storage phrase. Tap **Start hub** and **Open dashboard** on the phone. This is a separately signed preview. |
 
 1. Open http://127.0.0.1:47831 on the host. Use **Open dashboard** for first setup on Android. Choose a hub name and create the owner.
@@ -135,7 +103,7 @@ In the Windows desktop app or a browser on the hub PC, choose Stay signed in on 
 
 Instant access is the default for Viewer invitations in Browser pairing. Opening the QR or private link signs in the first browser as that Viewer. The link expires after five minutes or one use. Choose Password required for manual codes, Members and two-step accounts. Existing manual pairing and TV approval remain separate.
 
-## Hostia TV 0.1.22
+## Hostia TV 0.2.0
 
 Home scrolls continuously from Continue watching into All videos. Look for the mint H formed by two upright drives. TV Music keeps playback in the right column. Choose Queue to see the play order. Select the list-plus icon to play a song next.
 

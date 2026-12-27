@@ -1,5 +1,14 @@
 # Release history
 
+## 2.0.0 · Hostia TV 0.2.0
+
+- Home guides owners through pairing. Hub check links to local advice, resource usage, active streams and backup status. Manage expiry and revocation for each saved owner profile.
+- Choose optional Windows sign-in startup, a dashboard landing screen and daily release checks. The dashboard rechecks the session on reconnect. Database setup rolls back on failure.
+- Set backup schedules and retention, rehearse restoration and recover to a separate database on desktop. Verify a backup before upgrading from 1.1.
+- Search built-in apps, create private Music playlists and browse tagged music. TV supports saved playlists, timeline seeking and clearer Cast status. Refresh subtitles without leaving the video.
+- Sync a private folder in compatible desktop browsers. Share individual files with an account for a limited time. Search Drive, browse and filter Photos and optionally include camera subfolders in backups.
+- Windows and Mac builds use optimized Rust binaries. Windows Setup remains unsigned. The Mac preview uses unencrypted storage and is intended for disposable data.
+
 ## 1.1.0
 
 Updated the native database dependencies and included a regression check for spare-code preservation after an interrupted password change.

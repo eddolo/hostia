@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Hostia · Your own private cloud</title>
-<meta name="description" content="Turn a spare PC, Mac, Linux machine or Android phone into a private hub for videos, photos, files and backups. Free for personal, noncommercial use.">
+<meta name="description" content="Host your own files, photos, films and music with Hostia 2.0. Sync private folders, share files with an expiry time and play your playlists on TV.">
 <meta name="theme-color" content="#f8f9f3">
 <link rel="icon" href="mark.svg?v=2">
 <link rel="stylesheet" href="site.css?v=5">
@@ -16,92 +16,97 @@
 <a class="btn" href="#download">Download <span>↓</span></a></nav></header>
 <main>
 <section class="hero wrap">
- <div><a class="tag" href="https://github.com/eddolo/hostia/releases/tag/v1.1.0"><i></i> Personal edition · v1.1.0 <span>↗</span></a>
+ <div><a class="tag" href="https://github.com/eddolo/hostia/releases/tag/v2.0.0"><i></i> Personal edition · v2.0.0 <span>↗</span></a>
  <h1>Bring your<br>cloud <em>home.</em></h1>
- <p>Turn a spare computer or Android phone into a private hub for videos, photos, files and backups. You choose where it lives and who gets in.</p>
- <div class="buttons"><a class="btn" href="#download">Get Hostia <span>↓</span></a><a class="btn light" href="tv.apk" download="Hostia-TV-0.1.22.apk">Download Fire TV APK ↓</a><a class="btn light" href="guide.html">Read the guide <span>→</span></a></div>
+ <p>Turn a computer or Android phone into a private hub for files, photos and backups. Stream your films and music to the TV, and choose who can join.</p>
+ <div class="buttons"><a class="btn" href="#download">Get Hostia <span>↓</span></a><a class="btn light" href="tv.apk" download="Hostia-TV-0.2.0.apk">Download Fire TV APK ↓</a><a class="btn light" href="guide.html">Read the guide <span>→</span></a></div>
  <small>Free for personal use · <a href="https://github.com/eddolo/hostia/blob/main/LICENSE">License terms</a></small></div>
  <img src="hub.svg" alt="A personal server connected to a phone, photo library and private folder" width="620" height="500">
 </section>
 <div class="platforms"><div class="wrap"><small>Runs on</small><b>Windows</b><b>macOS</b><b>Linux</b><b>ARM64</b><b>Docker</b><b>Android server</b></div></div>
 <script>if(location.hash==="#tour")location.replace("features.html")</script>
-<section class="wrap block" id="screens"><small>Inside Hostia · Dashboard preview</small><h2>One hub, <em>three screens.</em></h2>
+<section class="wrap block" id="screens"><small>Inside Hostia · Sample library</small><h2>One hub, <em>three screens.</em></h2>
 <div class="showcase" role="region" aria-label="Product screenshots" aria-roledescription="carousel">
 <figure data-app="Dashboard" data-view="Desktop">
-<a class="zoom" href="screens/hub-wide.png?v=55" data-caption="Desktop · Your desktop hub"><img src="screens/hub-wide.png?v=55" alt="Your desktop hub on Desktop" loading="lazy"></a>
-<figcaption><small>Desktop</small><h3>Your desktop hub</h3>Open Cinema, Drive, Photos or Chat. Manage accounts and sharing from the same dashboard.</figcaption></figure>
+<a class="zoom" href="screens/hub-wide.png?v=55" data-caption="Desktop · Your desktop hub"><img src="screens/hub-wide.png?v=55" alt="Hostia desktop dashboard with app shortcuts" loading="lazy"></a>
+<figcaption><small>Desktop</small><h3>Your desktop hub</h3>Open Music directly, set up a TV or check storage, backups and active streams in Control Centre.</figcaption></figure>
 <figure data-app="Dashboard" data-view="Phone">
-<a class="zoom" href="screens/hub-phone.png?v=55" data-caption="Phone browser · Home on your phone"><img src="screens/hub-phone.png?v=55" alt="Home on your phone on Phone browser" loading="lazy"></a>
-<figcaption><small>Phone browser</small><h3>Home on your phone</h3>Open your hub in a phone browser to reach the apps available to your account.</figcaption></figure>
+<a class="zoom" href="screens/hub-phone.png?v=55" data-caption="Phone browser · Home on your phone"><img src="screens/hub-phone.png?v=55" alt="Hostia dashboard in a phone browser" loading="lazy"></a>
+<figcaption><small>Phone browser</small><h3>Home on your phone</h3>Find an app by name, collect a file someone sent you or swipe through an album in Photos.</figcaption></figure>
 <figure data-app="Cinema" data-view="Desktop">
 <a class="zoom" href="screens/movies.png?v=55" data-caption="Desktop · Your video library"><img src="screens/movies.png?v=55" alt="Your video library on Desktop" loading="lazy"></a>
 <figcaption><small>Desktop</small><h3>Your video library</h3>Pick a film, browse your folders or save a title to your watchlist. A cover doubles as the featured backdrop.</figcaption></figure>
 <figure data-app="Cinema" data-view="TV">
-<a class="zoom" href="screens/tv-home.png" data-caption="TV app · Emulator · Cinema on TV"><img src="screens/tv-home.png" alt="Cinema on TV on TV app · Emulator" loading="lazy"></a>
-<figcaption><small>TV app · Emulator</small><h3>Cinema on TV</h3>Use the remote to choose a film from your library and open its details.</figcaption></figure>
+<a class="zoom" href="screens/tv-home.png" data-caption="TV app · Emulator · Cinema on TV"><img src="screens/tv-home.png" alt="Cinema home with a featured film and video grid in the TV emulator" loading="lazy"></a>
+<figcaption><small>TV app · Emulator</small><h3>Cinema on TV</h3>Start with Continue watching, or scroll down to all your videos. Select a film for details and playback options.</figcaption></figure>
 <figure data-app="Cinema" data-view="Phone">
-<a class="zoom" href="screens/film-phone.png?v=55" data-caption="Phone browser · Cinema on your phone"><img src="screens/film-phone.png?v=55" alt="Cinema on your phone on Phone browser" loading="lazy"></a>
+<a class="zoom" href="screens/film-phone.png?v=55" data-caption="Phone browser · Cinema on your phone"><img src="screens/film-phone.png?v=55" alt="Cinema with a featured film and a two-column grid on a phone" loading="lazy"></a>
 <figcaption><small>Phone browser</small><h3>Cinema on your phone</h3>Watch in your browser and pick up on another device with the same account.</figcaption></figure>
 <figure data-app="Music" data-view="Desktop">
 <a class="zoom" href="screens/song-wide.png?v=55" data-caption="Desktop · Your music library"><img src="screens/song-wide.png?v=55" alt="Your music library on Desktop" loading="lazy"></a>
-<figcaption><small>Desktop</small><h3>Your music library</h3>Search songs, save favourites and line up the next track while you listen.</figcaption></figure>
+<figcaption><small>Desktop</small><h3>Your music library</h3>Browse by artist, album, genre or folder. Build a playlist and change the order while you listen.</figcaption></figure>
 <figure data-app="Music" data-view="TV">
-<a class="zoom" href="tv/music.png" data-caption="TV app · Emulator · Music on TV"><img src="tv/music.png" alt="Music on TV on TV app · Emulator" loading="lazy"></a>
-<figcaption><small>TV app · Emulator</small><h3>Music on TV</h3>Browse with the remote and move along the timeline to jump to your favourite part.</figcaption></figure>
+<a class="zoom" href="tv/music.png" data-caption="TV app · Emulator · Music on TV"><img src="tv/music.png" alt="Music library, tracks and player in the TV emulator" loading="lazy"></a>
+<figcaption><small>TV app · Emulator</small><h3>Music on TV</h3>Play a saved playlist, see artist and album details, then press Menu to jump to the timeline.</figcaption></figure>
 <figure data-app="Music" data-view="Phone">
-<a class="zoom" href="screens/song-phone.png?v=55" data-caption="Phone browser · Music on your phone"><img src="screens/song-phone.png?v=55" alt="Music on your phone on Phone browser" loading="lazy"></a>
-<figcaption><small>Phone browser</small><h3>Music on your phone</h3>Choose a folder or find a song. Playback controls stay within reach while you browse.</figcaption></figure>
+<a class="zoom" href="screens/song-phone.png?v=55" data-caption="Phone browser · Music on your phone"><img src="screens/song-phone.png?v=55" alt="Music player and song list on a phone" loading="lazy"></a>
+<figcaption><small>Phone browser</small><h3>Music on your phone</h3>Add a track to a playlist from your phone. Open Music on TV with the same account to play it there.</figcaption></figure>
 <figure data-app="Drive" data-view="Phone">
-<a class="zoom" href="drive.png?v=55" data-caption="Phone browser · Your private files"><img src="drive.png?v=55" alt="Your private files on Phone browser" loading="lazy"></a>
-<figcaption><small>Phone browser</small><h3>Your private files</h3>Organise files in folders and choose who can access them.</figcaption></figure>
+<a class="zoom" href="drive.png?v=55" data-caption="Phone browser · Your private files"><img src="drive.png?v=55" alt="Private Drive folders on a phone" loading="lazy"></a>
+<figcaption><small>Phone browser</small><h3>Your private files</h3>Send a single file to another hub account. Choose when access expires and keep the rest of the folder private.</figcaption></figure>
 <figure data-app="Chat" data-view="Desktop">
 <a class="zoom" href="screens/chat.png?v=55" data-caption="Desktop · Make plans together"><img src="screens/chat.png?v=55" alt="Make plans together on Desktop" loading="lazy"></a>
 <figcaption><small>Desktop</small><h3>Make plans together</h3>Share a message with everyone in General or start a direct conversation.</figcaption></figure>
 </div>
-<a class="btn light explore" href="tv/#inside">Explore Cinema &amp; TV →</a></section>
+<a class="btn light explore" href="tv/#inside">Explore Cinema &amp; TV →</a>
+<div class="steps">
+ <div><strong>Desktop</strong><h3>Sync a folder</h3><p>Connect a local folder to private Drive in Chrome or Edge. Review files going each way, then copy once or check for additions every minute while the folder stays open.</p></div>
+ <div><strong>Android</strong><h3>Collect camera photos</h3><p>On a phone running the hub, choose a camera folder and include subfolders if you like. Check the last scan or tap Scan now. Keep a separate copy off the phone.</p></div>
+ <div><strong>Control Centre</strong><h3>Test a restore</h3><p>Set a backup schedule and practise restoring to a separate database on desktop. <a href="guide.html#hub-check">Hub check</a> shows backup status and helps you resolve sharing problems.</p></div>
+</div></section>
 <section id="download"><div class="wrap block">
- <small>Personal edition · v1.1.0</small><h2>Pick your host.</h2><p>Personal edition · Free for personal, noncommercial use. Commercial use requires a separate written license.</p><p>Upgrading? Verify a backup first. Keep your data folder and linked media. Stop the old hub before starting the new one. <a href="guide.html">Read the upgrade guide →</a></p>
+ <small>Personal edition · v2.0.0</small><h2>Pick your host.</h2><p>Personal edition · Free for personal, noncommercial use. Commercial use requires a separate written license.</p><p>Upgrading? Verify a backup first. Keep your data folder and linked media. Stop the old hub before starting the new one. <a href="guide.html">Read the upgrade guide →</a></p>
  <p>Install Hostia on the device that will stay on. Visitors can connect in a browser. <a href="#mac">Hosting on a Mac? Get the preview ↓</a></p>
  <p><a href="#extensions">Looking for Cast Remote, Browser Input or StreamSave? ↓</a></p>
- <p>On Windows, run Setup and open Hostia from Start or your desktop. The server runs in the background. Use the H beside the clock to reopen the dashboard or stop the hub. Setup is unsigned. Check the download against the Setup checksum.</p>
+ <p>On Windows, run Setup and open Hostia from Start or your desktop. You can opt to start Hostia at Windows sign-in. Protected hubs still ask for the storage passphrase. Use the H beside the clock to reopen the dashboard or stop the hub. Setup is unsigned. Verify the Setup checksum before running it.</p>
  <div class="downloads">
- <a href="https://github.com/eddolo/hostia/releases/download/v1.1.0/Hostia-1.1.0-Setup.exe"><b>Windows</b><small>x64 · Setup EXE</small></a>
- <a href="https://github.com/eddolo/hostia/releases/download/v1.1.0/Hostia-1.1.0-Linux-x86_64.tar.gz"><b>Linux</b><small>x86-64 · TAR.GZ</small></a>
- <a href="https://github.com/eddolo/hostia/releases/download/v1.1.0/Hostia-1.1.0-Linux-arm64.tar.gz"><b>Linux ARM64</b><small>64-bit ARM · TAR.GZ</small></a>
- <a href="https://github.com/eddolo/hostia/releases/download/v1.1.0/Hostia-1.1.0.apk"><b>Android server</b><small>Android 7+ · APK</small></a>
- <a href="https://github.com/eddolo/hostia/releases/download/v1.1.0/Hostia-1.1.0-Docker-amd64.tar.gz"><b>Docker</b><small>Linux AMD64 · Image</small></a>
+ <a href="https://github.com/eddolo/hostia/releases/download/v2.0.0/Hostia-2.0.0-Setup.exe"><b>Windows</b><small>x64 · Setup EXE</small></a>
+ <a href="https://github.com/eddolo/hostia/releases/download/v2.0.0/Hostia-2.0.0-Linux-x86_64.tar.gz"><b>Linux</b><small>x86-64 · TAR.GZ</small></a>
+ <a href="https://github.com/eddolo/hostia/releases/download/v2.0.0/Hostia-2.0.0-Linux-arm64.tar.gz"><b>Linux ARM64</b><small>64-bit ARM · TAR.GZ</small></a>
+ <a href="https://github.com/eddolo/hostia/releases/download/v2.0.0/Hostia-2.0.0.apk"><b>Android server</b><small>Android 7+ · APK</small></a>
+ <a href="https://github.com/eddolo/hostia/releases/download/v2.0.0/Hostia-2.0.0-Docker-amd64.tar.gz"><b>Docker</b><small>Linux AMD64 · Image</small></a>
  </div>
- <div class="extras"><a href="https://github.com/eddolo/hostia/releases/download/v1.1.0/compose-1.1.0.yaml">Compose file ↓</a>
- <a href="https://github.com/eddolo/hostia/releases/download/v1.1.0/Hostia-1.1.0-Windows.zip">Windows portable ZIP ↓</a>
- <a href="https://github.com/eddolo/hostia/releases/download/v1.1.0/Hostia-1.1.0-Setup.sha256">Setup checksum ↓</a>
- <a href="https://github.com/eddolo/hostia/releases/download/v1.1.0/Hostia-checksums-v110.txt">Release checksums ↓</a>
- <a href="https://github.com/eddolo/hostia/releases/tag/v1.1.0">Release notes ↗</a></div>
+ <div class="extras"><a href="https://github.com/eddolo/hostia/releases/download/v2.0.0/compose-2.0.0.yaml">Compose file ↓</a>
+ <a href="https://github.com/eddolo/hostia/releases/download/v2.0.0/Hostia-2.0.0-Windows.zip">Windows portable ZIP ↓</a>
+ <a href="https://github.com/eddolo/hostia/releases/download/v2.0.0/Hostia-2.0.0-Setup.sha256">Setup checksum ↓</a>
+ <a href="https://github.com/eddolo/hostia/releases/download/v2.0.0/Hostia-checksums-v200.txt">Release checksums ↓</a>
+ <a href="https://github.com/eddolo/hostia/releases/tag/v2.0.0">Release notes ↗</a></div>
  <section id="mac" class="mac-download" aria-labelledby="mac-title">
  <div class="mac-copy"><small>macOS 15 or later · Preview</small>
  <h3 id="mac-title">Hostia for Mac</h3>
  <p>Run the hub from your menu bar and manage it in your browser.</p>
  <p><strong>Before downloading</strong> — this preview is ad hoc signed without Apple notarization. macOS may block it. The database is unencrypted and protected hubs cannot be unlocked. Use test data only.</p>
- <p><a href="guide.html#mac">Illustrated Mac guide →</a> · <a href="https://github.com/eddolo/hostia/releases/download/v1.1.0-mac-preview/Hostia-macOS.sha256">SHA-256 checksums</a></p></div>
+ <p><a href="guide.html#mac">Illustrated Mac guide →</a> · <a href="https://github.com/eddolo/hostia/releases/download/v2.0.0-mac-preview/Hostia-macOS.sha256">SHA-256 checksums</a></p></div>
  <div class="mac-files"><p>Choose <strong>Apple menu → About This Mac</strong>. Look for Chip or Processor.</p>
- <a class="btn" href="https://github.com/eddolo/hostia/releases/download/v1.1.0-mac-preview/Hostia-macOS-arm64.zip"><span>Apple silicon<small>M-series chip · arm64 ZIP</small></span>↓</a>
- <a class="btn" href="https://github.com/eddolo/hostia/releases/download/v1.1.0-mac-preview/Hostia-macOS-x86_64.zip"><span>Intel Mac<small>Intel processor · x86_64 ZIP</small></span>↓</a></div>
+ <a class="btn" href="https://github.com/eddolo/hostia/releases/download/v2.0.0-mac-preview/Hostia-macOS-arm64.zip"><span>Apple silicon<small>M-series chip · arm64 ZIP</small></span>↓</a>
+ <a class="btn" href="https://github.com/eddolo/hostia/releases/download/v2.0.0-mac-preview/Hostia-macOS-x86_64.zip"><span>Intel Mac<small>Intel processor · x86_64 ZIP</small></span>↓</a></div>
  <details><summary>Install, run and stop Hostia on a Mac</summary>
  <ol><li>Verify the ZIP against the published checksum. Extract it, then move Hostia.app to Applications and open it.</li>
  <li>If macOS cannot verify the developer, review <a href="https://support.apple.com/en-gb/102445">Apple’s instructions</a>. Only for a trusted, verified copy, check System Settings → Privacy &amp; Security for Open Anyway after trying to launch it. Stop if macOS reports damage or malware.</li>
  <li>In the browser, name your hub and create an owner account. If the dashboard closes, choose Hostia → Open dashboard in the menu bar. Keep the Mac awake while sharing.</li>
  <li>Closing the browser leaves the hub running. Finish backups and transfers, then choose Hostia → Stop hub and quit… in the menu bar. Launch Hostia from Applications to start again.</li></ol>
- <p><a href="https://github.com/eddolo/hostia/releases/download/v1.1.0-mac-preview/Hostia-Guide-1.1.0-Mac.html">Save the offline guide ↓</a></p></details>
+ <p><a href="https://github.com/eddolo/hostia/releases/download/v2.0.0-mac-preview/Hostia-Guide-2.0.0-Mac.html">Save the offline guide ↓</a></p></details>
  </section>
- <div class="tv-download"><div><h3>Watching on Fire TV?</h3><p>TV and Android host upgrades were tested on emulators. Playback and Cast timing may vary on physical devices.</p><p>In Downloader, enter <a href="tv.apk" download>eddolo.github.io/hostia/tv.apk</a></p><p><a href="tv.apk" download>Download TV 0.1.22 APK ↓</a> · <a href="tv.sha256">TV checksum</a></p></div>
+ <div class="tv-download"><div><h3>Watching on Fire TV?</h3><p>Install the TV app to watch and listen. The Android server APK above is for hosting. Playback and Cast timing vary by device.</p><p>In Downloader, enter <a href="tv.apk" download>eddolo.github.io/hostia/tv.apk</a></p><p><a href="tv.apk" download>Download TV 0.2.0 APK ↓</a> · <a href="tv.sha256">TV checksum</a></p></div>
  <a class="btn" href="tv/#install">How to install on Fire TV →</a></div>
  <section id="extensions" aria-labelledby="ext-heading">
  <h3 id="ext-heading">Chrome extensions</h3>
  <p>Choose the tool you need. Hostia TV works without extensions for normal viewing.</p>
  <div class="ext-cards">
  <article><h4>Cast Remote</h4><p>Use the TV remote to pause, play or move the pointer on a browser tab you approve.</p>
- <a href="https://github.com/eddolo/hostia/releases/download/v1.1.0/Hostia-Cast-Remote.zip">Cast Remote 0.2.1 ↓</a></article>
+ <a href="https://github.com/eddolo/hostia/releases/download/v2.0.0/Hostia-Cast-Remote.zip">Cast Remote 0.2.1 ↓</a></article>
  <article><h4>Browser Input</h4><p>Try this alternative when a site ignores clicks or scrolling. It requests Chrome’s debugger permission, which can inspect page data. <a href="browser-input.html">Read the guide</a>.</p>
- <a href="https://github.com/eddolo/hostia/releases/download/v1.1.0/Hostia-Browser-Input.zip">Browser Input 0.2.1 ↓</a></article>
+ <a href="https://github.com/eddolo/hostia/releases/download/v2.0.0/Hostia-Browser-Input.zip">Browser Input 0.2.1 ↓</a></article>
  <article><h4>StreamSave</h4><p>Save permitted MP4 or on-demand HLS video locally. This independent extension observes URLs and response headers across sites. Live streams and DRM are unsupported.</p>
  <a href="StreamSave-1.3.2.zip" download>StreamSave 1.3.2 ↓</a></article>
  </div>
@@ -110,23 +115,24 @@
  <li>Select the extracted folder containing <code>manifest.json</code>. Review the permissions and pin the extension from the puzzle-piece menu.</li>
  <li>For TV controls, enable just one remote extension and approve the tab you want to share. <a href="tv/#cast">See Cast setup</a>.</li>
  <li>For StreamSave, reload the video page and start playback. Open the extension, check the duration and choose Save MP4. Keep the save tab open until it finishes. Only save material you own or have permission to download.</li></ol>
- <p><a href="StreamSave-1.3.2.sha256">StreamSave checksum</a> · <a href="https://github.com/eddolo/hostia/releases/download/v1.1.0/Hostia-checksums-v110.txt">Hostia extension checksums</a></p></details>
+ <p><a href="StreamSave-1.3.2.sha256">StreamSave checksum</a> · <a href="https://github.com/eddolo/hostia/releases/download/v2.0.0/Hostia-checksums-v200.txt">Hostia extension checksums</a></p></details>
  </section>
- <p class="warning"><strong>Before you install</strong> This early release has not had an independent security audit. Use test files, trusted devices and a separate backup. Leave internet sharing off while you try it.</p>
+ <p class="warning"><strong>Before you install</strong> Hostia has not had an independent security audit. Use test files, trusted devices and a separate backup. Leave internet sharing off while you try it.</p>
 </div></section>
 <section class="wrap block" id="start"><small>Quick start</small><h2>From download to first file.</h2>
  <div class="steps">
- <div><strong>01</strong><h3>Start the server</h3><p>Windows users can extract the ZIP and run <code>Start Hardened.cmd</code>. On Linux, extract and run <code>./hostia-hub</code>. For encrypted storage, follow the guide before creating your hub.</p></div>
+ <div><strong>01</strong><h3>Start the server</h3><p>On Windows, run Setup and open Hostia. On Linux, extract and run <code>./hostia-hub</code>. For encrypted storage, follow the guide before creating your hub.</p></div>
  <div><strong>02</strong><h3>Create your account</h3><p>On the host, open <code>127.0.0.1:47831</code> in a browser. On Android, tap <b>Open dashboard</b>. Name your hub and create your owner account.</p></div>
  <div><strong>03</strong><h3>Try a private folder</h3><p>Choose Drive on Home and create a folder. Upload a test file, download it and check the copy. Turn on two-step login in Security before inviting people.</p></div>
  </div>
  <div class="help"><div><h3>Need a hand?</h3><p>Search the full setup guide, even if the server won’t start.</p></div>
  <p>Open Security on the host to create a one-use owner recovery kit. Save it offline and keep your storage passphrase separately.</p>
- <p>In Control Centre → Settings, set independent timers for owner sign-in and network sharing. Both default to Never.</p><div class="buttons"><a class="btn" href="guide.html">Open guide →</a><a class="btn light" href="https://github.com/eddolo/hostia/releases/download/v1.1.0/Hostia-Guide-1.1.0.html" download="Hostia-Guide-1.1.0.html">Save offline ↓</a></div></div>
+ <p>In Control Centre → Settings, set independent timers for owner sign-in and network sharing. Both default to Never.</p><div class="buttons"><a class="btn" href="guide.html">Open guide →</a><a class="btn light" href="https://github.com/eddolo/hostia/releases/download/v2.0.0/Hostia-Guide-2.0.0.html" download="Hostia-Guide-2.0.0.html">Save offline ↓</a></div></div>
 </section>
 <section class="wrap faq"><div><small>Good to know</small><h2>Common questions</h2></div><div>
 <details><summary>Do I need a public IP address?</summary><p>For home Wi-Fi sharing, no. To reach the hub over the internet without a relay, you need a reachable public address and appropriate network settings. If your provider uses carrier-grade NAT, ask about public IPv4 or IPv6 access.</p></details>
-<details><summary>Can I use my old Android phone?</summary><p>Yes, on a supported device. Unlock it after a reboot, keep it powered and check battery restrictions. The Android app can import a selected photo folder while the phone hosts the hub. Keep another copy off the phone.</p></details>
+<details><summary>Can I use my old Android phone?</summary><p>Yes, on a supported device. Unlock it after a reboot, keep it powered and check battery restrictions. Camera backup copies supported photos to the hub on that same phone. Keep another copy elsewhere.</p></details>
+<details><summary>Can I remove one saved sign-in?</summary><p>On the host, open Control Centre → Settings → Saved owner sign-ins. Give each profile a name, set an expiry or revoke access for that profile. Keep a recovery kit offline.</p></details>
 <details><summary>Who can see my files?</summary><p>Drive starts private to each account. Files is a separate shared space for everyone signed in. The person controlling the host can access its data. Use a host you trust.</p></details>
 <details><summary>Is it free for businesses too?</summary><p>Personal, noncommercial use is free, including a private hub for family and friends. Businesses need a separate written license, including for internal use. <a href="https://github.com/eddolo/hostia/blob/main/LICENSE">Read the terms</a> or <a href="https://github.com/eddolo">contact the maintainer</a>.</p></details>
 </div></section>
