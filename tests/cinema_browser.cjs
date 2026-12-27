@@ -23,12 +23,24 @@ async function run(){
  const original=fs.readFileSync(path.join(library,'Legacy.avi'));
  ff('-f','lavfi','-i','anullsrc=r=16000:cl=mono','-t','24','Music/Test/Alpha.wav');
  for(const name of ['Bravo','Charlie'])fs.copyFileSync(path.join(music,'Alpha.wav'),path.join(music,name+'.wav'));
+ for(const artist of ['Marble','Cloud']){
+  const dest=path.join(library,'Music',artist);
+  fs.mkdirSync(dest);
+  ff('-f','lavfi','-i','anullsrc=r=16000:cl=mono','-t','1','-metadata','artist='+artist,'-metadata','album=Horizon','-metadata','genre=Ambient',path.join(dest,'Tone.flac'));
+ }
+ if(process.argv.includes('--music-only')){
+  for(let n=1;n<=42;n++){
+   const folder=path.join(library,'Music','Series '+n);
+   fs.mkdirSync(folder);
+   fs.copyFileSync(path.join(music,'Alpha.wav'),path.join(folder,'Silent.wav'));
+  }
+ }
  fs.writeFileSync(path.join(library,first+'.en.srt'),'1\n00:00:00,000 --> 00:00:31,000\nCoast test cue\n');
  fs.writeFileSync(path.join(library,second+'.vtt'),'WEBVTT\n\n00:00:00.000 --> 00:00:31.000\nSecond test cue\n');
  hub=spawn(exe,[],{env,cwd:path.dirname(exe),windowsHide:true,stdio:['ignore','pipe','inherit']});
  const ready=await Promise.race([once(hub.stdout,'data'),once(hub,'exit').then(()=>{throw Error('Test hub did not start')})]);
  assert(String(ready[0]).includes('Hostia running at '+url+' '));
- browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'msedge'});
+ browser=await chromium.launch(process.env.TEST_CHROMIUM?{executablePath:process.env.TEST_CHROMIUM,headless:true}:{channel:process.env.BROWSER_CHANNEL||'msedge'});
  const creds={user:'owner',password:'temporary-cinema-only',name:'Disposable'};
  const client=await browser.newContext();
  const api=async(route,body,token)=>{
@@ -72,6 +84,7 @@ async function run(){
    await btn('Close details').click();
   };
   await enter();
+  if(!process.argv.includes('--music-only')){
   if(width===1280){
    await require('./cast_static.cjs')(p,btn);
    await p.goto('about:blank');
@@ -180,16 +193,50 @@ async function run(){
   assert.deepEqual(fs.readFileSync(path.join(library,'Legacy.avi')),original);
   await back();
   console.log(width,'AVI playback and original file passed');
+  }
   await btn('Music',p.locator('.theater')).click();
-  const find=p.getByLabel('Find a folder');
+  const category=label=>btn(label,p.locator('.recordBin')).click();
+  await category('Albums');
+  const albums=p.locator('.musicTiles button').filter({hasText:'Horizon'});
+  await albums.first().waitFor();
+  assert.equal(await albums.count(),2);
+  await albums.filter({hasText:'Cloud'}).click();
+  assert.equal(await p.locator('.songRow').count(),1);
+  assert.match(await p.locator('.songRow').innerText(),/Cloud/);
+  await category('Genres');
+  await p.locator('.musicTiles button').filter({hasText:'Ambient'}).click();
+  assert.equal(await p.locator('.songRow').count(),2);
+  await p.getByLabel('Search music',{exact:true}).fill('Marble');
+  assert.equal(await p.locator('.songRow').count(),1);
+  assert(await p.evaluate(()=>document.body.scrollWidth<=innerWidth+1));
+  await btn('Folders',p.locator('.recordBin')).click();
+  if(process.argv.includes('--music-only')){
+   const deep=p.locator('.musicTiles button').filter({hasText:'Series 39'});
+   await deep.click();
+   await btn('Back to Folders').click();
+   await p.waitForFunction(()=>document.activeElement?.textContent.includes('Series 39'));
+   const box=await deep.boundingBox();
+   assert(box.y>0 && box.y+box.height<840,'Returning to the selected folder left it off screen');
+  }
+  const find=p.getByLabel('Search folders');
   await find.fill('absent');await p.getByText('No matching folders').waitFor();
-  await find.fill('Tes');await btn('Test',p.locator('.recordBin')).click();
+  await find.fill('Tes');
+  const tile=p.locator('.musicTiles button').filter({hasText:'Test'});
+  await tile.click();
+  await btn('Back to Folders').click();
+  assert.equal(await find.inputValue(),'Tes');
+  await p.waitForFunction(()=>document.activeElement?.matches('.musicTiles button[aria-pressed=true]'));
+  await tile.click();
   await btn('Play collection').click();
   const song=title=>p.waitForFunction(t=>{
    const a=document.querySelector('.jukebox audio');
    return document.querySelector('.songInfo strong')?.textContent===t && !a.paused && a.currentTime>0;
   },title);
   await song('Alpha');
+  await category('Artists');
+  await p.locator('.musicTiles button').filter({hasText:'Cloud'}).waitFor();
+  await song('Alpha');
+  await category('All tracks');
   await btn('Pause song').click();
   const seek=p.getByRole('slider',{name:'Seek'});
   const bounds=await seek.boundingBox();
@@ -206,7 +253,7 @@ async function run(){
   console.log(width,'Music playback, queue and controls passed');
   await p.close();page=null;
   const progress=await api('cinema/progress',null,token);
-  assert(progress.some(item=>item.seconds>=10));
+  if(!process.argv.includes('--music-only'))assert(progress.some(item=>item.seconds>=10));
   await api('cinema/clear',{},token);
  }
  assert.deepEqual(errors,[]);

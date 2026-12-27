@@ -11,7 +11,7 @@ import {Subtitles,episode,companions,type Episode,type Sidecar} from "./Episodes
 import {Theater,Fullscreen,Shelf,Horizon} from "./Theater";
 import {Cover} from "./Cover";
 
-type Item={compatible?:boolean,description?:string,cover?:boolean,id:number,name:string,size:number,author:string};
+type Item={tags?:{artist:string,album:string,genre:string},compatible?:boolean,description?:string,cover?:boolean,id:number,name:string,size:number,author:string};
 type Disk={settings?:{phone:boolean,compatible:boolean,native:boolean,path:string|null,people:string[],revision:number}|null,configured:boolean,online:boolean,scanning:boolean,partial:boolean,guest:string|null,items:(Item&{folder:string})[]};
 export type Movie=Item & {ep?:Episode,subs:Sidecar[],manage:boolean,key:string,title:string,folder:string,source:"drive"|"files"|"disk",location:string};
 type Position={seconds:number,length:number};

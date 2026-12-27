@@ -23,6 +23,8 @@ Hostia focuses on built-in apps. There is no third-party app platform or promise
 - Live activity counted an open video transfer until disconnect, counted audio bytes independently and refused a viewer. Checked the local dashboard at both widths. CPU is per process, one core at 100%. Check the Unix readings on their respective targets.
 - Dedicated Chromium headless shell, disposable profiles, simulated release feed. Owner sign-in reopened Control Centre, checked once across two reloads after opt-in and returned to Home with no check after opt-out. Verified upgrade file selection using simulated platform reports. This tests dashboard startup, not OS startup.
 - One Windows loopback rescan request failed with error 10053 after the update preferences build. Three consecutive runs of the same media suite then passed without changes. Cause unknown. Repeat under load before release.
+- The same Windows socket error occurred in a separate parallel pairing test at TV request creation. A serial run of the package suite passed. Investigate before claiming network resilience.
+- Early Music work, Chromium headless shell at 1280 and 390 px. The Music-only browser test selected folder 39 of 42, returned to the focused tile, distinguished two same-title albums by artist and filtered by genre. Playback continued while browsing. Seeking, queue order, repeat and stop passed with silent samples.
 
 ## Later milestones
 
