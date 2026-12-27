@@ -109,10 +109,12 @@ public final class Cinema extends Activity {
         return mark;
     }
     private void layout(int state,String title){
+        cancelWait=null;
         if(lounge!=null){lounge.endTrailer();browser.removeCallbacks(lounge.motionStart);browser.removeCallbacks(lounge.fetchArt);lounge=null;}
         scanningPoster=false;attempted.clear();
         if(preview!=null){preview.close();preview=null;}
         if(browserDialog!=null)browserDialog.dismiss();
+        if(musicDialog!=null){musicDialog.dismiss();musicDialog=null;}
         if(page==MUSIC){if(status!=null)status.removeCallbacks(tickAudio);musicDesk=null;status=null;}
         revision++;page=state;
         panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);
@@ -211,6 +213,7 @@ public final class Cinema extends Activity {
         },Math.min(12000,1500*retries));
     }
     private void openHub(String address){
+        if(!username.isEmpty())clearViewer();
         run("Checking the hub…",()->{
             Hub result=new Hub(address);
             Session.resume(prefs,result);
@@ -221,14 +224,14 @@ public final class Cinema extends Activity {
                 verify();return;
             }
             if(!hub.token.isEmpty()){
-                retries=0;username=prefs.getString("user","");hub.cookie=prefs.getString("cookie","");
+                username=prefs.getString("user","");hub.cookie=prefs.getString("cookie","");
                 refresh();return;
             }
             boolean expired=prefs.contains("session");
             prefs.edit().remove("session").apply();
             login();
             if(expired)warn("Session ended. Choose Request access or sign in manually.");
-        },()->retryHome(address));
+        },()->retryHome(address),()->connect(address,true),null);
     }
     private void verify(){
         layout(VERIFY,"Check this hub with its owner");
@@ -275,7 +278,10 @@ public final class Cinema extends Activity {
                 h.token=new JSONObject(h.api("login",data)).getString("token");
                 if(persist)try{return Session.seal(h,u);}catch(Exception unavailable){return "";}
                 return "";
-            },sealed->signedIn(h,u,persist,sealed),this::login);
+            },sealed->signedIn(h,u,persist,sealed),this::login,this::connect,unused->{
+                String abandoned=h.token;h.token="";
+                new Thread(()->{try{h.discardSession(abandoned);}catch(Exception ignored){}},"Cancel sign-in").start();
+            });
         });
         fields(signIn,user,pass,code,factor);
 
@@ -320,7 +326,7 @@ public final class Cinema extends Activity {
             TextView timer=text("Waiting for approval…",14,MUTED);instructions.addView(timer);
             TextView back=button(row(),"Cancel",this::cancelPhone);back.setFocusableInTouchMode(true);back.requestFocus();
             pollPhone(request,timer);
-        },this::login);
+        },this::login,this::login,request->new Thread(request::cancel,"Cancel TV request").start());
     }
     private void cancelPhone(){
         PhoneLogin q=pending;pending=null;
@@ -365,37 +371,78 @@ public final class Cinema extends Activity {
     }
     private interface Job<T>{T call()throws Exception;}
     private interface Done<T>{void accept(T data);}
+    private Runnable cancelWait;
     private <T> void run(String label,Job<T> job,Done<T> done,Runnable recover){
+        run(label,job,done,recover,recover,null);
+    }
+    private <T> void run(String label,Job<T> job,Done<T> done,Runnable recover,Runnable cancel,Done<T> discard){
         layout(WAIT,label);int id=revision;
-        button(row(),"Cancel",this::logout);
+        Hub source=hub;
+        String user=username,token=source==null?"":source.token;
+        cancelWait=cancel;
+        button(row(),"Cancel",cancel);
         tasks.execute(()->{
             try{
                 T value=job.call();
-                runOnUiThread(()->{if(id==revision)done.accept(value);});
+                runOnUiThread(()->{
+                    if(id==revision){cancelWait=null;done.accept(value);}
+                    else if(discard!=null)discard.accept(value);
+                });
             }catch(Exception e){
+                if(e instanceof Hub.Rejected&&((Hub.Rejected)e).expired&&!user.isEmpty()&&
+                    !hasSession(source,user,token))return;
                 String error=e instanceof Hub.Rejected?e.getMessage():
                     e instanceof java.net.SocketTimeoutException?"Hub timed out. Check the same home network and allow Hostia in the PC firewall.":
                     e instanceof java.net.ConnectException?"Cannot reach the hub. Check the address and start Network sharing.":
                     e instanceof javax.net.ssl.SSLException?"Secure connection failed. Check TV updates and reconnect to verify the hub certificate.":
                     e instanceof java.security.GeneralSecurityException?"Certificate check failed. Check the TV date and time and reconnect.":
                     "Check the hub address, sharing and network. ("+e.getClass().getSimpleName()+")";
-                runOnUiThread(()->{if(id==revision){recover.run();warn(error);}});
+                runOnUiThread(()->{if(id==revision){cancelWait=null;recover.run();warn(error);}});
             }
         });
     }
-    private void logout(){
+    // Check status before treating a denied resource as a revoked session. A hub
+    // restart can restore a remembered viewer here. Network failures are transient.
+    private boolean hasSession(Hub source,String user,String token){
+        try{
+            JSONObject status=source.get("status");
+            if(!"hostia-hub".equals(status.optString("service"))||!status.has("profile"))return true;
+            JSONObject profile=status.optJSONObject("profile");
+            if(profile!=null&&user.equals(profile.optString("user")))return true;
+        }catch(Exception offline){return true;}
+        runOnUiThread(()->{
+            if(isDestroyed()||source!=hub||!token.equals(source.token)||!user.equals(username))return;
+            clearViewer();retries=0;
+            prefs.edit().remove("session").apply();source.token="";
+            login();warn("Session ended. Choose Request access or sign in manually.");
+        });
+        return false;
+    }
+    private void clearViewer(){
+        if(page==CAST)endCast();
+        if(player!=null){player.finish(false);player=null;}
+        if(status!=null)status.removeCallbacks(tickAudio);
+        browser.removeCallbacks(poll);
+        at=0;lastInput=0;seriesFilter="";
+        openParty=showingSettings=resumeVideo=false;
         Arrays.fill(shelfTop,0);Arrays.fill(shelfKey,"");Arrays.fill(shelfQuery,"");returnToShelf=false;albumMode=0;
         stopAudio();playlist.clear();lastFolder=folder=album=musicQuery=musicError="";offset=0;repeatSong=likedOnly=false;status=null;
         featured=null;backdrop=null;queue=null;retain="";cards=null;poster=null;
-        if(player!=null){player.finish(false);player=null;}
-        prefs.edit().remove("session").apply();
-        Hub old=hub;hub=null;library=null;selected=null;username="";query="";index=filter=0;shelfName=homeKey="";
+        library=null;selected=null;username="";query="";index=filter=0;shelfName=homeKey="";
         covers.evictAll();loading.clear();
+    }
+    private void logout(){
+        clearViewer();retries=0;
+        prefs.edit().remove("session").apply();
+        Hub old=hub;hub=null;
         if(old!=null&&!old.token.isEmpty())tasks.execute(()->{try{old.api("logout",new JSONObject());}catch(Exception ignored){}});
         connect();
     }
     private void refresh(){
-        Hub h=hub;run("Finding videos…",()->new Library(h),l->{library=l;grid();},()->retryHome(h.origin));
+        Hub h=hub;
+        Runnable cancel=library==null?()->connect(h.origin,true):this::grid;
+        run("Finding videos…",()->new Library(h),l->{retries=0;library=l;grid();},
+            library==null?()->retryHome(h.origin):this::grid,cancel,null);
     }
     private void filter(int n){filter=n;query="";index=0;grid();}
     private final Handler browser=new Handler(Looper.getMainLooper());
@@ -405,6 +452,7 @@ public final class Cinema extends Activity {
             if(page!=GRID||paused||isDestroyed())return;
             int id=revision;
             Hub source=hub;
+            String user=username,token=source.token;
             Library shown=library;
             images.execute(()->{
                 Library next=null;
@@ -412,20 +460,7 @@ public final class Cinema extends Activity {
                     JSONArray items=source.get("cinema/media").getJSONArray("items");
                     if(!shown.disk.equals(items.toString()))next=new Library(source,items);
                 }catch(Hub.Rejected denied){
-                    if(denied.expired){
-                        try{
-                            JSONObject restored=source.get("status").optJSONObject("profile");
-                            if(restored!=null&&username.equals(restored.optString("user"))){
-                                runOnUiThread(()->{if(page==GRID&&revision==id&&hub==source)refresh();});return;
-                            }
-                        }catch(Exception retry){runOnUiThread(()->{if(revision==id)schedulePoll();});return;}
-                    }
-                    if(denied.expired)runOnUiThread(()->{
-                        if(page==GRID&&revision==id&&hub==source){
-                            prefs.edit().remove("session").apply();source.token="";library=null;covers.evictAll();
-                            login();warn("Session ended. Enter your password to continue.");
-                        }
-                    });
+                    if(denied.expired&&!hasSession(source,user,token))return;
                 }catch(Exception ignored){}
                 Library updated=next;
                 runOnUiThread(()->{
@@ -814,7 +849,7 @@ public final class Cinema extends Activity {
     private static final int MUSIC=11;
     private android.media.MediaPlayer radio;
     private Hub.Stream audioStream;
-    private Dialog browserDialog;
+    private Dialog browserDialog,musicDialog;
     private final String[] shelfKey={"","","","",""},shelfQuery={"","","","",""};
     private final int[] shelfTop=new int[5];
     private int albumMode;
@@ -1143,7 +1178,7 @@ public final class Cinema extends Activity {
             find.setOnClickListener(v->{
                 EditText input=new EditText(Cinema.this);input.setSingleLine();input.setHint("Name or path");
                 input.setText(shelfQuery[mode]);input.selectAll();
-                new AlertDialog.Builder(Cinema.this).setTitle("Search "+modes[mode]).setView(input)
+                musicDialog=new AlertDialog.Builder(Cinema.this).setTitle("Search "+modes[mode]).setView(input)
                     .setPositiveButton("Search",(x,y)->{shelfQuery[mode]=input.getText().toString().trim();reload.run();})
                     .setNeutralButton("Clear",(x,y)->{shelfQuery[mode]="";reload.run();})
                     .setNegativeButton("Cancel",null).show();
@@ -1260,7 +1295,7 @@ public final class Cinema extends Activity {
             TextView search=control(tools,musicQuery.isEmpty()?"Search songs or folders":musicQuery,"Search music",332,this::searchSongs);
             search.setBackground(box(0xff233043));search.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,px(15));
             search.setTextColor(MUTED);search.setGravity(Gravity.CENTER_VERTICAL);pad(search,16,0);
-            control(tools,"↻","Refresh",50,()->{Hub h=hub;run("Finding songs…",()->new Library(h),l->{library=l;music();},Cinema.this::logout);});
+            control(tools,"↻","Refresh",50,()->{Hub h=hub;run("Finding songs…",()->new Library(h),l->{library=l;music();},Cinema.this::music);});
             LinearLayout tracks=scroll(center,-1,0,1);pad(tracks,9,0);
             if(list.isEmpty()){
                 TextView empty=label(tracks,library.songs.isEmpty()?"Add songs to Music inside your linked Cinema folder, then refresh.":"No matches. Select All tracks to reset.",16,MUTED,-1,70,false);
@@ -1304,7 +1339,7 @@ public final class Cinema extends Activity {
             if(playlist.isEmpty()){Toast.makeText(Cinema.this,"Choose a track first",Toast.LENGTH_SHORT).show();return;}
             String[] names=new String[playlist.size()];
             for(int i=0;i<names.length;i++)names[i]=(i==at?"▶  ":"")+playlist.get(i).name;
-            new AlertDialog.Builder(Cinema.this).setTitle("Play queue")
+            musicDialog=new AlertDialog.Builder(Cinema.this).setTitle("Play queue")
                 .setSingleChoiceItems(names,at,(dialog,n)->{dialog.dismiss();tune(n);})
                 .setNegativeButton("Close",null).show();
         }
@@ -2331,7 +2366,7 @@ private Showcase lounge;
                 details();return;
             }
             openScreen(h,film,key,film.size,pos,together,false);
-        },this::details);
+        },this::details,this::details,key->new Thread(()->stopPreview(h,key),"Cancel video").start());
     }
     private void openScreen(Hub h,Film film,String key,long size,int pos,boolean together,boolean compatible){
             page=PLAYER;revision++;
@@ -2348,6 +2383,8 @@ private Showcase lounge;
             if(together){player.waitingForParty=true;queueMenu();resumeVideo=true;partyMenu();}
     }
     public void onBackPressed(){
+        if(page==WAIT&&cancelWait!=null){cancelWait.run();return;}
+        if(page==VERIFY||page==LOGIN){connect();return;}
         if(page==PREPARE){details();return;}
         if(menu!=null){closeMenu();return;}
         if(page==NEXT||(page==DETAIL&&selected!=null&&showingSettings)){details();return;}
@@ -2401,9 +2438,17 @@ private Showcase lounge;
         public void run(){
             if(paused)return;
             Hub h=hub;
-            if(h!=null&&!h.token.isEmpty()&&(lastInput!=0||player!=null&&player.running()||readySong&&radio.isPlaying())){
+            if(h!=null&&!h.token.isEmpty()&&!username.isEmpty()){
+                String user=username,token=h.token;
+                boolean active=lastInput!=0||player!=null&&player.running()||readySong&&radio.isPlaying();
                 lastInput=0;
-                tasks.execute(()->{try{h.api("activity",new JSONObject());}catch(Exception ignored){}});
+                if(active||page!=GRID)tasks.execute(()->{
+                    if(!token.equals(h.token))return;
+                    if(!active){hasSession(h,user,token);return;}
+                    try{h.api("activity",new JSONObject());}
+                    catch(Hub.Rejected denied){if(denied.expired)hasSession(h,user,token);}
+                    catch(Exception ignored){}
+                });
             }
             browser.postDelayed(this,10000);
         }

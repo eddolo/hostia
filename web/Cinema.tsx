@@ -16,7 +16,7 @@ type Disk={settings?:{phone:boolean,compatible:boolean,native:boolean,path:strin
 export type Movie=Item & {ep?:Episode,subs:Sidecar[],manage:boolean,key:string,title:string,folder:string,source:"drive"|"files"|"disk",location:string};
 type Position={seconds:number,length:number};
 export type History=Map<string,Position>;
-type Options={exit:()=>void,queue:React.MutableRefObject<Promise<void>>,request:Props["request"],url:string,history:History,drive:()=>void,viewer:boolean,owner:boolean};
+type Options={startMusic:boolean,rememberPage:(page:string)=>void,exit:()=>void,queue:React.MutableRefObject<Promise<void>>,request:Props["request"],url:string,history:History,drive:()=>void,viewer:boolean,owner:boolean};
 const supported=(f:Item)=>f.size>0&&/\.(mp4|m4v|mov|webm|ogv|mkv|avi|mpg|mpeg|ts|m2ts|flv|wmv|3gp)$/i.test(f.name);
 const clock=(v:number)=>Math.floor(v/60)+":"+String(Math.floor(v%60)).padStart(2,"0");
 function movie(f:Item,folder:string,location:string,manage:boolean,files:Item[]):Movie{
@@ -225,7 +225,7 @@ function QuickCard({item,poster,progress,play,details,saved,save}:{item:Movie,po
  </div>
 }
 
-export function Cinema({exit,queue,request,url,history,owner}:Options){
+export function Cinema({startMusic,rememberPage,exit,queue,request,url,history,owner}:Options){
  const [syncError,report]=useState(""),[clearing,lock]=useState(false);
  async function clear(){
    lock(true);
@@ -290,7 +290,8 @@ export function Cinema({exit,queue,request,url,history,owner}:Options){
    finally{scan(false)}
  }
  const [view,browse]=useState("Home"),[series,selectSeries]=useState(""),[season,selectSeason]=useState("");
- const [music,tab]=useState(false),[songs,tracks]=useState<Movie[]>([]);
+ const [music,setMusic]=useState(startMusic),[songs,tracks]=useState<Movie[]>([]);
+ function tab(value:boolean){setMusic(value);rememberPage(value?"Music":"Cinema")}
  async function bookmark(item:Movie){
    if(changing)return;
    const saved=!watchlist.includes(item.key);

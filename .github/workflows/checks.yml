@@ -37,7 +37,7 @@ jobs:
           if-no-files-found: error
   windows:
     runs-on: windows-2022
-    timeout-minutes: 55
+    timeout-minutes: 100
     env:
       RUST_TEST_THREADS: 2
       LC_ALL: C
@@ -71,6 +71,7 @@ jobs:
       - run: python tests/media.py
         env:
           HOSTIA_TEST_CONCURRENT: "1"
+          HOSTIA_TEST_RELEASE: "1"
       - uses: actions/upload-artifact@v4
         with:
           name: windows-preview
@@ -81,7 +82,7 @@ jobs:
   windows-upgrade:
     needs: windows
     runs-on: windows-2022
-    timeout-minutes: 10
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
@@ -145,6 +146,8 @@ jobs:
           node tests/cinema_browser.cjs "extracted/Hostia-$version/hostia-hub.exe"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           node tests/cinema_browser.cjs "extracted/Hostia-$version/hostia-hub.exe" 47831 --captions-only
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node tests/cinema_browser.cjs "extracted/Hostia-$version/hostia-hub.exe" 47831 --music-only
       - name: Exercise Cast Remote input on an embedded test page in Edge
         run: node tests/remote_browser.cjs
       - name: Check the standalone TV image and gallery controls in Edge
@@ -160,6 +163,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Test Android camera folder scanning
+        run: |
+          out="$RUNNER_TEMP/camera-tests"
+          javac -encoding UTF-8 -d "$out" android/CameraScan.java tests/CameraScanTest.java
+          java -ea -cp "$out" local.hostia.hub.CameraScanTest
       - name: Test TV read-ahead, remote seeking and Cast timing
         run: |
           out="$RUNNER_TEMP/tv-tests"

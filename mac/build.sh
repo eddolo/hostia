@@ -5,7 +5,8 @@ bin="$app/Contents/MacOS"
 res="$app/Contents/Resources"
 mkdir -p "$bin" "$res" dist/Hostia.iconset releases
 swiftc -swift-version 5 -O -framework AppKit mac/Hostia.swift -o "$bin/Hostia"
-cp target/debug/hostia-hub "$bin/"
+cargo build --locked --release
+cp target/release/hostia-hub "$bin/"
 strip -x "$bin/hostia-hub"
 python3 tools/notices.py
 cp LICENSE dist/Hostia-Guide.html portable/QR-NOTICES.txt "$res/"
@@ -38,12 +39,16 @@ arch=$(uname -m)
 lipo "$bin/Hostia" -verify_arch "$arch"
 lipo "$bin/hostia-hub" -verify_arch "$arch"
 python3 - <<'PY'
-import subprocess, tempfile, os, urllib.request, json
+import subprocess, tempfile, os, urllib.request, json, plistlib
+from pathlib import Path
+version=plistlib.loads(Path('dist/Hostia.app/Contents/Info.plist').read_bytes())['CFBundleShortVersionString']
 with tempfile.TemporaryDirectory() as d:
- p=subprocess.Popen(['dist/Hostia.app/Contents/MacOS/hostia-hub'],env={**os.environ,'XDG_DATA_HOME':d},stdout=subprocess.PIPE)
+ env={k:v for k,v in os.environ.items() if not k.upper().startswith('HOSTIA_')}
+ env.update(XDG_DATA_HOME=d,HOME=d)
+ p=subprocess.Popen(['dist/Hostia.app/Contents/MacOS/hostia-hub'],env=env,stdout=subprocess.PIPE)
  try:
   assert b'Hostia running at' in p.stdout.readline()
-  assert json.load(urllib.request.urlopen("http://127.0.0.1:47831/api/status",timeout=5))['version']
+  assert json.load(urllib.request.urlopen("http://127.0.0.1:47831/api/status",timeout=5))['version']==version
  finally:
   p.terminate()
   p.wait(timeout=10)

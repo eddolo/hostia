@@ -58,3 +58,7 @@ header>div>span{margin-left:auto}
 .manage .deviceStart p{margin:4px 0 0}
 .manage .deviceStart button{background:white;border:1px solid #aecfc4}
 .manage .pairSteps strong{overflow-wrap:anywhere}
+#appMenu{max-height:60vh;max-height:60dvh;overflow:auto}
+#appMenu input{display:block;width:calc(100% - 24px);margin:10px 12px 0;box-sizing:border-box;font-size:16px}
+#appMenu p{padding:0 12px}
+@media(max-width:680px){#appMenu input{position:sticky;top:0;z-index:1;background:white}}

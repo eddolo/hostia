@@ -16,7 +16,7 @@ public class Home extends Activity {
     final int ink=0xff123538,green=0xff076d58;
     LinearLayout body;
     TextView status,note,power,camera;
-    Button stopCamera;
+    Button stopCamera,scanCamera;
     EditText password,repeat;
     Button start,stop,open,restore;
     static volatile boolean restoring;
@@ -108,7 +108,8 @@ public class Home extends Activity {
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION),7);}
             catch(ActivityNotFoundException e){say("Use Add photos in the dashboard.");}
         });
-        stopCamera=action("Stop camera backup",false,v->CameraCopy.select(this,null));
+        scanCamera=action("Scan now",false,v->CameraCopy.scanNow());
+        stopCamera=action("Stop camera backup",false,v->CameraCopy.select(this,null,false));
         text("Backup & recovery",19,ink,28).setTypeface(Typeface.DEFAULT_BOLD);
         text("Create a backup in the dashboard first. Save it off this phone before clearing data or uninstalling.",15,ink,6);
         action("Export latest backup",false,v->choose());
@@ -136,7 +137,12 @@ public class Home extends Activity {
         status.setText(restoring?"Checking backup…":HubService.state);
         restore.setVisibility(!running&&fresh()&&!restoring?View.VISIBLE:View.GONE);
         boolean enabled=!CameraCopy.folder(Home.this).isEmpty();
-        camera.setText(!enabled?"Off":running?CameraCopy.status:"Paused until you start the hub");
+        boolean ready=running&&!HubService.claim.isEmpty();
+        String scope=CameraCopy.nested(Home.this)?"Including subfolders":"Selected folder only";
+        String cameraState=!enabled?"Off":scope+"\n"+(ready?CameraCopy.summary():"Paused until you start the hub");
+        if(!cameraState.contentEquals(camera.getText()))camera.setText(cameraState);
+        scanCamera.setVisibility(enabled&&ready?View.VISIBLE:View.GONE);
+        scanCamera.setEnabled(CameraCopy.idle());
         stopCamera.setVisibility(enabled?View.VISIBLE:View.GONE);
         boolean blocked=Hosting.enabled(Home.this,"remind")&&!getSystemService(NotificationManager.class).areNotificationsEnabled();
         power.setText((running?Hosting.Power.status:"Hub stopped")+(blocked?" · Enable notifications for reminders":""));
@@ -276,10 +282,17 @@ public class Home extends Activity {
         }
         if(req==7 && result==RESULT_OK && intent!=null && intent.getData()!=null){
             Uri tree=intent.getData();
+            if(!"content".equals(tree.getScheme())||!android.provider.DocumentsContract.isTreeUri(tree)){
+                say("Select a local photo folder.");return;
+            }
+            CheckBox nested=new CheckBox(this);
+            nested.setText("Include subfolders");
+            nested.setChecked(false);
             new AlertDialog.Builder(this).setTitle("Enable automatic photo copies?")
-                .setMessage("Every minute, copy JPEG, PNG and WebP images up to 32 MiB from the selected folder to this hub’s Phone camera album. Photos may contain location data. Subfolders are skipped.")
+                .setMessage("Every minute, copy JPEG, PNG and WebP images up to 32 MiB to this hub’s private Phone camera album. Photos may contain location data. Include subfolders only if you want their photos in this album too. Hostia skips names starting with a dot and folders containing .nomedia.")
+                .setView(nested)
                 .setNegativeButton("Cancel",null).setPositiveButton("Enable",(d,w)->{
-                    try{CameraCopy.select(this,tree);}catch(Exception e){say("Select a local folder that permits ongoing read access.");}
+                    try{CameraCopy.select(this,tree,nested.isChecked());}catch(Exception e){say("Select a local folder that permits ongoing read access.");}
                 }).show();
             return;
         }

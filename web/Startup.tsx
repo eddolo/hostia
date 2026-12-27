@@ -2,7 +2,7 @@ import React,{useEffect,useState} from "react";
 import {invoke,isTauri} from "@tauri-apps/api/core";
 import {compare,fetchRelease} from "./Updates";
 
-const screens=["Home","Control Centre","Cinema","Drive","Photos","Chat","Sites","Files"];
+const screens=["Home","Control Centre","Cinema","Music","Drive","Photos","Chat","Sites","Files"];
 const screenKey="hostia.startScreen.1";
 const reminders="hostia.updateReminder.1";
 

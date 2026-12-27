@@ -18,7 +18,16 @@ module.exports=async function gallery(page,click,open,narrow){
   await window.samplePhoto(root,1);
   for(let i=2;i<32;i++)await window.samplePhoto(child,i);
   await window.samplePhoto(child,1,'duplicate.png');
-  await window.samplePhoto(hidden,88)
+  await window.samplePhoto(hidden,88);
+  const excluded=await root.getDirectoryHandle('do not import',{create:true});
+  await window.samplePhoto(excluded,89);
+  await excluded.getFileHandle('.nomedia',{create:true});
+  window.photoReads=[];
+  const read=File.prototype.arrayBuffer;
+  File.prototype.arrayBuffer=function(){
+    if(this.name.endsWith('.png'))window.photoReads.push(this.name);
+    return read.call(this)
+  }
  });
  const start=async()=>{
    page.once('dialog',d=>d.accept());
@@ -32,9 +41,23 @@ module.exports=async function gallery(page,click,open,narrow){
  await page.getByLabel('Include subfolders').check();
  await start();await checked(/30 added · 2 duplicates/);
  assert.equal(await tiles.count(),31);
- await page.evaluate(async()=>{await window.samplePhoto(window.syncRoot,32);window.checkSync()});
+ await page.evaluate(async()=>{window.photoReads=[];await window.samplePhoto(window.syncRoot,32);await window.checkSync()});
+ assert.deepEqual(await page.evaluate(()=>window.photoReads),['frame 32.png']);
  await checked(/1 added · 32 duplicates/);
  assert.equal(await tiles.count(),32);
+ await click(page,'Scan now');
+ await checked(/0 added · 33 duplicates/);
+ assert.equal(await page.evaluate(()=>window.photoReads.length),34);
+ // Drop the first chunk for one new photo. Its unfinished record must not block the next one.
+ await page.route('**/api/drive/*/*',route=>route.request().method()==='POST'?route.abort():route.continue());
+ await page.evaluate(async()=>{await window.samplePhoto(window.syncRoot,33);await window.checkSync()});
+ await page.unroute('**/api/drive/*/*');
+ await page.locator('.photos [role=alert]').filter({hasText:'unfinished uploads'}).waitFor();
+ await page.evaluate(async()=>window.samplePhoto(window.syncRoot,34));
+ await start();
+ await checked(/1 added · 33 duplicates/);
+ await page.locator('.photos [role=alert]').filter({hasText:'1 unfinished'}).waitFor();
+ assert.equal(await tiles.count(),33);
  await click(page,'Stop backup');
  await page.setViewportSize({width:390,height:820});
  await page.getByLabel('Sort photos').selectOption('name');
@@ -61,5 +84,5 @@ module.exports=async function gallery(page,click,open,narrow){
  assert.equal(await photo.getAttribute('alt'),'frame 31.png');
  await click(page,'Close photo');
  await page.setViewportSize({width:1120,height:820});
- console.log('Automatic photo backup, optional subfolders, duplicate suppression, next scan and narrow gallery navigation passed')
+ console.log('Photo backup, hidden and .nomedia exclusion, cached scans, full recheck, partial uploads and narrow gallery navigation passed')
 };

@@ -4,7 +4,7 @@ import {Timers,useActivity} from "./Timers";
 import {Photos} from "./Photos";
 import {Cinema,History} from "./Cinema";
 import "./home.css";
-import {Clapperboard,Images,House,LogOut,LayoutGrid,SlidersHorizontal,ChevronRight,PlayCircle,Files} from "lucide-react";
+import {Music2,Clapperboard,Images,House,LogOut,LayoutGrid,SlidersHorizontal,ChevronRight,PlayCircle,Files} from "lucide-react";
 import {Drive} from "./Drive";
 import {Passwords} from "./Passwords";
 import {Factor} from "./Factor";
@@ -110,24 +110,35 @@ export function Manage({resume,rememberPage,changed,logout,name,overview,url,use
    return ()=>{alive=false}
  },[page]);
  const [destination,locate]=useState(0);
+ const [query,searchApps]=useState("");
+ const trigger=React.useRef<HTMLButtonElement>(null);
+ const term=query.trim().toLowerCase();
+ const matches=[...apps,{title:"Music",icon:Music2,caption:"Songs, artists, albums and playlists"}]
+   .filter(app=>(app.title+" "+app.caption).toLowerCase().includes(term))
+   .sort((a,b)=>Number(b.title.toLowerCase().startsWith(term))-Number(a.title.toLowerCase().startsWith(term)));
+ function closePicker(){expand(false);trigger.current?.focus()}
  function go(t:string,tv=false,folder=0){
    if(busy)return;
    locate(folder);setTvSetup(tv);ask(null);choose(tv?"Network":"");advance(false);expand(false);select(t);rememberPage(t);run(load);
    window.scrollTo(0,0)
  }
  const home=page==="Home",admin=owner&&(controls.includes(page)||page==="Control Centre");
- return <div className={"manage shell"+(home?" landing":"")} onKeyDown={e=>{if(e.key==="Escape"&&menu)expand(false)}}>
+ return <div className={"manage shell"+(home?" landing":"")} onKeyDown={e=>{if(e.key==="Escape"&&menu){e.preventDefault();closePicker()}}}>
  <div className="identity"><div><small>{home?(owner?"YOUR HUB":"CONNECTED TO"):name}</small><h1>{home?name:page}</h1></div><div className="userBadge"><span>{user} · {role}</span><button onClick={logout}><LogOut size={15}/>Sign out</button></div></div>
  {owner&&<TVRequests request={request}/>}
  {localOwner&&<Reminder version={version} platform={platform} open={()=>go("Settings")}/>}
  <div className="switcher">
  <nav aria-label="Hub navigation">
  <button disabled={busy} aria-pressed={home&&!menu} onClick={()=>go("Home")}><House size={18}/>Home</button>
- <button aria-expanded={menu} aria-controls="appMenu" onClick={()=>expand(!menu)}><LayoutGrid size={18}/>Apps</button>
+ <button ref={trigger} aria-expanded={menu} aria-controls="appMenu" onClick={()=>{searchApps("");expand(!menu)}}><LayoutGrid size={18}/>Apps</button>
  <button disabled={busy} aria-pressed={page==="Security"} onClick={()=>go("Security")}><ShieldCheck size={18}/>Security</button>
  {owner&&<button disabled={busy} aria-pressed={admin} onClick={()=>go("Control Centre")}><SlidersHorizontal size={18}/>Control Centre</button>}
  </nav>
- <div hidden={!menu} id="appMenu">{menu&&<div className="quickApps">{apps.map(({title,icon:Icon})=><button disabled={busy} key={title} onClick={()=>go(title)} aria-pressed={page===title}><Icon size={17}/>{title}</button>)}</div>}</div>
+ <div hidden={!menu} id="appMenu">{menu&&<>
+  <input type="search" autoFocus={window.matchMedia("(hover: hover)").matches} aria-label="Find an app" placeholder="Find an app" value={query} onChange={e=>searchApps(e.currentTarget.value)}
+    onKeyDown={e=>{if(e.key==="Enter"&&!e.nativeEvent.isComposing&&matches.length){e.preventDefault();go(matches[0].title)}}}/>
+  {!matches.length&&<p role="status">No matching apps. Try a different name.</p>}
+  <div className="quickApps">{matches.map(({title,icon:Icon})=><button disabled={busy} key={title} onClick={()=>go(title)} aria-pressed={page===title}><Icon size={17}/>{title}</button>)}</div></>}</div>
  </div>
  {home&&!menu&&<>
  <div className="homeIntro"><h2>Welcome, {user}</h2><p>{role==="viewer"?"Browse what’s shared with you.":"Choose an app to get started."}</p></div>
@@ -194,7 +205,7 @@ export function Manage({resume,rememberPage,changed,logout,name,overview,url,use
      <p>Stopping sharing disconnects all guests and clears approvals.</p>
    </>}
  </div>}
- {tab==="Cinema"&&<Cinema exit={()=>go("Home")} queue={cinemaQueue} owner={owner} request={request} url={url} history={history.current} drive={()=>go("Drive")} viewer={role==="viewer"}/>}
+ {(tab==="Cinema"||tab==="Music")&&<Cinema startMusic={tab==="Music"} rememberPage={rememberPage} exit={()=>go("Home")} queue={cinemaQueue} owner={owner} request={request} url={url} history={history.current} drive={()=>go("Drive")} viewer={role==="viewer"}/>}
  {tab==="Photos"&&<Photos initial={destination} showDrive={id=>go("Drive",false,id)} request={request} user={user} viewer={role==="viewer"}/>}
  {tab==="Drive"&&<Drive initial={destination} showPhotos={id=>go("Photos",false,id)} request={request} user={user} viewer={role==="viewer"}/>}
  {tab==="Sites"&&<Sites url={url} owner={owner} request={request}/>}

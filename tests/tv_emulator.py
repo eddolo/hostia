@@ -74,7 +74,7 @@ def test():
     expect('Music')
     print('Verified fingerprint, matching request and approval to Home in %.1fs'%(time.monotonic()-start),flush=True)
     if not os.getenv('HOSTIA_VIDEO_ONLY'):
-        check_music()
+        check_music(reader)
     expect('Alpine')
     tap('▶   Play')
     time.sleep(4)
@@ -103,11 +103,43 @@ def test():
     assert list((library.parent/'store'/'cinema-cache').glob('*.mp4'))
     assert hashlib.sha256((library/'Harbour.avi').read_bytes()).digest()==original
     print('Compatible AVI playback passed',flush=True)
+    if not os.getenv('HOSTIA_VIDEO_ONLY'):
+        key(4)
+        key(4)
+        expect('Harbour')
+        key(4)
+        tap('Music')
+        expect('First')
+        tap('Playlists')
+        expect('Road trip')
+        device,=[row for row in api('devices',token=owner) if row['user']=='reader' and row['sessions']==1]
+        api('revoke',dict(id=device['id']),owner)
+        deadline=time.monotonic()+25
+        while time.monotonic()<deadline:
+            tree=ui()
+            texts={n.get('text') for n in tree.iter('node')}
+            if 'Sign in to Cinema' in texts:
+                assert 'Road trip' not in texts and 'First' not in texts
+                break
+            time.sleep(1)
+        else:raise AssertionError('Revoked Music viewer still shown')
+        print('Revocation closed the Music browser and returned to sign-in',flush=True)
 
-def check_music():
+def check_music(reader):
     tap('Music')
     expect('First')
+    adb('reverse','--remove','tcp:47832')
+    try:
+        tap('Refresh')
+        expect('First')
+        api('cinema/playlists',dict(action='create',name='While away',tracks=[]),reader)
+    finally:
+        adb('reverse','--no-rebind','tcp:47832','tcp:47832')
+    tap('Refresh')
+    expect('First')
     tap('Playlists')
+    expect('While away')
+    print('Music refresh survived interrupted forwarding and found a new playlist after reconnection',flush=True)
     expect('Road trip')
     key(21)  # leave touch mode after tapping the sidebar
     key(23)

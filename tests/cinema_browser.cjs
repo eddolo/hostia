@@ -216,6 +216,24 @@ async function run(){
   console.log(width,'AVI playback and original file passed');
   }
   await btn('Music',p.locator('.theater')).click();
+  if(process.argv.includes('--music-only')){
+   await btn('Exit Cinema').click();
+   await btn('Apps').click();
+   const finder=p.getByLabel('Find an app');
+   await finder.fill('missing-app');
+   await p.getByText(/No matching apps/).waitFor();
+   await finder.press('Escape');
+   assert(await btn('Apps').evaluate(b=>b===document.activeElement));
+   await btn('Apps').click();
+   await finder.fill('music');
+   await finder.press('Enter');
+   await p.locator('.recordBin').waitFor();
+   await p.context().setOffline(true);
+   await p.getByText('Hub unavailable',{exact:true}).waitFor();
+   await p.context().setOffline(false);
+   await p.locator('.recordBin').waitFor();
+   console.log(width,'Music shortcut, search, keyboard dismissal and reconnection passed');
+  }
   const category=label=>btn(label,p.locator('.recordBin')).click();
   await category('Albums');
   const albums=p.locator('.musicTiles button').filter({hasText:'Horizon'});

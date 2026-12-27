@@ -12,7 +12,7 @@ jobs:
       matrix:
         os: [macos-15, macos-15-intel]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 35
+    timeout-minutes: 65
     env:
       RUST_TEST_THREADS: 2
       CARGO_PROFILE_DEV_DEBUG: 0
@@ -38,6 +38,12 @@ jobs:
       - run: python3 tests/drive.py
       - run: python3 tests/backups.py
       - run: bash mac/build.sh
+      - name: Exercise optimized hub backups and media
+        env:
+          HOSTIA_TEST_RELEASE: "1"
+        run: |
+          python3 tests/backups.py
+          python3 tests/media.py
       - name: Check extracted application and upgrade from Mac preview
         run: |
           case "$(uname -m)" in

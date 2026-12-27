@@ -1,5 +1,13 @@
 # Hostia 2.0 development checks
 
+## Session recovery and photo scans · 27 December 2026
+
+The updated TV app survived removal of its emulator port forwarding while refreshing Music. After forwarding returned it loaded a newly created playlist with no additional sign-in. Revoking the device from the hub closed the viewer's open playlist grid and returned to the sign-in screen. The combined test also repeated the video and Music checks below.
+
+In the dedicated headless Chromium build at 1280 and 390 px, Apps search, keyboard dismissal, direct Music entry and reopening Music after reconnect passed. A first Photos run used an older browser bundle with the new test. With the updated app script served over the isolated package the rerun passed. Among 33 eligible photos the next check read only the added file, and Scan now reread all 33. The test excluded .nomedia and dot folders. After dropping the first upload chunk the next run counted the unfinished copy and uploaded another photo. The separate packaged candidate still needs to repeat these tests.
+
+Android camera scan logic passed its synthetic JVM fixture. Android API 35 Java and DEX compilation passed. Actual Android folder permissions and battery restrictions need a device test.
+
 ## TV app on Android 9 · 27 December 2026
 
 Ran [the TV emulator test](tests/tv_emulator.py) on a disposable, read-only x86-64 Android 9 emulator at 1280 × 720, density 160. The development APK was signed with a temporary test key. The in-memory Rust fixture used port 49231 and emulator forwarding to loopback HTTPS on 47832. It generated two silent tagged MP3 tracks, a portrait H.264 MP4 with an English SRT and an MPEG-4 AVI.
