@@ -16,6 +16,7 @@ import {Visibility} from "./Nearby";
 import {TVRequests} from "./TVRequests";
 import {Devices} from "./Devices";
 import {Chat} from "./Chat";
+import {Startup,Reminder,startScreen} from "./Startup";
 import {Updates} from "./Updates";
 import {Backups} from "./Backups";
 import React,{useState,useEffect} from 'react';
@@ -44,7 +45,8 @@ export function Manage({changed,logout,name,overview,url,user,role,auth,onNetwor
  const [tvSetup,setTvSetup]=useState(false);
  const [path,choose]=useState(""),[ready,advance]=useState(false);
  const [sending,transfer]=useState("");
- const [page,select]=useState("Home"),[lib,set]=useState<Library>(),[busy,wait]=useState(false);
+ const localOwner=owner&&url.startsWith("http:");
+ const [page,select]=useState(()=>startScreen(localOwner)),[lib,set]=useState<Library>(),[busy,wait]=useState(false);
  const [error,fail]=useState(""),[notice,tell]=useState(""),[ip,address]=useState("");
  const locked=owner&&lib?.locked;
  const wizard=page==="Connect"&&!locked;
@@ -116,6 +118,7 @@ export function Manage({changed,logout,name,overview,url,user,role,auth,onNetwor
  return <div className={"manage shell"+(home?" landing":"")} onKeyDown={e=>{if(e.key==="Escape"&&menu)expand(false)}}>
  <div className="identity"><div><small>{home?(owner?"YOUR HUB":"CONNECTED TO"):name}</small><h1>{home?name:page}</h1></div><div className="userBadge"><span>{user} · {role}</span><button onClick={logout}><LogOut size={15}/>Sign out</button></div></div>
  {owner&&<TVRequests request={request}/>}
+ {localOwner&&<Reminder version={version} platform={platform} open={()=>go("Settings")}/>}
  <div className="switcher">
  <nav aria-label="Hub navigation">
  <button disabled={busy} aria-pressed={home&&!menu} onClick={()=>go("Home")}><House size={18}/>Home</button>
@@ -142,7 +145,7 @@ export function Manage({changed,logout,name,overview,url,user,role,auth,onNetwor
    const Icon=[Users,Route,Wifi,Globe,Database,SlidersHorizontal][i];
    return <button key={t} aria-pressed={page===t} disabled={busy||!!locked&&["Connect","Network","Internet"].includes(t)} onClick={()=>go(t)}><Icon size={17}/>{t}</button>
  })}</nav>}
- {owner&&page==="Settings"&&<><Timers request={request}/><Updates version={version} platform={platform} arch={arch} installed={installed}/></>}
+ {owner&&page==="Settings"&&<>{localOwner&&<Startup/>}<Timers request={request}/><Updates version={version} platform={platform} arch={arch} installed={installed}/></>}
  {page==="Control Centre"&&overview}
  {owner&&url.startsWith("http:")&&page==="Control Centre"&&<><Resources request={request}/><HubCheck request={request} go={go} busy={busy}/></>}
  {owner&&lib&&page==="Control Centre"&&<details className="firstSteps" open={!lib.files.length&&!lib.users.length}>

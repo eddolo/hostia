@@ -12,3 +12,10 @@
 .hubUpdates input[type=file],.hubUpdates code{display:block;max-width:100%;margin-top:5px;white-space:normal}
 .hubUpdates input[type=checkbox]{width:auto;margin-right:8px}
 .hubUpdates summary{cursor:pointer}
+
+.manage .dashboardStartup{padding:20px;border-radius:16px;background:#f2f8f6;color:#123632;margin-top:18px}
+.dashboardStartup h2{margin:0 0 12px}
+.dashboardStartup label{display:block;margin:10px 0;font-weight:600}
+.dashboardStartup select{margin:6px 0;display:block;max-width:100%}
+.dashboardStartup input[type=checkbox]{width:auto;margin-right:8px}
+.dashboardStartup p{font-size:14px;line-height:1.55}

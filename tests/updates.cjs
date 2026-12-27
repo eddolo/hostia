@@ -49,6 +49,28 @@ module.exports=async function checkUpdates(page){
  assert(await page.evaluate(()=>document.body.scrollWidth<=innerWidth));
  await page.setViewportSize(initial);
  assert.equal(observed.length,process.env.HOSTIA_TEST_PUBLIC_FEED==="1"?6:5);
+ const count=observed.length;
+ const onLogin=page.getByRole('checkbox',{name:'Check for updates at owner sign-in',exact:true});
+ const landing=page.getByRole('combobox',{name:'After owner sign-in',exact:true});
+ assert.equal(await onLogin.isChecked(),false);
+ await landing.selectOption('Control Centre');
+ await onLogin.check();
+ assert.equal(observed.length,count);
+ const banner=page.getByRole('button',{name:'Update available · v99.0.0 · Review in Settings'});
+ for(let i=0;i<2;i++){
+  await page.reload();
+  await page.locator('.liveHub').waitFor();
+  await banner.waitFor();
+  assert.equal(observed.length,count+1);
+ }
+ await banner.click();
+ await onLogin.uncheck();
+ await banner.waitFor({state:'hidden'});
+ await landing.selectOption('Home');
+ await page.reload();
+ await page.locator('.launchGrid').waitFor();
+ assert.equal(observed.length,count+1);
+ console.log("Local startup screen, default-off update reminder, one check across two sign-ins and opt-out passed");
  for(const headers of observed){
   for(const name of ["authorization","cookie","referer"])assert(!headers[name]);
  }

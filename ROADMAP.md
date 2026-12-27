@@ -15,6 +15,13 @@ Hostia focuses on built-in apps. There is no third-party app platform or promise
 - [ ] Make backup scheduling, retention, checking and restoration usable through the dashboard. Keep a verified copy before changes.
 - [ ] Carry forward the physical device checks below.
 
+### Development evidence · 27 December 2026
+
+- On an isolated Windows hub at port 49231, the local owner could enable, pause and change the backup schedule. Verified retention after a new copy and recovery from invalid settings. Separate restore and rehearsal left the source intact. The dashboard recovery test exercised setup, Help, schedule and restore at 1100 px with layout checks at 365 px. Physical TV pairing time remains unmeasured.
+- Live activity counted an open video transfer until disconnect, counted audio bytes independently and refused a viewer. Checked the local dashboard at both widths. CPU is per process, one core at 100%. Check the Unix readings on their respective targets.
+- Dedicated Chromium headless shell, disposable profiles, simulated release feed. Owner sign-in reopened Control Centre, checked once across two reloads after opt-in and returned to Home with no check after opt-out. Verified upgrade file selection using simulated platform reports. This tests dashboard startup, not OS startup.
+- One Windows loopback rescan request failed with error 10053 after the update preferences build. Three consecutive runs of the same media suite then passed without changes. Cause unknown. Repeat under load before release.
+
 ## Later milestones
 
 - **1.3** Improve Cinema and Music metadata, subtitles, playlists, Cast controls and playback on real TVs.

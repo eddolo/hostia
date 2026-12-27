@@ -39,7 +39,7 @@ async function signIn(page,setup=false){
 (async()=>{
   assert.equal(process.platform,'win32');
   await start();
-  browser=await chromium.launch({channel:'msedge'});
+  browser=await chromium.launch(process.env.TEST_CHROMIUM?{executablePath:process.env.TEST_CHROMIUM,headless:true}:{channel:'msedge'});
   const page=await browser.newPage();
   page.setDefaultTimeout(8500);
   // Exercise Mac-specific wording using the same packaged web client. The

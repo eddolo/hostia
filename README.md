@@ -44,7 +44,7 @@ Backup creation, verification and restore now check Drive folders and file parts
 
 In a browser watch party, skipping ten seconds preserves the current play or pause state while controls refresh.
 
-On the host, open **Control Centre → Settings → Hub updates** to check for a public version and verify a downloaded package locally. The check contacts GitHub Pages only on request. Verify a backup before upgrading. Installation and restarts stay under your control.
+On the host, open **Control Centre → Settings → Hub updates** to check for a public version and verify a downloaded package locally. Checks are manual by default. Dashboard startup lets the owner choose a landing screen and opt into a daily check at sign-in on this device. Verify a backup before upgrading. Installation and restarts stay under your control.
 
 The Mac preview now explains its unencrypted storage during setup and in Backups. The menu bar app cannot unlock encrypted hubs.
 

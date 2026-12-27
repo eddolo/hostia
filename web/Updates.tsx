@@ -12,7 +12,7 @@ type Target=keyof typeof labels;
 type Package={bytes:number,sha256:string};
 type Release={schema:number,hub:string,mac:string,files:Record<Target,Package>};
 const valid=(v:string)=>typeof v==="string"&&/^(0|[1-9]\d{0,4})(\.(0|[1-9]\d{0,4})){2}$/.test(v);
-function compare(a:string,b:string){
+export function compare(a:string,b:string){
  const right=b.split(".").map(Number);
  return a.split(".").map((x,i)=>Number(x)-right[i]).find(n=>n!==0)||0;
 }
@@ -30,7 +30,7 @@ const advice={
  mac:"This preview cannot unlock encrypted hubs. Stop the hub from the menu bar and replace Hostia.app in Applications. See Help for Mac preview restrictions.",
  docker:"Check both the image and Compose file. Preserve the named data volume. Follow the Docker guide before replacing the running container."
 };
-async function fetchRelease(){
+export async function fetchRelease(){
  const response=await fetch(feed,{credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer",redirect:"error",signal:AbortSignal.timeout(12000)});
  if(!response.ok||!response.body)throw Error();
  const reader=response.body.getReader(),decoder=new TextDecoder();
@@ -98,7 +98,7 @@ export function Updates({version,platform,arch,installed}:{installed?:boolean,ve
  }
  return <div className="hubUpdates">
   <div className="updateTop"><h2><PackageCheck size={21}/>Hub updates</h2><span>{labels[target]} · v{version}</span></div>
-  <p>Check GitHub Pages for the published version. This happens only when you ask. Your hub keeps running.</p>
+  <p>Check GitHub Pages for the published version. Your hub keeps running during checks. Download and install when ready.</p>
   {platform==="linux"&&arch==="x86_64"&&<label><input type="checkbox" checked={docker} onChange={e=>container(e.target.checked)}/>I use Docker</label>}
   <button type="button" disabled={busy} onClick={check}>{busy?"Checking…":"Check for updates"}</button>
   {error&&<p role="alert">Could not verify the release listing. Check your internet connection and try again.</p>}
