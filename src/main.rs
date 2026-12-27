@@ -1,6 +1,7 @@
 #[cfg(windows)]
 mod tray_event;
 mod timeouts;
+mod resources;
 mod local_login;
 mod paths;
 mod beacon;
@@ -372,6 +373,7 @@ fn router(h:Shared,lan:Option<(String,internet::Gate,String)>)->Router{
             .route("/api/tv/cancel",post(tv_login::cancel));
     }else{
         app=app.route("/api/setup",post(|State(h):State<Shared>,headers:HeaderMap,Json(c):Json<Credentials>|authenticate(h,c,true,headers)))
+            .route("/api/resources",get(resources::report))
             .route("/api/backups",get(backups::summary).post(backups::create))
             .route("/api/backups/restore",post(backups::restore).layer(DefaultBodyLimit::max(512)))
             .route("/api/backups/check",post(backups::check).layer(DefaultBodyLimit::max(512)))

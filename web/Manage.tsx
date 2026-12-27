@@ -1,3 +1,4 @@
+import {Resources} from "./Resources";
 import {HubCheck} from "./HubCheck";
 import {Timers,useActivity} from "./Timers";
 import {Photos} from "./Photos";
@@ -143,7 +144,7 @@ export function Manage({changed,logout,name,overview,url,user,role,auth,onNetwor
  })}</nav>}
  {owner&&page==="Settings"&&<><Timers request={request}/><Updates version={version} platform={platform} arch={arch} installed={installed}/></>}
  {page==="Control Centre"&&overview}
- {owner&&url.startsWith("http:")&&page==="Control Centre"&&<HubCheck request={request} go={go} busy={busy}/>}
+ {owner&&url.startsWith("http:")&&page==="Control Centre"&&<><Resources request={request}/><HubCheck request={request} go={go} busy={busy}/></>}
  {owner&&lib&&page==="Control Centre"&&<details className="firstSteps" open={!lib.files.length&&!lib.users.length}>
  <summary>Get started with Hostia</summary>
  <p>Try Hostia with test data. Keep originals and a separate backup. Sharing starts off.</p>

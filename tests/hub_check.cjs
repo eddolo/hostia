@@ -9,6 +9,23 @@ const js=require('esbuild').buildSync({
 const mod={exports:{}};
 new Function('require','module','exports',js)(require,mod,mod.exports);
 const {connection,Results}=mod.exports;
+const metrics={exports:{}};
+const bundle=require('esbuild').buildSync({
+ entryPoints:['web/Resources.tsx'],bundle:true,platform:'node',format:'cjs',
+ loader:{'.css':'empty'},write:false,packages:'external'
+}).outputFiles[0].text;
+new Function('require','module','exports',bundle)(require,metrics,metrics.exports);
+const {rates,formatBytes}=metrics.exports;
+const start={uptime_ms:1250,cpu_us:25000,video_bytes:3010,music_bytes:150};
+const end={uptime_ms:4250,cpu_us:4525000,video_bytes:9010,music_bytes:3222};
+assert.deepEqual(rates(start,end),{cpu:150,rate:3024});
+assert.deepEqual(rates(end,start),{});
+assert.deepEqual(rates(start,{...end,uptime_ms:20250}),{});
+assert.deepEqual(rates(undefined,end),{});
+assert.equal(rates(start,{...end,cpu_us:null}).cpu,undefined);
+assert.equal(formatBytes(null),'Unavailable');
+assert.equal(formatBytes(2048),'2.0 KiB');
+assert.equal(formatBytes(0),'0 B');
 const network={bind:'192.168.1.4',guest:null,forwarding:null,pairing:true};
 const base={locked:false,users:[{enabled:true}],adapters:[network.bind],used:0,quota:128,network};
 const test=(patch,label,action)=>{

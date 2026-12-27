@@ -17,10 +17,12 @@
 
 <div class="chapter" data-name="Start here">
 <h2>Start here</h2>
-<details id="hub-check" data-tags="diagnostics sharing address changed unavailable guest sessions local backups full quota router">
+<details id="hub-check" data-tags="diagnostics memory CPU streams transfers disk space sharing address changed unavailable guest sessions local backups full quota router">
 <summary>Troubleshoot hub checks</summary>
 <p>In the 1.2 development build, sign in as owner on the host and open <b>Control Centre → Hub check</b>. This snapshot reads local settings without changing them. Use <b>Run again</b> after a change. The time is from this device. Unavailable means the check did not finish. Make sure the hub is running and sign back in if necessary.</p>
 <ul>
+<li><b>Live activity.</b> While Control Centre is visible, the owner sees a sample about every three seconds. Video and music count open media responses, including buffering and seeking. A device playing buffered data can show zero. A single viewer can open several streams. The rate measures data handed to the media server response, including repeated bytes, without Cast or file transfers. It does not measure Internet speed. If unavailable, check your local connection and owner session.</li>
+<li><b>Hub resources.</b> CPU shows time used by the hub process between samples. One fully used core is 100%, and several cores can exceed that. Memory is the hub process alone (peak on Mac). Browser and conversion workers are separate. Disk space refers to the drive holding the hub database, separate from the sharing quota. If space runs low, pause new uploads, check backup storage and move verified copies to another private drive. Never remove the live database.</li>
 <li><b>Sharing.</b> Local only is normal for private use. To invite someone, enable a viewer or member in People, then open Connect. For a missing address, reconnect to home Wi-Fi or Ethernet. If the address has changed, warn guests before stopping sharing, select the current address in Network and share the new guest link. Leave Lockdown on if you did not expect an invitation.</li>
 <li><b>Test the guest link.</b> On another device on the intended network, open the guest address from Network or Internet. Compare the certificate fingerprint with the owner before signing in. A local check cannot confirm outside access. For a router warning, open Internet and verify the forwarding status before inviting anyone.</li>
 <li><b>Guest sessions.</b> One account can have multiple sessions. A session may still be valid after a tab closes. Open Security to review access, or Network to review paired devices.</li>

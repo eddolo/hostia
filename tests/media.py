@@ -54,7 +54,9 @@ with tempfile.TemporaryDirectory() as tmp:
     sub = folder/'season'
     sub.mkdir(parents=True)
     video = sub/'Trip.webm'
-    video.write_bytes(b'ab'+bytes(1048576))
+    with video.open('wb') as f:
+        f.write(b'ab')
+        f.truncate(64*1024*1024)
     for name in ['Trip.en.srt','private.srt','.hidden.mp4','other.txt']:
         (sub/name).write_bytes(b'caption')
     os.link(sub/'other.txt',sub/'linked.mp4')
@@ -106,7 +108,28 @@ with tempfile.TemporaryDirectory() as tmp:
         assert not prepared.exists()
         api('cinema/'+ready['key'],status=409)
         key = api('cinema',alex,movie)
+        api('resources',alex,status=403)
+        baseline=api('resources',owner)
+        assert baseline['free_bytes']>0 and baseline['memory_bytes']>0
+        assert baseline['cpu_us']>=0 and baseline['video']==baseline['music']==0
+        assert set(baseline)=={'video','music','uptime_ms','free_bytes','memory_bytes','peak_memory','cpu_us','video_bytes','music_bytes'}
         assert api('cinema/'+key,status=206)==b'ab'
+        assert api('resources',owner)['video_bytes']==baseline['video_bytes']+2
+        # A slow client holds a real response open. Dropping it must release the guard.
+        slow=http.client.HTTPConnection('127.0.0.1',47831,timeout=12)
+        slow.request('GET','/api/cinema/'+key,headers={'Origin':'http://127.0.0.1:47831'})
+        response=slow.getresponse()
+        try:
+            assert response.status==200 and response.read(2)==b'ab'
+            live=api('resources',owner)
+            assert live['video']==1 and live['music']==0
+        finally:
+            response.close()
+            slow.close()
+        for _ in range(100):
+            if not api('resources',owner)['video']:break
+            time.sleep(.05)
+        else:raise AssertionError('abandoned stream still counted')
         assert api('drive',owner)['used']==0
         label = 'disk'+str(movie['id'])
         note = 'cinema/description/disk/'+str(movie['id'])
@@ -155,7 +178,10 @@ with tempfile.TemporaryDirectory() as tmp:
         assert (album/'tagged.mp3').read_bytes()==tagged
         assert track['folder']=='Music/Album' and not any(f['name'] in ['ignored.mp4','unshared.mp3','outside.mp4'] for f in tracks)
         song=api('cinema',alex,dict(source='disk',id=track['id']))
+        before=api('resources',owner)
         assert api('cinema/'+song,status=206)==b'ab'
+        after=api('resources',owner)
+        assert after['music_bytes']==before['music_bytes']+2 and after['video_bytes']==before['video_bytes']
         endpoint = 'cinema/folder'
         api(endpoint,alex,dict(action='disconnect',revision=0),403)
         api(endpoint,owner,dict(action='share',guest='unknown',revision=0),400)

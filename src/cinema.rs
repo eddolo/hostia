@@ -331,7 +331,9 @@ pub async fn stream(State(hub):State<Shared>,headers:HeaderMap,Path(key):Path<St
         response=response.status(StatusCode::PARTIAL_CONTENT).header(header::CONTENT_RANGE,format!("bytes {a}-{}/{size}",b-1));
         (a,b)
     }else{(0,size)};
-    let stream=try_unfold((reader,start),move |(reader,pos)|async move{
+    // The response owns the counter guard. Disconnects and errors drop it too.
+    let transfer=resources::begin(dest=="audio");
+    let stream=try_unfold((reader,start,transfer),move |(reader,pos,transfer)|async move{
         if pos>=end{return Ok::<_,std::io::Error>(None)}
         let (reader,result)=tokio::task::spawn_blocking(move||{
             let r=reader.read(pos,end);
@@ -339,7 +341,8 @@ pub async fn stream(State(hub):State<Shared>,headers:HeaderMap,Path(key):Path<St
         }).await.map_err(|_|std::io::Error::other("Read interrupted"))?;
         let data=result.map_err(|_|std::io::Error::other("Playback interrupted"))?;
         let next=pos+data.len() as i64;
-        Ok(Some((data,(reader,next))))
+        transfer.record(data.len());
+        Ok(Some((data,(reader,next,transfer))))
     });
     response.header(header::CONTENT_LENGTH,end-start).body(Body::from_stream(stream)).map_err(|_|INTERNAL)
 }
