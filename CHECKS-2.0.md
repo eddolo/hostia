@@ -1,6 +1,14 @@
 # Hostia 2.0 release checks
 
-## Release downloads
+## 2.0.3 and TV 0.2.2
+
+All 15 [release downloads](https://github.com/eddolo/hostia/releases/tag/v2.0.3) and four [Mac preview downloads](https://github.com/eddolo/hostia/releases/tag/v2.0.3-mac-preview) matched their staged SHA-256 digests and GitHub asset records. The updater uses the verified public files. The TV APK on Pages matches the signed release.
+
+The [Windows, Linux and TV checks](https://github.com/eddolo/hostia/actions/runs/52140080373), [Linux upgrades and Docker](https://github.com/eddolo/hostia/actions/runs/52140077687) and [Mac preview builds](https://github.com/eddolo/hostia/actions/runs/52140077305) used commit `187e8d5`. All 146 payload files in Windows Setup matched the portable ZIP. A clean build from the lockfile reproduced the JavaScript and CSS embedded in the Windows hub. The standalone guide matched the bundled copies and passed offline search and navigation checks at 365 and 1100 pixels.
+
+Temporary link tests used simulated providers. The Windows Cloudflare download matched the pinned size and digest. Live public connectivity, provider limits and sustained streaming over a real tunnel remain unverified. TV navigation was exercised in an Android emulator. Physical Fire TV testing is still needed.
+
+## 2.0.0 release downloads
 
 Downloaded all 15 files from [Hostia 2.0.0](https://github.com/eddolo/hostia/releases/tag/v2.0.0) and the four [Mac preview files](https://github.com/eddolo/hostia/releases/tag/v2.0.0-mac-preview) over HTTPS after publication. Each matched the local staged file and the GitHub SHA-256 digest. The updater metadata was regenerated from the public downloads. The TV APK, both Android signing identities, setup links and package checksums were checked against the release. The Linux, Mac and Android builds used be30948. The Windows release and tags use 5629c84, which changes only the media test.
 

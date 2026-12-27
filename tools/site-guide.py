@@ -11,5 +11,18 @@ links=home[home.index('<link rel="icon"'):home.index('</head>')]
 header=part("header").replace(' class="home-link" aria-current="page"','').replace('href="guide.html"','href="guide.html" aria-current="page"')
 offline=re.search(r'https://github.com/eddolo/hostia/releases/download/v[0-9.]+/Hostia-Guide-[0-9.]+\.html(?=")',home)[0]
 page=page.replace('</head><body>',links+'</head><body>'+header+'<main>').replace('<h1>',f'<a href="{offline}">Download the offline guide ↓</a><h1>',1)
-page=page.replace('</body>','</main>'+part("footer")+'<script>function openTopic(){const t=document.getElementById(location.hash.slice(1));if(t){if(t.tagName==="DETAILS")t.open=true;t.scrollIntoView()}}window.addEventListener("hashchange",openTopic);openTopic()</script></body>')
+topics="""<script>
+function openTopic(){
+    let topic = document.getElementById(location.hash.slice(1));
+    if (!location.hash && new URLSearchParams(location.search).get("topic") === "temporary-link") {
+        topic = document.querySelector('details[data-tags*="quick tunnel"]');
+    }
+    if (!topic) return;
+    if (topic.tagName === "DETAILS") topic.open = true;
+    topic.scrollIntoView();
+}
+window.addEventListener("hashchange", openTopic);
+openTopic();
+</script>"""
+page=page.replace('</body>','</main>'+part("footer")+topics+'</body>')
 (docs/'guide.html').write_text(page,encoding='utf8',newline='\n')

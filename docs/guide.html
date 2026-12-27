@@ -7,7 +7,7 @@
 <a class="btn" href="./#download">Download <span>↓</span></a></nav></header><main><div class="manual">
 <div class="guideHero">
 <div class="brand"><svg width="26" height="26" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" rx="11" fill="#103a32"/><g fill="#bdff9b"><rect x="7" y="7" width="9" height="26" rx="3"/><rect x="24" y="7" width="9" height="26" rx="3"/><path d="M14 17h12v6H14z"/></g><path d="M10 11h3m14 0h3" stroke="#103a32" stroke-width="1.6" stroke-linecap="round"/><g fill="#103a32"><circle cx="11.5" cy="28" r="1.6"/><circle cx="28.5" cy="28" r="1.6"/></g></svg>Hostia <span>Personal edition · v2.0.3</span></div>
-<a href="https://github.com/eddolo/hostia/releases/download/v2.0.0/Hostia-Guide-2.0.0.html">Download the offline guide ↓</a><h1>Help &amp; troubleshooting</h1>
+<a href="https://github.com/eddolo/hostia/releases/download/v2.0.3/Hostia-Guide-2.0.3.html">Download the offline guide ↓</a><h1>Help &amp; troubleshooting</h1>
 <p>Start a hub, share your first file or find out why a device won’t connect.</p>
 <div class="finder" hidden><input type="search" aria-label="Search the guide" placeholder="Search for a task or error, e.g. hub unavailable"></div>
 </div>
@@ -856,4 +856,16 @@
 </div>
 </div>
 <script>"use strict";(()=>{function y(d){let o=e=>d.querySelector(e),a=o("input"),f=Array.from(d.querySelectorAll(".chapter")),c=Array.from(d.querySelectorAll("details")),h=o(".categories"),s=o(".expand"),g=["All topics",...f.map(e=>e.dataset.name)],m=e=>e.toLowerCase().replace(/[^a-z0-9]+/g," ").trim(),l=0;function i(){let e=m(a.value).split(" ").filter(Boolean);h.querySelectorAll("button").forEach((n,p)=>n.setAttribute("aria-pressed",String(l===p)));let t=0;f.forEach((n,p)=>{let E=!1;n.querySelectorAll("details").forEach(r=>{let x=m(r.textContent+" "+r.dataset.tags);r.hidden=!!(l&&l!==p+1)||!e.every(b=>x.includes(b)),r.hidden||(E=!0,t++,r.open=e.length>0)}),n.hidden=!E}),o(".count span").textContent=t+" of "+c.length+" topics",o(".emptyResult").hidden=!!t,s.hidden=!t,u()}function u(){s.textContent=c.every(e=>e.hidden||e.open)?"Collapse all":"Expand all"}g.forEach((e,t)=>{let n=document.createElement("button");n.type="button",n.textContent=e,n.onclick=()=>{l=t,a.value="",i()},h.append(n)}),a.oninput=()=>{l=0,i()},o(".emptyResult button").onclick=()=>{l=0,a.value="",i(),a.focus()},s.onclick=()=>{let e=s.textContent==="Expand all";c.forEach(t=>{t.hidden||(t.open=e)}),u()},c.forEach(e=>e.ontoggle=u),o(".tools").hidden=!1,o(".finder").hidden=!1,i(),c[0].open=!0}y(document.querySelector(".manual"));})();
-</script></main><footer><div class="wrap"><a class="brand" href="./"><img src="mark.svg?v=2" alt="">Hostia</a><a href="guide.html">Guide</a><a href="https://github.com/eddolo/hostia/issues/new/choose">Report a bug</a><a href="https://github.com/eddolo/hostia/security/advisories/new">Security</a><a href="https://github.com/eddolo/hostia">GitHub ↗</a></div></footer><script>function openTopic(){const t=document.getElementById(location.hash.slice(1));if(t){if(t.tagName==="DETAILS")t.open=true;t.scrollIntoView()}}window.addEventListener("hashchange",openTopic);openTopic()</script></body></html>
+</script></main><footer><div class="wrap"><a class="brand" href="./"><img src="mark.svg?v=2" alt="">Hostia</a><a href="guide.html">Guide</a><a href="https://github.com/eddolo/hostia/issues/new/choose">Report a bug</a><a href="https://github.com/eddolo/hostia/security/advisories/new">Security</a><a href="https://github.com/eddolo/hostia">GitHub ↗</a></div></footer><script>
+function openTopic(){
+    let topic = document.getElementById(location.hash.slice(1));
+    if (!location.hash && new URLSearchParams(location.search).get("topic") === "temporary-link") {
+        topic = document.querySelector('details[data-tags*="quick tunnel"]');
+    }
+    if (!topic) return;
+    if (topic.tagName === "DETAILS") topic.open = true;
+    topic.scrollIntoView();
+}
+window.addEventListener("hashchange", openTopic);
+openTopic();
+</script></body></html>
