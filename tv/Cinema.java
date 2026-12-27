@@ -21,16 +21,71 @@ public final class Cinema extends Activity {
         protected int sizeOf(String k,Bitmap b){return b.getByteCount();}
     };
     private final Set<String> loading=new HashSet<>();
-    private int page,revision,filter,index;
+    private int page,filter,index;
+    private volatile int revision;
     private String query="",username="";
     private Hub hub;
     private Library library;
     private Film selected;
     private Screen player;
     private SharedPreferences prefs;
+    private Profiles profiles;
+    private static final int PROFILES=21;
+    private boolean adding;
+    private void profiles(){
+        layout(PROFILES,"Saved profiles");
+        line("Anyone using this TV can open a remembered profile. Sign out on shared screens.",15,MUTED);
+        LinearLayout controls=row();
+        TextView back=button(controls,"Back",this::returnFromProfiles);
+        button(controls,"Add profile",()->{
+            SharedPreferences fresh=profiles.empty();
+            if(fresh==null){warn("All eight slots are in use. Forget a profile first.");return;}
+            String address=prefs.getString("address","");
+            leaveProfile();adding=true;prefs=fresh;
+            connect(address,false);
+        });
+        View focus=back;
+        for(SharedPreferences slot:profiles.saved()){
+            if(!slot.contains("address"))continue;
+            LinearLayout r=row();
+            String label=slot.getString("user","Pairing")+"    ·    "+slot.getString("address","")
+                +(slot.contains("session")?"":"    ·    Sign in");
+            TextView open=button(r,label,()->{
+                if(slot==prefs&&library!=null){grid();return;}
+                leaveProfile();adding=false;prefs=slot;
+                openHub(slot.getString("address",""));
+            });
+            open.setSingleLine();open.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            open.setMaxWidth(dp(Math.max(300,getResources().getConfiguration().screenWidthDp-220)));
+            button(r,"Forget",()->forget(slot));
+            if(slot==prefs)focus=open;
+        }
+        focus.setFocusableInTouchMode(true);focus.requestFocus();
+    }
+    private void returnFromProfiles(){
+        adding=false;
+        if(library!=null){more();return;}
+        prefs=profiles.active();connect();
+    }
+    private void leaveProfile(){
+        Hub old=hub;
+        boolean close=old!=null&&!old.token.isEmpty()&&(old.tunnel||!prefs.contains("session"));
+        clearViewer();hub=null;retries=0;
+        if(close)tasks.execute(()->{try{old.api("logout",new JSONObject());}catch(Exception ignored){}});
+    }
+    private void forget(SharedPreferences slot){
+        new AlertDialog.Builder(this).setTitle("Forget this TV pairing?")
+            .setMessage("Remove "+slot.getString("user","this profile")+" and its settings from this TV? To revoke access on the hub, use Devices.")
+            .setNegativeButton("Cancel",null)
+            .setPositiveButton("Forget",(dialog,which)->{
+                slot.edit().clear().apply();
+                if(slot==prefs){leaveProfile();adding=false;}
+                if(profiles.any())profiles();else connect();
+            }).show();
+    }
     private LinearLayout panel;
     private TextView message;
-    private boolean paused;
+    private volatile boolean paused;
     private Updates.Check updates;
     private void updateButton(LinearLayout row){
         updates.attach(button(row,"Check for updates",()->updates.click()));
@@ -38,7 +93,8 @@ public final class Cinema extends Activity {
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
     protected void onCreate(Bundle state){
         super.onCreate(state);
-        prefs=getSharedPreferences("hostia",MODE_PRIVATE);
+        profiles=new Profiles(this);
+        prefs=profiles.active();
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         updates=new Updates.Check(this);
         connect();
@@ -139,6 +195,7 @@ public final class Cinema extends Activity {
     }
     private void connect(String draft,boolean retry){
         layout(CONNECT,"Watch your own library");
+        if(username.isEmpty())hub=null;
         line("Enter the address shown in the owner’s Network or Internet screen.",16,MUTED);
         line("HUB ADDRESS",13,MINT);
         EditText input=field("Enter hub IP or temporary link",draft,false);
@@ -159,8 +216,10 @@ public final class Cinema extends Activity {
         fields(next,input);
         button(actions,"Find hubs",()->nearby(input));
         button(actions,"Help",this::help);updateButton(actions);
+        LinearLayout saved=profiles.any()?row():null;
+        if(saved!=null)button(saved,"Saved profiles",this::profiles);
         if(prefs.contains("address")&&TemporaryLink.origin(draft)==null){
-            button(actions,"Forget TV pairing",()->{prefs.edit().clear().apply();connect();});
+            button(saved,"Forget TV pairing",()->forget(prefs));
             if(retry)input.requestFocus();else{next.setFocusableInTouchMode(true);next.requestFocus();}
         }else input.requestFocus();
         line("Use a member or viewer account. For a shared TV, ask the owner for a dedicated viewer.",15,MUTED);
@@ -208,18 +267,19 @@ public final class Cinema extends Activity {
     private void retryHome(String address){
         connect(address,true);
         if(!prefs.contains("session")||!address.equals(prefs.getString("address",""))||++retries>8)return;
-        int current=revision;
+        int current=revision;long inputAtFailure=lastInput;
         browser.postDelayed(()->{
-            if(!paused&&revision==current&&page==CONNECT&&prefs.contains("session"))openHub(address);
+            if(!paused&&revision==current&&page==CONNECT&&lastInput==inputAtFailure&&prefs.contains("session"))openHub(address);
         },Math.min(12000,1500*retries));
     }
     private void openHub(String address){
         if(!username.isEmpty())clearViewer();
         String link=TemporaryLink.origin(address);
         if(link!=null){confirmTunnel(link);return;}
+        SharedPreferences chosen=prefs;
         run("Checking the hub…",()->{
             Hub result=new Hub(address);
-            Session.resume(prefs,result);
+            Session.resume(chosen,result);
             return result;
         },result->{
             hub=result;
@@ -227,6 +287,7 @@ public final class Cinema extends Activity {
                 verify();return;
             }
             if(!hub.token.isEmpty()){
+                profiles.select(prefs);
                 username=prefs.getString("user","");hub.cookie=prefs.getString("cookie","");
                 refresh();return;
             }
@@ -268,10 +329,13 @@ public final class Cinema extends Activity {
         TextView cancel=button(actions,"Cancel",this::connect);
         cancel.setFocusableInTouchMode(true);cancel.requestFocus();
         button(actions,"Fingerprints match",()->{
-            prefs.edit().clear().putString("address",hub.origin).putString("pin",hub.fingerprint).apply();login();
+            SharedPreferences fresh=profiles.empty();
+            if(fresh==null){warn("Go back to Saved profiles and forget an unused profile first.");return;}
+            prefs=fresh;login();
         });
     }
     private void login(){
+        hub=new Hub(hub);
         boolean guest=hub.tunnel;
         layout(LOGIN,guest?"Temporary viewer sign-in":"Sign in to Cinema");
         line(hub.origin,14,guest?MINT:MUTED);
@@ -332,10 +396,18 @@ public final class Cinema extends Activity {
     private void signedIn(Hub h,String user,boolean persist,String sealed){
         username=user;
         if(h.tunnel){refresh();return;}
-        SharedPreferences.Editor edit=prefs.edit().putBoolean("stay",persist).putString("user",user).putString("cookie",h.cookie).remove("session");
+        SharedPreferences target=profiles.forViewer(h.origin,h.fingerprint,user);
+        if(target==null){
+            logout();warn("All eight profiles are in use. Forget a profile first.");return;
+        }
+        // A QR grant may be for a different viewer and return no cookie.
+        if(!h.cookieReturned)h.cookie=target.getString("cookie","");
+        adding=false;prefs=target;
+        SharedPreferences.Editor edit=prefs.edit().putString("address",h.origin).putString("pin",h.fingerprint)
+            .putBoolean("stay",persist).putString("user",user).putString("cookie",h.cookie).remove("session");
         if(!sealed.isEmpty())edit.putString("session",sealed);
         else if(persist)Toast.makeText(this,"Could not store this session securely. Sign in again after restarting.",Toast.LENGTH_LONG).show();
-        edit.apply();refresh();
+        edit.apply();profiles.select(target);refresh();
     }
     private PhoneLogin pending;
     private void startPhone(boolean persist){
@@ -461,17 +533,19 @@ public final class Cinema extends Activity {
         });
         return false;
     }
+    private volatile int viewerGeneration;
     private void clearViewer(){
+        viewerGeneration++;
         if(page==CAST)endCast();
         if(player!=null){player.finish(false);player=null;}
         if(status!=null)status.removeCallbacks(tickAudio);
         browser.removeCallbacks(poll);
-        at=0;lastInput=0;seriesFilter="";
+        at=0;lastInput=0;seriesFilter="";songVolume=1;
         openParty=showingSettings=resumeVideo=false;
         Arrays.fill(shelfTop,0);Arrays.fill(shelfKey,"");Arrays.fill(shelfQuery,"");returnToShelf=false;albumMode=0;
         stopAudio();playlist.clear();lastFolder=folder=album=musicQuery=musicError="";offset=0;repeatSong=likedOnly=false;status=null;
         featured=null;backdrop=null;queue=null;retain="";cards=null;poster=null;
-        library=null;selected=null;username="";query="";index=filter=0;shelfName=homeKey="";
+        library=null;selected=null;username="";query="";index=filter=0;shelfName=homeKey="";returnToTile=lostContact=false;
         temporaryPlayback.clear();
         covers.evictAll();loading.clear();
     }
@@ -482,17 +556,50 @@ public final class Cinema extends Activity {
         if(old!=null&&!old.token.isEmpty())tasks.execute(()->{try{old.api("logout",new JSONObject());}catch(Exception ignored){}});
         connect();
     }
+    private void acceptLibrary(Library next){
+        if(library!=null){
+            next.music.restore(library.music);
+            int cursor=Library.MusicIndex.reconcile(playlist,at,next.songs);
+            if(cursor<0){stopAudio();at=0;musicError="The playing song is no longer available. Choose another song.";}
+            else at=cursor;
+            // A file can keep its id when a cover changes.
+            covers.evictAll();
+        }
+        library=next;retries=0;reachability(true);
+        if(!temporary()){
+            Set<String> known=prefs.getStringSet("knownVideos",null);
+            HashSet<String> keys=new HashSet<>();
+            ArrayList<String> fresh=new ArrayList<>();
+            for(Film f:library.all){
+                keys.add(f.key);
+                if(known!=null&&!known.contains(f.key)&&fresh.size()<20)fresh.add(f.key);
+            }
+            if(!keys.equals(known)){
+                for(String key:prefs.getString("recentVideos","").split(",")){
+                    if(fresh.size()<20&&keys.contains(key)&&!fresh.contains(key))fresh.add(key);
+                }
+                prefs.edit().putStringSet("knownVideos",keys).putString("recentVideos",android.text.TextUtils.join(",",fresh)).apply();
+            }
+        }
+        grid();
+    }
     private void refresh(){
         Hub h=hub;
         if(library==null&&h.tunnel){
-            run("Finding videos…",()->new Library(h),l->{retries=0;library=l;grid();},this::logout);
+            run("Finding videos…",()->new Library(h),this::acceptLibrary,this::logout);
             return;
         }
         Runnable cancel=library==null?()->connect(h.origin,true):this::grid;
-        run("Finding videos…",()->new Library(h),l->{retries=0;library=l;grid();},
+        run("Finding videos…",()->new Library(h),this::acceptLibrary,
             library==null?()->retryHome(h.origin):this::grid,cancel,null);
     }
-    private void filter(int n){filter=n;query="";index=0;grid();}
+    private void filter(int n){filter=n;query="";index=0;retain="";grid();}
+    private boolean lostContact,returnToTile;
+    private void reachability(boolean connected){
+        if(lostContact==!connected)return;
+        lostContact=!connected;
+        Toast.makeText(this,connected?"Hub reconnected":"Hub unavailable. Keeping your place and retrying…",Toast.LENGTH_SHORT).show();
+    }
     private final Handler browser=new Handler(Looper.getMainLooper());
     private GridView cards;
     private final Runnable poll=new Runnable(){
@@ -503,23 +610,25 @@ public final class Cinema extends Activity {
             String user=username,token=source.token;
             Library shown=library;
             tasks.execute(()->{
-                Library next=null;
+                Library next=null;boolean reached=false;
                 try{
                     JSONArray items=source.get("cinema/media").getJSONArray("items");
                     if(!shown.disk.equals(items.toString()))next=new Library(source,items);
+                    reached=true;
                 }catch(Hub.Rejected denied){
                     if(denied.expired&&!hasSession(source,user,token))return;
                 }catch(Exception ignored){}
-                Library updated=next;
+                Library updated=next;boolean connected=reached;
                 runOnUiThread(()->{
                     if(page!=GRID||revision!=id||paused||isDestroyed())return;
+                    reachability(connected);
                     if(updated!=null){
                         if(cards!=null&&cards.hasFocus()){
                             Film choice=(Film)cards.getSelectedItem();
                             if(choice!=null)retain=choice.key;
                         }
                         View focused=getCurrentFocus();
-                        library=updated;grid();
+                        acceptLibrary(updated);
                         if(focused instanceof Category){
                             ArrayList<View> matches=new ArrayList<>();
                             getWindow().getDecorView().findViewsWithText(matches,((Category)focused).getText(),View.FIND_VIEWS_WITH_TEXT);
@@ -551,7 +660,7 @@ public final class Cinema extends Activity {
         samplesWritten=0;
         if(castSound!=null){try{castSound.pause();castSound.flush();}catch(Exception ignored){}castSound.release();castSound=null;}
     }
-    private synchronized void tabSound(byte[] bytes){
+    private synchronized int tabSound(byte[] bytes,int offset,int count){
         try{
             if(castSound!=null){
                 long played=castSound.getPlaybackHeadPosition()&0xffffffffL;
@@ -559,14 +668,15 @@ public final class Cinema extends Activity {
             }
             if(castSound==null){
                 int size=android.media.AudioTrack.getMinBufferSize(24000,4,2);
-                if(size<0)return;
+                if(size<=0)return -1;
                 castSound=new android.media.AudioTrack(3,24000,4,2,Math.max(size,6144),android.media.AudioTrack.MODE_STREAM);
                 castSound.play();
             }
-            int n=castSound.write(bytes,0,bytes.length,android.media.AudioTrack.WRITE_NON_BLOCKING);
-            if(n<0){stopSound();return;}
+            int n=castSound.write(bytes,offset,count,android.media.AudioTrack.WRITE_NON_BLOCKING);
+            if(n<0){stopSound();return -1;}
             samplesWritten+=n/2;
-        }catch(Exception ignored){stopSound();}
+            return n;
+        }catch(Exception ignored){stopSound();return -1;}
     }
     private void audioOptions(){
         String desc=correction==0?"Automatic":(correction>0?"Picture delayed ":"Sound delayed ")+Math.abs(correction)+" ms";
@@ -574,11 +684,14 @@ public final class Cinema extends Activity {
             .setItems(new String[]{"Sound is late · delay picture 50 ms","Sound is early · delay sound 50 ms","Reset to automatic","Done"},(d,i)->{
                 if(i==3)return;
                 correction=i==2?0:Math.max(-500,Math.min(500,correction+(i==0?50:-50)));
-                prefs.edit().putInt("castSync",correction).apply();stopSound();
+                prefs.edit().putInt("castSync",correction).apply();
+                if(activeCast!=null)activeCast.flush();
                 Toast.makeText(this,correction==0?"Automatic sync":(correction>0?"Picture delayed ":"Sound delayed ")+Math.abs(correction)+" ms",Toast.LENGTH_SHORT).show();
             }).show();
     }
     private RemoteBrowser remoteBrowser;
+    private CastStream activeCast;
+    private CastControls.Commands mirrorCommands;
     private String receiver;
     private boolean mirroring;
     private CastControls controls=CastControls.LEGACY;
@@ -599,16 +712,16 @@ public final class Cinema extends Activity {
             else mirrorSend(actions[i],"");
         }).show();
     }
-    private boolean pointer,heldPointer;
-    private int cursorX=640,cursorY=360;
-    private long moveTime,scrollTime;
+    private boolean pointer,heldPointer=true;
+    private final CastControls.Cursor castCursor=new CastControls.Cursor();
     private Dialog pointerMenu;
     private void pointerMode(boolean on){
         if(pointer==on)return;
-        pointer=on;heldPointer=false;
+        pointer=on;heldPointer=true;
+        if(activeCast!=null)activeCast.view.feedback(false);
         if(pointerMenu!=null){pointerMenu.dismiss();pointerMenu=null;}
         if(on){
-            cursorX=640;cursorY=360;
+            castCursor.centre();
             mirrorSend("move","");
             Toast.makeText(this,"Arrows move · OK clicks · Hold OK for options · Rewind and fast-forward scroll",Toast.LENGTH_LONG).show();
         }
@@ -616,12 +729,17 @@ public final class Cinema extends Activity {
     private void mirrorSend(String action,String text){
         if(receiver==null||!mirroring)return;
         if(!controls.enabled){castNotice(controls.message);return;}
+        if(mirrorCommands==null)return;
         Hub source=hub;String endpoint=receiver.replace("cast/view/","cast/input/");
-        int id=revision,x=cursorX,y=cursorY;
-        tasks.execute(()->{
+        int x=castCursor.x,y=castCursor.y;
+        boolean move=action.equals("move");
+        if(activeCast!=null&&pointer&&(move||action.equals("hide")))activeCast.view.feedback(move);
+        CastControls.Commands commands=mirrorCommands;
+        boolean accepted=commands.submit(move,()->{
             try{source.api(endpoint,new JSONObject().put("action",action).put("x",x).put("y",y).put("text",text));}
-            catch(Exception ex){if(!action.equals("move"))runOnUiThread(()->{if(revision==id&&mirroring)castNotice(controls.enabled?"Command failed. Check the shared tab on the PC.":controls.message);});}
+            catch(Exception ex){if(!move)runOnUiThread(()->{if(commands==mirrorCommands)castNotice(controls.enabled?"Command failed. Check the shared tab on the PC.":controls.message);});}
         });
+        if(!accepted&&!move)castNotice("Remote busy. Try again.");
     }
     private void pointerOptions(){
         String[] labels={"Play / Pause","Back 10 seconds","Forward 10 seconds","Mute / Unmute","Scroll up","Scroll down","Centre pointer","Hide pointer","Fill selected search box","Audio sync","End Cast"};
@@ -639,7 +757,7 @@ public final class Cinema extends Activity {
                     field.requestFocus();pointerMenu.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
                     return;
                 }
-                if(i==6){cursorX=640;cursorY=360;}
+                if(i==6)castCursor.centre();
                 mirrorSend(ops[i],"");
             }).show();
     }
@@ -652,47 +770,48 @@ public final class Cinema extends Activity {
             if(key==KeyEvent.KEYCODE_DPAD_CENTER||key==KeyEvent.KEYCODE_ENTER){
                 if(down&&repeat==0)heldPointer=false;
                 if(down&&repeat>=4&&!heldPointer){heldPointer=true;pointerOptions();}
-                if(!down&&!heldPointer&&!e.isCanceled())mirrorSend("click","");
+                if(e.getAction()==KeyEvent.ACTION_UP&&!heldPointer&&!e.isCanceled())mirrorSend("click","");
+                if(!down)heldPointer=true;
                 return true;
             }
             if(key>=KeyEvent.KEYCODE_DPAD_UP&&key<=KeyEvent.KEYCODE_DPAD_RIGHT){
-                if(down&&(repeat==0||e.getEventTime()-moveTime>=55)){
-                    moveTime=e.getEventTime();
-                    int step=repeat>9?48:repeat>0?22:9;
-                    if(key==KeyEvent.KEYCODE_DPAD_LEFT)cursorX=Math.max(0,cursorX-step);
-                    if(key==KeyEvent.KEYCODE_DPAD_RIGHT)cursorX=Math.min(1279,cursorX+step);
-                    if(repeat>0&&(key==KeyEvent.KEYCODE_DPAD_UP&&cursorY==0||key==KeyEvent.KEYCODE_DPAD_DOWN&&cursorY==719)){
-                        if(e.getEventTime()-scrollTime>260){scrollTime=e.getEventTime();mirrorSend(cursorY==0?"up":"down","");}
-                        return true;
-                    }
-                    if(key==KeyEvent.KEYCODE_DPAD_UP)cursorY=Math.max(0,cursorY-step);
-                    if(key==KeyEvent.KEYCODE_DPAD_DOWN)cursorY=Math.min(719,cursorY+step);
-                    mirrorSend("move","");
+                if(down){
+                    String op=castCursor.move(key==KeyEvent.KEYCODE_DPAD_LEFT?-1:key==KeyEvent.KEYCODE_DPAD_RIGHT?1:0,
+                        key==KeyEvent.KEYCODE_DPAD_UP?-1:key==KeyEvent.KEYCODE_DPAD_DOWN?1:0,repeat,e.getEventTime());
+                    if(op!=null)mirrorSend(op,"");
                 }
                 return true;
             }
         }
         String action;
         switch(key){
-        case KeyEvent.KEYCODE_MEDIA_PLAY:case KeyEvent.KEYCODE_MEDIA_PAUSE:case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:case KeyEvent.KEYCODE_DPAD_CENTER:action="play";break;
+        case KeyEvent.KEYCODE_MEDIA_PLAY:case KeyEvent.KEYCODE_MEDIA_PAUSE:case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:
+        case KeyEvent.KEYCODE_ENTER:case KeyEvent.KEYCODE_DPAD_CENTER:action="play";break;
         case KeyEvent.KEYCODE_DPAD_LEFT:case KeyEvent.KEYCODE_MEDIA_REWIND:action=pointer?"up":"previous10";break;
         case KeyEvent.KEYCODE_DPAD_RIGHT:case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD:action=pointer?"down":"next10";break;
-        case KeyEvent.KEYCODE_DPAD_UP:action="up";break;
-        case KeyEvent.KEYCODE_DPAD_DOWN:action="down";break;
+        case KeyEvent.KEYCODE_PAGE_UP:case KeyEvent.KEYCODE_DPAD_UP:action="up";break;
+        case KeyEvent.KEYCODE_PAGE_DOWN:case KeyEvent.KEYCODE_DPAD_DOWN:action="down";break;
         case KeyEvent.KEYCODE_MENU:
             if(down&&repeat==0)playbackMenu();
             return true;
         default:return false;
         }
-        if(down&&(repeat==0||((action.equals("up")||action.equals("down"))&&repeat%5==0)))mirrorSend(action,"");
+        boolean scroll=action.equals("up")||action.equals("down");
+        if(down&&(scroll?castCursor.scroll(repeat,e.getEventTime()):repeat==0))mirrorSend(action,"");
         return true;
     }
+    private void releaseReceiver(Hub source,String path){
+        if(path!=null&&!tasks.isShutdown())tasks.execute(()->{
+            try{source.fetch(path,new JSONObject());}catch(Exception ignored){}
+        });
+    }
     private void endCast(){
-        stopSound();
+        if(activeCast!=null){activeCast.close();activeCast=null;}
+        if(mirrorCommands!=null){mirrorCommands.close();mirrorCommands=null;}
         if(remoteBrowser!=null){remoteBrowser.release();remoteBrowser=null;}
         Hub source=hub;String path=receiver;receiver=null;mirroring=false;pointerMode(false);if(pointerMenu!=null){pointerMenu.dismiss();pointerMenu=null;}
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        if(path!=null)tasks.execute(()->{try{source.fetch(path,new JSONObject());}catch(Exception ignored){}});
+        releaseReceiver(source,path);
         grid();
     }
     private void cast(){
@@ -712,77 +831,224 @@ public final class Cinema extends Activity {
                 if(!digits.matches("[a-f0-9]{32}"))throw new Exception();
                 String path="cast/view/"+digits;
                 runOnUiThread(()->{
-                    if(revision!=id)return;
+                    if(revision!=id||paused){releaseReceiver(source,path);return;}
                     receiver=path;code.setText("Ready · "+username+" · no Cast code needed");
                     getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                     correction=prefs.getInt("castSync",0);
-                    pollCast(id,source,path,new ImageView(this),new CastTiming(),Integer.MIN_VALUE);
-                });
-            }catch(Exception e){runOnUiThread(()->{if(revision==id)code.setText("Use hub 0.45 or later with paired home sharing.");});}
-        });
-    }
-    private void pollCast(int id,Hub source,String path,ImageView view,CastTiming timing,int previousCorrection){
-        if(revision!=id||paused)return;
-        tasks.execute(()->{
-            try{
-                String[] status={null};
-                byte[] data=source.fetch(path,null,value->status[0]=value);
-                CastControls current=CastControls.read(status[0]);
-                boolean interactive=data.length>=4&&java.nio.ByteBuffer.wrap(data).getInt()==0x48544231;
-                boolean usePointer=data.length>=8&&java.nio.ByteBuffer.wrap(data).getInt()==0x48545031;
-                int pcm=data.length>=8&&(usePointer||java.nio.ByteBuffer.wrap(data).getInt()==0x48544131)?java.nio.ByteBuffer.wrap(data).getInt(4):-1;
-                if(pcm< -1||pcm>24000||pcm>=0&&(pcm%2!=0||pcm+8>=data.length))throw new Exception();
-                int offset=interactive?4:pcm<0?0:8+pcm;
-                int adjust=correction;
-                if(adjust!=previousCorrection)timing.reset(adjust);
-                long now=SystemClock.elapsedRealtime();
-                timing.put(data,offset,pcm,now,queuedSoundMs());
-                CastTiming.Frame picture=timing.picture(now);
-                ArrayList<byte[]> sounds=new ArrayList<>();
-                for(byte[] audio=timing.sound(now);audio!=null;audio=timing.sound(now))sounds.add(audio);
-                Bitmap frame=null;
-                if(picture!=null){
-                    byte[] jpeg=picture.data;
-                    BitmapFactory.Options size=new BitmapFactory.Options();size.inJustDecodeBounds=true;
-                    BitmapFactory.decodeByteArray(jpeg,picture.offset,jpeg.length-picture.offset,size);
-                    if(size.outWidth<1||size.outHeight<1||size.outWidth>1280||size.outHeight>720)throw new Exception();
-                    frame=BitmapFactory.decodeByteArray(jpeg,picture.offset,jpeg.length-picture.offset);
-                    if(frame==null)throw new Exception();
-                }
-                Bitmap next=frame;
-                runOnUiThread(()->{
-                    if(revision!=id)return;
-                    if(adjust==correction)for(byte[] audio:sounds)tabSound(audio);
-                    if(!interactive&&(mirroring||data.length>0)){
-                        mirroring=true;
-                        if(controls!=current){
-                            boolean lost=controls==CastControls.CONNECTED||controls==CastControls.POINTER;
-                            controls=current;
-                            if(pointerMenu!=null){pointerMenu.dismiss();pointerMenu=null;}
-                            if((lost&&!current.enabled)||current==CastControls.EXPIRED||current==CastControls.CONNECTED)
-                                castNotice(current.message);
-                        }
-                        if(current!=CastControls.LEGACY||data.length>0)
-                            pointerMode(current==CastControls.LEGACY?usePointer:current==CastControls.POINTER);
-                    }
-                    if(next!=null){
-                        if(interactive){
-                            if(remoteBrowser==null){
-                                remoteBrowser=new RemoteBrowser(this,source,tasks,path,this::endCast);
-                                setContentView(remoteBrowser);remoteBrowser.requestFocus();
-                            }
-                            remoteBrowser.setImageBitmap(next);
-                        }else{
-                        if(view.getParent()==null){view.setBackgroundColor(Color.BLACK);setContentView(view);}
-                        view.setImageBitmap(next);
-                        }
-                    }
-                    browser.postDelayed(()->pollCast(id,source,path,view,timing,adjust),!mirroring&&remoteBrowser==null?350:remoteBrowser!=null?35:data.length==0?8:1);
+                    activeCast=new CastStream(id,source,path);
+                    activeCast.start();
                 });
             }catch(Exception e){runOnUiThread(()->{
-                if(revision==id){endCast();Toast.makeText(this,"Cast ended. Open Cast again to reconnect.",Toast.LENGTH_LONG).show();}
+                if(revision!=id)return;
+                code.setTextSize(20);
+                code.setText(e instanceof Hub.Rejected?"Check paired home sharing and TV access on the hub.":"Could not reach the hub. Check Wi-Fi and try again.");
+                button(row(),"Try again",this::cast).requestFocus();
             });}
         });
+    }
+    // A small local target gives immediate feedback until the page cursor in
+    // the returned image catches up. Map into the picture, excluding letterboxing.
+    private final class MirrorView extends ImageView {
+        private final Paint target=new Paint(Paint.ANTI_ALIAS_FLAG);
+        private long until;
+        private final Runnable fade=this::invalidate;
+        MirrorView(){super(Cinema.this);setScaleType(ScaleType.FIT_CENTER);setBackgroundColor(Color.BLACK);}
+        void feedback(boolean show){
+            removeCallbacks(fade);
+            until=show?SystemClock.elapsedRealtime()+180:0;
+            if(show)postDelayed(fade,185);
+            invalidate();
+        }
+        @Override protected void onDraw(Canvas canvas){
+            super.onDraw(canvas);
+            Drawable d=getDrawable();
+            if(!pointer||d==null||SystemClock.elapsedRealtime()>=until)return;
+            float w=d.getIntrinsicWidth(),h=d.getIntrinsicHeight();
+            if(w<=0||h<=0)return;
+            float scale=Math.min(getWidth()/w,getHeight()/h);
+            float x=(getWidth()-w*scale)/2+castCursor.x*(w*scale-1)/1279;
+            float y=(getHeight()-h*scale)/2+castCursor.y*(h*scale-1)/719;
+            target.setColor(Color.BLACK);canvas.drawCircle(x,y,dp(6),target);
+            target.setColor(MINT);canvas.drawCircle(x,y,dp(4),target);
+        }
+    }
+
+    private void mirrorControls(CastControls state,boolean usePointer){
+        boolean acquired=!mirroring;
+        mirroring=true;
+        if(acquired||controls!=state){
+            boolean lost=controls==CastControls.CONNECTED||controls==CastControls.POINTER;
+            controls=state;
+            if(mirrorCommands!=null)mirrorCommands.close();
+            mirrorCommands=state.enabled?new CastControls.Commands(tasks,SystemClock::elapsedRealtime):null;
+            if(pointerMenu!=null){pointerMenu.dismiss();pointerMenu=null;}
+            if((lost&&!state.enabled)||state==CastControls.EXPIRED||state==CastControls.CONNECTED)
+                castNotice(state.message);
+        }
+        pointerMode(state==CastControls.LEGACY?usePointer:state==CastControls.POINTER);
+    }
+
+    // One reader, one audio clock and at most one JPEG being decoded or awaiting
+    // the UI. Slow rendering must not hold up sound, input, or the next GET.
+    private final class CastStream {
+        final int id;
+        final Hub source;
+        final String path;
+        final MirrorView view=new MirrorView();
+        final ExecutorService workers=Executors.newFixedThreadPool(3);
+        final CastTiming timing=new CastTiming();
+        volatile boolean closed;
+        int generation;
+        boolean drawing;
+        CastStream(int id,Hub source,String path){
+            this.id=id;this.source=source;this.path=path;
+            timing.reset(correction);
+        }
+        void start(){workers.execute(this::read);workers.execute(this::play);}
+        boolean current(){return !closed&&activeCast==this&&revision==id&&page==CAST&&!paused;}
+        synchronized void flush(){
+            generation++;
+            timing.reset(correction);
+            stopSound();
+            notifyAll();
+        }
+        synchronized void close(){
+            closed=true;
+            workers.shutdownNow();
+            flush();
+            view.feedback(false);
+            view.setImageDrawable(null);
+        }
+        void fail(String reason){
+            runOnUiThread(()->{
+                if(!current())return;
+                endCast();
+                Toast.makeText(Cinema.this,reason,Toast.LENGTH_LONG).show();
+            });
+        }
+        void read(){
+            int failures=0;
+            long lastReply=SystemClock.elapsedRealtime();
+            boolean started=false,interactive=false,lastPointer=false,reported=false;
+            CastControls previous=null;
+            try{
+                while(!closed){
+                    String[] status={null};
+                    byte[] data;
+                    try{
+                        data=source.fetch(path,null,value->status[0]=value);
+                    }catch(Hub.Rejected | javax.net.ssl.SSLHandshakeException | javax.net.ssl.SSLPeerUnverifiedException e){
+                        throw e;
+                    }catch(java.io.IOException e){
+                        int delay=CastTiming.retryDelay(++failures,SystemClock.elapsedRealtime()-lastReply);
+                        if(closed)return;
+                        if(delay<0)throw e;
+                        if(failures==1){
+                            synchronized(this){if(closed)return;flush();}
+                            previous=null;
+                            runOnUiThread(()->{
+                                if(!current())return;
+                                castNotice("Cast interrupted. Reconnecting…");
+                                if(mirroring)mirrorControls(CastControls.DISCONNECTED,false);
+                                if(remoteBrowser!=null)remoteBrowser.suspendInput(true);
+                            });
+                        }
+                        Thread.sleep(delay);
+                        continue;
+                    }
+                    if(closed)return;
+                    failures=0;
+                    lastReply=SystemClock.elapsedRealtime();
+                    CastTiming.Packet packet=data.length==0?null:new CastTiming.Packet(data);
+                    if(packet!=null){
+                        if(started&&interactive!=packet.browser)throw new IllegalArgumentException();
+                        started=true;interactive=packet.browser;
+                    }
+                    if(started&&!interactive&&(packet!=null||status[0]!=null)){
+                        CastControls state=CastControls.frameStatus(status[0],reported);
+                        if(status[0]!=null)reported=true;
+                        boolean point=packet==null?lastPointer:packet.pointer;
+                        if(state!=previous||point!=lastPointer){
+                            previous=state;lastPointer=point;
+                            runOnUiThread(()->{if(current())mirrorControls(state,point);});
+                        }
+                    }
+                    if(packet!=null){
+                        synchronized(this){
+                            if(closed)return;
+                            timing.put(data,packet.offset,packet.pcm,SystemClock.elapsedRealtime(),queuedSoundMs());
+                            notifyAll();
+                        }
+                    }
+                    if(!started)Thread.sleep(250);
+                    else if(interactive)Thread.sleep(30);
+                    else if(packet==null)Thread.sleep(8);
+                }
+            }catch(InterruptedException ignored){
+                Thread.currentThread().interrupt();
+            }catch(Hub.Rejected e){
+                fail(e.expired?"Cast access ended. Check sharing and your TV sign-in.":"Cast ended. Open Cast again to reconnect.");
+            }catch(javax.net.ssl.SSLHandshakeException|javax.net.ssl.SSLPeerUnverifiedException e){
+                fail("Secure connection failed. Verify the hub fingerprint before reconnecting.");
+            }catch(IllegalArgumentException e){
+                fail("Invalid Cast frame. Stop sharing and choose the tab again.");
+            }catch(Exception e){
+                fail("Cast disconnected. Check Wi-Fi and open Cast again.");
+            }
+        }
+        void play(){
+            try{
+                synchronized(this){
+                    while(!closed){
+                        long now=SystemClock.elapsedRealtime();
+                        long delay=timing.play(now,Cinema.this::tabSound);
+                        if(!drawing){
+                            CastTiming.Frame frame=timing.picture(now);
+                            if(frame!=null){
+                                drawing=true;
+                                int epoch=generation;
+                                workers.execute(()->decode(frame,epoch));
+                            }else delay=Math.min(delay,timing.pictureWait(now));
+                        }
+                        if(delay==Long.MAX_VALUE)wait();
+                        else wait(Math.max(1,delay));
+                    }
+                }
+            }catch(InterruptedException ignored){
+                Thread.currentThread().interrupt();
+            }
+        }
+        void decode(CastTiming.Frame frame,int epoch){
+            try{
+                byte[] jpeg=frame.data;
+                int length=jpeg.length-frame.offset;
+                BitmapFactory.Options size=new BitmapFactory.Options();size.inJustDecodeBounds=true;
+                BitmapFactory.decodeByteArray(jpeg,frame.offset,length,size);
+                if(size.outWidth<1||size.outHeight<1||size.outWidth>1280||size.outHeight>720)throw new IllegalArgumentException();
+                Bitmap image=BitmapFactory.decodeByteArray(jpeg,frame.offset,length);
+                if(image==null)throw new IllegalArgumentException();
+                runOnUiThread(()->{
+                    synchronized(this){
+                        drawing=false;
+                        notifyAll();
+                        if(!current()||epoch!=generation){image.recycle();return;}
+                    }
+                    if(frame.offset==4){
+                        if(remoteBrowser==null){
+                            remoteBrowser=new RemoteBrowser(Cinema.this,source,tasks,path,Cinema.this::endCast);
+                            setContentView(remoteBrowser);remoteBrowser.requestFocus();
+                        }
+                        remoteBrowser.setImageBitmap(image);
+                        remoteBrowser.suspendInput(false);
+                    }else{
+                        if(view.getParent()==null)setContentView(view);
+                        view.setImageBitmap(image);
+                    }
+                });
+            }catch(RuntimeException e){
+                fail("Could not display a Cast frame. Stop sharing and choose the tab again.");
+            }
+        }
     }
     private String folder="";
     private String lastFolder="";
@@ -806,59 +1072,73 @@ public final class Cinema extends Activity {
             if(episodes){seriesFilter="";filter(5);}else{lastFolder="";filter(4);}
         });
         if(labels.isEmpty())line(episodes?"Name episodes like Coast S01E02 to group them by season.":"Add videos to your linked Cinema folder to see them here.",16,MUTED);
-        View chosen=all;
-        int col=0;
-        LinearLayout line=null;
-        for(String path:labels.keySet()){
-            if(col++%3==0)line=row();
-            LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);
-            card.setPadding(dp(16),dp(13),dp(16),dp(13));
-            int[] colors={0xff223661,0xff244940,0xff483052,0xff254356,0xff533636,0xff39426a};
-            GradientDrawable backdrop=new GradientDrawable(GradientDrawable.Orientation.TR_BL,
-                new int[]{colors[(col-1)%colors.length],0xff12191e});
-            backdrop.setCornerRadius(dp(12));card.setBackground(backdrop);
-            LinearLayout info=new LinearLayout(this);info.setGravity(Gravity.CENTER_VERTICAL);
-            card.addView(info);
-            View icon=new View(this){
-                protected void onDraw(Canvas c){
-                    Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);paint.setColor(MINT);
-                    c.scale(getWidth()/32f,getHeight()/28f);
-                    if(episodes){
-                        c.drawRoundRect(4,0,28,3,1,1,paint);c.drawRoundRect(0,6,32,27,3,3,paint);
-                        Path play=new Path();play.moveTo(12,11);play.lineTo(22,16);play.lineTo(12,22);play.close();
-                        paint.setColor(BG);c.drawPath(play,paint);
-                    }else{
-                        c.drawRoundRect(0,2,14,14,3,3,paint);c.drawRoundRect(0,6,32,26,3,3,paint);
-                        paint.setColor(0xff56b8a8);c.drawRect(0,9,32,11,paint);
-                    }
+        if(labels.isEmpty()){all.requestFocus();return;}
+        // The surrounding ScrollView would otherwise measure all the cards at once.
+        ((ViewGroup)panel.getParent()).removeView(panel);setContentView(panel);
+        ArrayList<String> keys=new ArrayList<>(labels.keySet());
+        GridView grid=new GridView(this);
+        grid.setNumColumns(getResources().getConfiguration().screenWidthDp>=1100?4:3);
+        grid.setHorizontalSpacing(dp(10));grid.setVerticalSpacing(dp(10));
+        grid.setVerticalScrollBarEnabled(false);
+        GradientDrawable ring=box(0x1894f4d4);ring.setStroke(dp(3),MINT);
+        grid.setSelector(ring);grid.setDrawSelectorOnTop(true);
+        panel.addView(grid,new LinearLayout.LayoutParams(-1,0,1));
+        grid.setAdapter(new BaseAdapter(){
+            public int getCount(){return keys.size();}
+            public Object getItem(int i){return keys.get(i);}
+            public long getItemId(int i){return i;}
+            public View getView(int position,View recycled,ViewGroup parentView){
+                String path=keys.get(position);
+                int split=Math.max(path.lastIndexOf('/'),path.lastIndexOf((char)92));
+                String unit=episodes?"episode":"video";
+                String countLabel=labels.get(path)+" "+unit+(labels.get(path)==1?"":"s");
+                String folderLabel=episodes?"Series":split<0?"Cinema":path.substring(0,split);
+                if(recycled!=null){
+                    TextView[] fields=(TextView[])recycled.getTag();
+                    fields[0].setText(countLabel);fields[1].setText(path.substring(split+1));fields[2].setText(folderLabel);
+                    return recycled;
                 }
-            };
-            info.addView(icon,new LinearLayout.LayoutParams(dp(30),dp(27)));
-            String unit=episodes?"episode":"video";
-            TextView count=text(labels.get(path)+" "+unit+(labels.get(path)==1?"":"s"),14,MUTED);
-            count.setGravity(Gravity.END);info.addView(count,new LinearLayout.LayoutParams(0,-2,1));
-            int split=Math.max(path.lastIndexOf('/'),path.lastIndexOf((char)92));
-            TextView name=text(path.substring(split+1),18,TEXT);name.setTypeface(Typeface.DEFAULT_BOLD);
-            TextView parent=text(episodes?"Series":split<0?"Cinema":path.substring(0,split),13,MUTED);
-            for(TextView t:new TextView[]{parent,name}){
-                t.setSingleLine();t.setEllipsize(android.text.TextUtils.TruncateAt.MARQUEE);
-                card.addView(t,new LinearLayout.LayoutParams(-1,-2));
-            }
+                LinearLayout card=new LinearLayout(Cinema.this);card.setOrientation(LinearLayout.VERTICAL);
+                card.setPadding(dp(16),dp(13),dp(16),dp(13));
+                int[] colors={0xff223661,0xff244940,0xff483052,0xff254356,0xff533636,0xff39426a};
+                GradientDrawable backdrop=new GradientDrawable(GradientDrawable.Orientation.TR_BL,
+                    new int[]{colors[position%colors.length],0xff12191e});
+                backdrop.setCornerRadius(dp(12));card.setBackground(backdrop);
+                LinearLayout info=new LinearLayout(Cinema.this);info.setGravity(Gravity.CENTER_VERTICAL);
+                card.addView(info);
+                View icon=new View(Cinema.this){
+                    protected void onDraw(Canvas c){
+                        Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);paint.setColor(MINT);
+                        c.scale(getWidth()/32f,getHeight()/28f);
+                        if(episodes){
+                            c.drawRoundRect(4,0,28,3,1,1,paint);c.drawRoundRect(0,6,32,27,3,3,paint);
+                            Path play=new Path();play.moveTo(12,11);play.lineTo(22,16);play.lineTo(12,22);play.close();
+                            paint.setColor(BG);c.drawPath(play,paint);
+                        }else{
+                            c.drawRoundRect(0,2,14,14,3,3,paint);c.drawRoundRect(0,6,32,26,3,3,paint);
+                            paint.setColor(0xff56b8a8);c.drawRect(0,9,32,11,paint);
+                        }
+                    }
+                };
+                info.addView(icon,new LinearLayout.LayoutParams(dp(30),dp(27)));
+                TextView count=text(countLabel,14,MUTED);
+                count.setGravity(Gravity.END);info.addView(count,new LinearLayout.LayoutParams(0,-2,1));
+                TextView name=text(path.substring(split+1),18,TEXT);name.setTypeface(Typeface.DEFAULT_BOLD);
+                TextView parent=text(folderLabel,13,MUTED);
+                for(TextView t:new TextView[]{parent,name}){
+                    t.setSingleLine();t.setEllipsize(android.text.TextUtils.TruncateAt.MARQUEE);
+                    card.addView(t,new LinearLayout.LayoutParams(-1,-2));
+                }
 
-            card.setFocusable(true);card.setClickable(true);
-            card.setOnFocusChangeListener((v,on)->{
-                GradientDrawable frame=box(0x1894f4d4);
-                if(on)frame.setStroke(dp(2),MINT);
-                v.setForeground(on?frame:null);name.setSelected(on);parent.setSelected(on);
-            });
-            card.setOnClickListener(v->{
-                if(episodes){seriesFilter=path;filter(5);}else{lastFolder=folder=path;filter(3);}
-            });
-            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(dp(4),dp(5),dp(4),dp(5));line.addView(card,lp);
-            if(path.equals(episodes?seriesFilter:lastFolder))chosen=card;
-        }
-        while(col%3!=0){line.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));col++;}
-        chosen.setFocusableInTouchMode(true);chosen.requestFocus();
+                card.setTag(new TextView[]{count,name,parent});return card;
+            }
+        });
+        grid.setOnItemClickListener((p,v,i,k)->{
+            String path=keys.get(i);
+            if(episodes){seriesFilter=path;filter(5);}else{lastFolder=folder=path;filter(3);}
+        });
+        grid.setFocusableInTouchMode(true);grid.requestFocus();
+        grid.setSelection(Math.max(0,keys.indexOf(episodes?seriesFilter:lastFolder)));
     }
     private ImageView backdrop;
     private TextView heroName,heroMeta;
@@ -1045,6 +1325,8 @@ public final class Cinema extends Activity {
     }
     private final class MusicDesk {
         final int surface=0xff121619,base=0xff060d0f,accent=0xff94f4d4;
+        final Library.MusicIndex index=library.music;
+        final Library.MusicIndex.Place place=index.place(albumMode,album,likedOnly,musicQuery);
         final List<Film> list=new ArrayList<>();
         final Map<String,LinearLayout> entries=new HashMap<>();
         final Map<String,TextView> songTitles=new HashMap<>();
@@ -1063,12 +1345,10 @@ public final class Cinema extends Activity {
         boolean savingPlaylist;
         TextView play,elapsed,duration;
         Timeline progress;
+        BaseAdapter queueRows;
         Film displayed;
         int cursor=-1;
-        String clean(String name){
-            int split=Math.max(name.lastIndexOf('/'),name.lastIndexOf((char)92));
-            return name.substring(split+1).replace('_',' ');
-        }
+        String clean(String name){return Library.MusicIndex.clean(name);}
         int px(int n){return Math.round(unit*n);}
         void pad(View v,int x,int y){v.setPadding(px(x),px(y),px(x),px(y));}
         <T extends View> T add(LinearLayout parent,T child,int w,int h,float weight){
@@ -1122,6 +1402,7 @@ public final class Cinema extends Activity {
                 else if(note.startsWith("Add to playlist "))note="Add to playlist";
                 else if(note.equals("Repeat song"))note=v.isSelected()?"Repeat song on":"Repeat song off";
             }
+            if(v==null&&at+1<playlist.size())note="Up next  ·  "+playlist.get(at+1).name;
             if(!note.contentEquals(hint.getText()))hint.setText(note);
         }
         void connectRow(View... row){
@@ -1144,55 +1425,174 @@ public final class Cinema extends Activity {
             LinearLayout contents=group(null,true,0,0,0);
             sc.addView(contents,new ScrollView.LayoutParams(-1,-2));return contents;
         }
-        void sleeve(LinearLayout parent,String title,int size){
-            add(parent,new View(Cinema.this){
-                final Paint brush=new Paint(Paint.ANTI_ALIAS_FLAG);
-                protected void onDraw(Canvas c){
-                    int hue=0;for(int i=0;i<title.length();i++)hue=(31*hue+title.charAt(i))%360;
-                    c.scale(getWidth()/100f,getHeight()/100f);
-                    Path clip=new Path();clip.addRoundRect(new RectF(0,0,100,100),5,5,Path.Direction.CW);c.clipPath(clip);
-                    int[] colors=new int[5];int[] hues={250,195,20,340,275};
-                    for(int i=0;i<hues.length;i++)colors[i]=Color.HSVToColor(new float[]{(hues[i]+hue)%360,i==1?.37f:.75f,1});
-                    brush.setShader(new LinearGradient(0,0,100,100,colors,new float[]{0,.34f,.345f,.7f,1},Shader.TileMode.CLAMP));
-                    c.drawRect(0,0,100,100,brush);brush.setShader(null);
-                    for(int i=39;i>=10;i--){brush.setColor(i%3==0?0xff393046:0xff17151e);c.drawCircle(60,45,i,brush);}
-                    brush.setColor(Color.HSVToColor(new float[]{(hue+25)%360,.55f,1}));c.drawCircle(60,45,10,brush);
-                    brush.setColor(base);c.drawCircle(60,45,1.6f,brush);
+        // Only request covers explicitly advertised by the authenticated library.
+        // Coalesce album requests and drop recycled tiles before queuing more work.
+        final Map<String,Set<Sleeve>> artwork=new LinkedHashMap<>();
+        final Set<String> fetching=new HashSet<>(),missing=new HashSet<>();
+        void fetchCovers(){
+            if(musicDesk!=this||images.isShutdown())return;
+            for(Map.Entry<String,Set<Sleeve>> entry:artwork.entrySet()){
+                if(fetching.size()>=2)break;
+                String key=entry.getKey();
+                if(!fetching.add(key))continue;
+                Film source=entry.getValue().iterator().next().cover;
+                Hub h=hub;String token=h.token,user=username;
+                images.execute(()->{
+                    Bitmap image=null;
+                    try{
+                        if(!token.equals(h.token))return;
+                        byte[] data=h.fetch("cinema/cover/"+source.source+"/"+source.id,null);
+                        BitmapFactory.Options o=new BitmapFactory.Options();o.inJustDecodeBounds=true;
+                        BitmapFactory.decodeByteArray(data,0,data.length,o);
+                        if(o.outWidth>0&&o.outHeight>0&&o.outWidth<=4096&&o.outHeight<=4096){
+                            o.inJustDecodeBounds=false;o.inSampleSize=1;
+                            while(Math.max(o.outWidth,o.outHeight)/o.inSampleSize>480)o.inSampleSize*=2;
+                            o.inPreferredConfig=Bitmap.Config.RGB_565;
+                            image=BitmapFactory.decodeByteArray(data,0,data.length,o);
+                        }
+                    }catch(Exception e){
+                        if(e instanceof Hub.Rejected&&((Hub.Rejected)e).expired&&!hasSession(h,user,token))return;
+                    }
+                    Bitmap result=image;
+                    runOnUiThread(()->{
+                        if(musicDesk!=this||isDestroyed()||h!=hub||!token.equals(h.token))return;
+                        fetching.remove(key);
+                        Set<Sleeve> targets=artwork.remove(key);
+                        if(result==null)missing.add(key);
+                        else{
+                            covers.put(key,result);
+                            if(targets!=null)for(Sleeve tile:targets)if(key.equals(tile.key))tile.picture(result);
+                        }
+                        fetchCovers();
+                    });
+                });
+            }
+        }
+        final class Sleeve extends View {
+            final Paint brush=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
+            final Rect crop=new Rect();
+            final RectF bounds=new RectF(0,0,100,100);
+            final Path clip=new Path();
+            int center;
+            LinearGradient tint;
+            Film cover;
+            String key;
+            Bitmap image;
+            Sleeve(LinearLayout parent,int size){
+                super(Cinema.this);clip.addRoundRect(bounds,5,5,Path.Direction.CW);
+                add(parent,this,size,size,0);
+            }
+            void bind(String seed,Film source){
+                cancel();
+                cover=source;key=source==null?null:"music/"+source.key;image=null;
+                int hue=Math.abs(seed.hashCode()%360);
+                int[] colors=new int[5];int[] hues={250,195,20,340,275};
+                for(int i=0;i<hues.length;i++)colors[i]=Color.HSVToColor(new float[]{(hues[i]+hue)%360,i==1?.37f:.75f,1});
+                tint=new LinearGradient(0,0,100,100,colors,new float[]{0,.34f,.345f,.7f,1},Shader.TileMode.CLAMP);
+                center=Color.HSVToColor(new float[]{(hue+25)%360,.55f,1});
+                if(isAttachedToWindow())request();
+                invalidate();
+            }
+            void picture(Bitmap bitmap){
+                int w=bitmap.getWidth(),h=bitmap.getHeight(),s=Math.min(w,h);
+                crop.set((w-s)/2,(h-s)/2,(w-s)/2+s,(h-s)/2+s);
+                image=bitmap;invalidate();
+            }
+            void request(){
+                if(key==null||image!=null||missing.contains(key))return;
+                Bitmap cached=covers.get(key);
+                if(cached!=null){picture(cached);return;}
+                artwork.computeIfAbsent(key,ignored->new HashSet<>()).add(this);
+                fetchCovers();
+            }
+            void cancel(){
+                Set<Sleeve> waiting=artwork.get(key);
+                if(waiting!=null&&waiting.remove(this)&&waiting.isEmpty())artwork.remove(key);
+            }
+            protected void onAttachedToWindow(){super.onAttachedToWindow();request();}
+            protected void onDetachedFromWindow(){cancel();super.onDetachedFromWindow();}
+            protected void onDraw(Canvas c){
+                int saved=c.save();c.scale(getWidth()/100f,getHeight()/100f);c.clipPath(clip);
+                if(image!=null)c.drawBitmap(image,crop,bounds,brush);
+                else{
+                    brush.setShader(tint);brush.setColor(Color.WHITE);c.drawRect(bounds,brush);brush.setShader(null);
                     brush.setColor(0x70ffffff);brush.setStrokeWidth(.6f);
                     for(int i=0;i<4;i++)c.drawLine(0,50+13*i,40-10*i,100,brush);
+                    brush.setColor(0xff17151e);c.drawCircle(60,45,39,brush);
+                    brush.setStyle(Paint.Style.STROKE);brush.setColor(0xff453953);
+                    for(int r=37;r>10;r-=3)c.drawCircle(60,45,r,brush);
+                    brush.setStyle(Paint.Style.FILL);brush.setColor(center);c.drawCircle(60,45,10,brush);
+                    brush.setColor(base);c.drawCircle(60,45,1.6f,brush);
                 }
-            },size,size,0);
+                c.restoreToCount(saved);
+            }
+        }
+        void bindSong(Sleeve art,Film song){
+            Library.MusicIndex.Group record=index.album(song);
+            art.bind(record==null?song.name:record.key,record==null?null:song.cover?song:record.cover);
         }
         TextView track(LinearLayout g,Film t,int size){
-            sleeve(g,t.name,size);gap(g,10);
+            bindSong(new Sleeve(g,size),t);gap(g,10);
             LinearLayout lines=group(g,true,0,-2,1);
             TextView title=label(lines,t.name,16,TEXT,-1,21,true);
-            label(lines,t.artist.isEmpty()?clean(t.folder):t.artist,14,MUTED,-1,18,false);
+            label(lines,details(t),14,MUTED,-1,18,false);
             return title;
         }
-        String category(Film t,int mode){
-            if(mode==0)return t.folder;
-            if(mode==1)return t.artist.isEmpty()?"Unknown artist":t.artist;
-            if(mode==2)return t.record.isEmpty()?"Unknown album":t.record+"\n"+category(t,1);
-            return t.genre.isEmpty()?"Unknown genre":t.genre;
+        String details(Film song){
+            String by=song.artist.isEmpty()?clean(song.folder):song.artist;
+            return song.record.isEmpty()||by.equals(song.record)?by:by+"  ·  "+song.record;
         }
         String categoryName(String key,int mode){
             if(mode==4)return library.playlistNames.getOrDefault(key,"Unavailable playlist");
-            if(mode==0)return clean(key);
-            return mode==2?key.split("\n",2)[0]:key;
+            Library.MusicIndex.Group group=index.group(mode,key);
+            return group==null?"Collection unavailable":group.title;
         }
         String subtitle(String key,int mode){
-            if(mode==0)return origin(key);
-            if(mode==2&&key.contains("\n"))return key.substring(key.indexOf('\n')+1);
-            return modes[mode];
+            if(mode==4)return "Playlist";
+            Library.MusicIndex.Group group=index.group(mode,key);
+            return group==null?"":group.detail;
         }
-        String origin(String path){
-            int cut=path.lastIndexOf('/');
-            if(cut<0)return "Music";
-            String parent=path.substring(0,cut);
-            return parent.startsWith("Music/")?parent.substring(6):parent;
+        List<Film> members(String key,int mode){
+            if(mode==4)return library.playlists.getOrDefault(key,Collections.emptyList());
+            Library.MusicIndex.Group group=index.group(mode,key);
+            return group==null?Collections.emptyList():group.tracks;
+        }
+        void collectionArt(Sleeve art,String key,int mode){
+            if(mode==4){
+                List<Film> songs=members(key,mode);
+                if(songs.isEmpty())art.bind(key,null);
+                else bindSong(art,songs.get(0));
+                return;
+            }
+            Library.MusicIndex.Group group=index.group(mode,key);
+            art.bind(key,group==null?null:group.cover);
         }
         final String[] modes={"Folders","Artists","Albums","Genres","Playlists"};
+        final class MusicCard {
+            final LinearLayout card=group(null,true,0,0,0);
+            final Sleeve art;
+            final TextView total,name,detail;
+            MusicCard(){
+                card.setTag(this);card.setLayoutParams(new AbsListView.LayoutParams(-1,px(202)));
+                card.setBackground(box(surface));pad(card,12,10);
+                LinearLayout top=group(card,false,-1,108,0);
+                art=new Sleeve(top,104);gap(top,12);
+                total=label(top,"",15,MUTED,0,50,false);
+                total.setSingleLine(false);total.setMaxLines(2);
+                name=label(card,"",18,TEXT,-1,52,true);
+                name.setSingleLine(false);name.setMaxLines(2);
+                detail=label(card,"",14,MUTED,-1,21,false);
+            }
+            View bind(String key,int mode){
+                collectionArt(art,key,mode);
+                int n=members(key,mode).size();
+                total.setText(n+(n==1?" track":" tracks"));
+                name.setText(categoryName(key,mode));
+                name.setTextColor(key.equals(album)&&mode==albumMode?accent:TEXT);
+                detail.setText(subtitle(key,mode));
+                return card;
+            }
+        }
         void browse(int mode){
             if(browserDialog!=null)browserDialog.dismiss();
             Dialog d=new Dialog(Cinema.this,android.R.style.Theme_Material_NoActionBar_Fullscreen);
@@ -1206,15 +1606,11 @@ public final class Cinema extends Activity {
                 if(i==mode){b.setBackground(box(0xff203735));b.setTextColor(accent);}
             }
             control(head,"Close","Close",94,d::dismiss);
-            Map<String,Integer> counts=new HashMap<>();
+            List<String> keys;
             if(mode==4){
-                for(String key:library.playlists.keySet())counts.put(key,library.playlists.get(key).size());
-            }else for(Film t:library.songs){
-                String key=category(t,mode);
-                counts.put(key,counts.getOrDefault(key,0)+1);
-            }
-            List<String> keys=new ArrayList<>(counts.keySet());
-            keys.sort(Comparator.comparing((String k)->categoryName(k,mode),String.CASE_INSENSITIVE_ORDER).thenComparing(Comparator.naturalOrder()));
+                keys=new ArrayList<>(library.playlists.keySet());
+                keys.sort(Comparator.comparing((String k)->categoryName(k,mode),String.CASE_INSENSITIVE_ORDER).thenComparing(Comparator.naturalOrder()));
+            }else keys=index.keys(mode);
             LinearLayout tools=group(sheet,false,-1,65,0);
             TextView counter=label(tools,"",16,MUTED,0,40,false);
             label(tools,"Rewind / Fast-forward   ±10",15,MUTED,223,40,false);
@@ -1231,48 +1627,42 @@ public final class Cinema extends Activity {
                 public String getItem(int i){return visible.get(i);}
                 public long getItemId(int i){return i;}
                 public View getView(int i,View recycled,ViewGroup parent){
-                    String key=getItem(i);
-                    LinearLayout card=group(null,true,0,0,0);
-                    card.setLayoutParams(new AbsListView.LayoutParams(-1,px(202)));
-                    card.setBackground(box(surface));pad(card,12,10);
-                    LinearLayout top=group(card,false,-1,108,0);
-                    sleeve(top,key,104);gap(top,12);
-                    label(top,counts.get(key)+(counts.get(key)==1?" track":" tracks"),15,MUTED,0,36,false);
-                    TextView name=label(card,categoryName(key,mode),18,key.equals(album)&&mode==albumMode?accent:TEXT,-1,52,true);
-                    name.setSingleLine(false);name.setMaxLines(2);
-                    label(card,subtitle(key,mode),14,MUTED,-1,21,false);
-                    return card;
+                    MusicCard card=recycled==null?new MusicCard():(MusicCard)recycled.getTag();
+                    return card.bind(getItem(i),mode);
                 }
             };
             tiles.setAdapter(adapter);
             Runnable reload=()->{
                 visible.clear();
-                String q=shelfQuery[mode].toLowerCase(Locale.ROOT);
-                for(String key:keys)if((mode==4?categoryName(key,mode):key).replace('_',' ').toLowerCase(Locale.ROOT).contains(q))visible.add(key);
-                find.setText(q.isEmpty()?"Search library":shelfQuery[mode]);
+                String[] terms=Library.MusicIndex.terms(shelfQuery[mode]);
+                for(String key:keys)if(terms.length==0||Library.MusicIndex.contains(
+                        mode==4?Library.MusicIndex.fold(categoryName(key,mode)):index.group(mode,key).search,terms))visible.add(key);
+                find.setText(terms.length==0?"Search library":shelfQuery[mode]);
                 counter.setText(mode==4&&keys.isEmpty()?"Choose + next to a song to create a playlist.":visible.isEmpty()?"No matches. Clear the search or choose another category.":visible.size()+" results");
-                String anchor=shelfKey[mode];
+                int anchor=visible.indexOf(shelfKey[mode]),top=shelfTop[mode];
                 adapter.notifyDataSetChanged();
                 if(visible.isEmpty()){find.requestFocus();return;}
-                int pos=Math.max(0,visible.indexOf(anchor));
-                tiles.setFocusableInTouchMode(true);tiles.requestFocus();tiles.setSelectionFromTop(pos,visible.contains(anchor)?shelfTop[mode]:0);
+                tiles.setFocusableInTouchMode(true);tiles.requestFocus();
+                tiles.setSelectionFromTop(Math.max(0,anchor),anchor<0?0:top);
             };
             tiles.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
                 public void onNothingSelected(AdapterView<?> a){}
                 public void onItemSelected(AdapterView<?> a,View v,int i,long id){
                     if(i<0||i>=visible.size())return;
                     String key=visible.get(i);shelfKey[mode]=key;shelfTop[mode]=v==null?0:v.getTop();
-                    counter.setText(mode==4?categoryName(key,mode):mode==0?key.replaceFirst("^Music/",""):key.replace("\n","  ·  "));
+                    String title=categoryName(key,mode);
+                    counter.setText(mode==0?key.replaceFirst("^Music/",""):mode==2?title+"  ·  "+subtitle(key,mode):title);
                 }
             });
             tiles.setOnItemClickListener((a,v,i,id)->{
-                String key=visible.get(i);shelfKey[mode]=key;
+                String key=visible.get(i);shelfKey[mode]=key;shelfTop[mode]=v==null?0:v.getTop();
                 if(!key.equals(album)||albumMode!=mode||!musicQuery.isEmpty())offset=0;
                 albumMode=mode;album=key;likedOnly=false;musicQuery="";returnToShelf=true;
                 d.dismiss();music();
             });
             find.setOnClickListener(v->{
                 EditText input=new EditText(Cinema.this);input.setSingleLine();input.setHint("Name or path");
+                input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(128)});
                 input.setText(shelfQuery[mode]);input.selectAll();
                 musicDialog=new AlertDialog.Builder(Cinema.this).setTitle("Search "+modes[mode]).setView(input)
                     .setPositiveButton("Search",(x,y)->{shelfQuery[mode]=input.getText().toString().trim();reload.run();})
@@ -1287,7 +1677,7 @@ public final class Cinema extends Activity {
                 if(key==KeyEvent.KEYCODE_MEDIA_FAST_FORWARD||key==KeyEvent.KEYCODE_MEDIA_REWIND){
                     if(event.getAction()==KeyEvent.ACTION_DOWN&&!visible.isEmpty()){
                         int delta=key==KeyEvent.KEYCODE_MEDIA_FAST_FORWARD?10:-10;
-                        int pos=Math.max(0,visible.indexOf(shelfKey[mode]));
+                        int pos=Math.max(0,tiles.getSelectedItemPosition());
                         tiles.requestFocus();tiles.setSelection(Math.max(0,Math.min(visible.size()-1,pos+delta)));
                     }
                     return true;
@@ -1310,9 +1700,14 @@ public final class Cinema extends Activity {
             cursor=-1;tune(pos);
         }
         void searchSongs(){
-            layout(MUSIC,"Search music");status=null;
-            EditText q=field("Song or folder",musicQuery,false);
-            fields(button(row(),"Search",()->{offset=0;musicQuery=q.getText().toString().trim();music();}),q);q.requestFocus();
+            EditText q=new EditText(Cinema.this);q.setSingleLine();q.setHint("Song, artist, album, genre or folder");
+            q.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(128)});
+            q.setText(musicQuery);q.selectAll();
+            musicDialog=new AlertDialog.Builder(Cinema.this).setTitle("Search music").setView(q)
+                .setPositiveButton("Search",(d,p)->{musicQuery=q.getText().toString().trim();music();})
+                .setNeutralButton("Clear",(d,p)->{musicQuery="";music();})
+                .setNegativeButton("Cancel",null).show();
+            q.requestFocus();
         }
         void notifyMusic(String text){
             if(musicDesk==this)Toast.makeText(Cinema.this,text,Toast.LENGTH_SHORT).show();
@@ -1448,9 +1843,20 @@ public final class Cinema extends Activity {
             for(int i=0;i<row.length;i++){
                 int column=i;
                 row[i].setOnFocusChangeListener((v,on)->{
-                    if(on){lastPos=pos;lastKey=t.key;lastColumn=column;}
+                    if(on){place.index=lastPos=pos;place.key=lastKey=t.key;place.column=lastColumn=column;}
                     describe(on&&column>0?v:null);
                 });
+                if((pos==offset&&offset>0)||(pos==offset+Library.MusicIndex.ROWS-1&&pos+1<list.size())){
+                    int direction=pos==offset?-1:1;
+                    row[i].setOnKeyListener((v,key,event)->{
+                        if(key!=(direction>0?KeyEvent.KEYCODE_DPAD_DOWN:KeyEvent.KEYCODE_DPAD_UP))return false;
+                        if(event.getAction()==KeyEvent.ACTION_DOWN){
+                            int y=songScroll.getScrollY()+direction*r.getHeight();
+                            renderSongs("",pos+direction,column,y,true);updateAudio();
+                        }
+                        return true;
+                    });
+                }
                 if(above!=null){
                     row[i].setNextFocusUpId(above[i].getId());
                     above[i].setNextFocusDownId(row[i].getId());
@@ -1479,48 +1885,50 @@ public final class Cinema extends Activity {
         }
         void renderSongs(String key,int pos,int column,int y,boolean focus){
             tracks.removeAllViews();actions.clear();entries.clear();songTitles.clear();cursor=-1;
+            songScroll.scrollTo(0,0);
             count.setText(list.size()+(list.size()==1?" track":" tracks"));
             if(list.isEmpty()){
                 TextView empty=label(tracks,library.songs.isEmpty()?"Add songs to Music inside your linked Cinema folder, then refresh.":"No matches. Select All tracks to reset.",16,MUTED,-1,70,false);
                 empty.setSingleLine(false);
                 offset=0;lastKey="";
             }else{
-                int target=Math.max(0,Math.min(pos,list.size()-1));
-                if(!key.isEmpty())for(int i=0;i<list.size();i++)if(list.get(i).key.equals(key)){target=i;break;}
+                int target=Library.MusicIndex.locate(list,key,pos);
                 lastPos=target;lastKey=list.get(target).key;lastColumn=column;
-                offset=target/40*40;
-                if(offset>0)control(tracks,"Earlier songs","Earlier songs",-1,()->{offset-=40;music();});
-                for(int i=offset;i<Math.min(offset+40,list.size());i++)song(i);
-                if(offset+40<list.size())control(tracks,"More songs","More songs",-1,()->{offset+=40;music();});
+                offset=Library.MusicIndex.window(target,list.size(),place.first);
+                for(int i=offset;i<Math.min(offset+Library.MusicIndex.ROWS,list.size());i++)song(i);
             }
+            int scroll=Math.max(0,y+px(56)*(place.first-offset));
+            place.first=offset;
             View target=remembered();
             if(focus){target.setFocusableInTouchMode(true);target.requestFocus();}
-            if(y>0)songScroll.post(()->{
+            if(scroll>0||lastPos>offset)songScroll.post(()->{
                 if(musicDesk==this&&remembered()==target){
-                    songScroll.scrollTo(0,y);
-                    if(target.hasFocus())target.requestRectangleOnScreen(new Rect(0,0,target.getWidth(),target.getHeight()),true);
+                    if(scroll>0)songScroll.scrollTo(0,scroll);
+                    if(!actions.isEmpty())target.requestRectangleOnScreen(new Rect(0,0,target.getWidth(),target.getHeight()),true);
                 }
             });
         }
         void refreshMusic(){
             Hub h=hub;
-            int y=songScroll.getScrollY();
             Runnable restore=()->{
                 music();
                 MusicDesk desk=musicDesk;
                 desk.refresh.setFocusableInTouchMode(true);desk.refresh.requestFocus();
-                desk.renderSongs(lastKey,lastPos,lastColumn,y,false);
-                updateAudio();
             };
-            run("Finding songs…",()->new Library(h),l->{library=l;restore.run();},restore);
+            run("Finding songs…",()->new Library(h),l->{
+                l.music.restore(index);
+                for(String k:covers.snapshot().keySet())if(k.startsWith("music/"))covers.remove(k);
+                int current=Library.MusicIndex.reconcile(playlist,at,l.songs);
+                if(current<0){
+                    stopAudio();at=0;musicError="The playing song is no longer available. Choose another song.";
+                }else at=current;
+                library=l;restore.run();
+            },restore);
         }
         void build(){
-            boolean savedList=albumMode==4&&!album.isEmpty();
-            List<Film> source=savedList?library.playlists.getOrDefault(album,Collections.emptyList()):library.songs;
-            for(Film t:source){
-                if((!likedOnly||t.saved)&&(album.isEmpty()||savedList||album.equals(category(t,albumMode)))&&
-                    (t.name+" "+t.folder+" "+t.artist+" "+t.record+" "+t.genre).toLowerCase(Locale.ROOT).contains(musicQuery.toLowerCase(Locale.ROOT)))list.add(t);
-            }
+            List<Film> source=album.isEmpty()?library.songs:members(album,albumMode);
+            String[] terms=Library.MusicIndex.terms(musicQuery);
+            for(Film t:source)if((!likedOnly||t.saved)&&index.matches(t,terms))list.add(t);
             panel.setBackgroundColor(base);
             libraryHeader("Music",0);
             message=text("",14,0xffffb779);message.setVisibility(View.GONE);panel.addView(message);
@@ -1540,9 +1948,12 @@ public final class Cinema extends Activity {
             LinearLayout hero=group(center,false,-1,184,0);pad(hero,23,18);
             GradientDrawable sky=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff483eb0,0xff245999,0xff12395a});
             sky.setCornerRadius(px(12));hero.setBackground(sky);
-            sleeve(hero,album.isEmpty()?heading:album,144);gap(hero,24);
+            Sleeve heroArt=new Sleeve(hero,144);
+            if(album.isEmpty())heroArt.bind(heading,null);else collectionArt(heroArt,album,albumMode);
+            gap(hero,24);
             LinearLayout copy=group(hero,true,0,-2,1);
-            label(copy,"H O S T I A    /    M U S I C",12,TEXT,-1,24,true);
+            String context=album.isEmpty()?"H O S T I A    /    M U S I C":subtitle(album,albumMode);
+            label(copy,context,album.isEmpty()?12:16,TEXT,-1,24,true);
             TextView title=label(copy,heading,heading.length()>26?24:heading.length()>16?30:50,TEXT,-1,68,true);
             if(heading.length()>26){title.setSingleLine(false);title.setMaxLines(2);}
             count=label(copy,"",15,TEXT,-1,25,false);
@@ -1567,7 +1978,13 @@ public final class Cinema extends Activity {
             label(side,"Now playing",19,TEXT,-1,44,true);
             now=group(side,true,-1,-2,0);now.setGravity(Gravity.CENTER_HORIZONTAL);
             playerControls(side);
-            renderSongs("",offset,0,0,true);
+            songScroll.setOnScrollChangeListener((v,x,y,oldX,oldY)->place.y=y);
+            renderSongs(place.key,place.index,place.column,place.y,true);
+            if(chosenFolder!=null)chosenFolder.setOnKeyListener((v,k,e)->{
+                if(k!=KeyEvent.KEYCODE_DPAD_RIGHT||actions.isEmpty())return false;
+                if(e.getAction()==KeyEvent.ACTION_DOWN)remembered().requestFocus();
+                return true;
+            });
             updateAudio();
         }
         void playerControls(LinearLayout mid){
@@ -1607,13 +2024,49 @@ public final class Cinema extends Activity {
             };
             previous.setOnKeyListener(backToList);lower.setOnKeyListener(backToList);
         }
+        final class QueueRow {
+            final LinearLayout line=group(null,false,0,0,0);
+            final Sleeve art;
+            final TextView name,artist,number;
+            QueueRow(){
+                line.setTag(this);
+                line.setLayoutParams(new AbsListView.LayoutParams(-1,px(70)));
+                pad(line,12,7);
+                number=label(line,"",16,MUTED,58,44,true);
+                art=new Sleeve(line,48);gap(line,14);
+                LinearLayout copy=group(line,true,0,-2,1);
+                name=label(copy,"",18,TEXT,-1,26,true);
+                artist=label(copy,"",15,MUTED,-1,22,false);
+            }
+            View bind(Film song,int pos){
+                bindSong(art,song);
+                name.setText(song.name);name.setTextColor(pos==at?accent:TEXT);
+                artist.setText(details(song));
+                number.setText(pos==at?"▶":Integer.toString(pos+1));
+                number.setTextColor(pos==at?accent:MUTED);
+                return line;
+            }
+        }
         void showQueue(){
             if(playlist.isEmpty()){Toast.makeText(Cinema.this,"Choose a track first",Toast.LENGTH_SHORT).show();return;}
-            String[] names=new String[playlist.size()];
-            for(int i=0;i<names.length;i++)names[i]=(i==at?"▶  ":"")+playlist.get(i).name;
-            musicDialog=new AlertDialog.Builder(Cinema.this).setTitle("Play queue")
-                .setSingleChoiceItems(names,at,(dialog,n)->{dialog.dismiss();tune(n);})
+            queueRows=new BaseAdapter(){
+                public int getCount(){return playlist.size();}
+                public Film getItem(int i){return playlist.get(i);}
+                public long getItemId(int i){return i;}
+                public View getView(int i,View recycled,ViewGroup parent){
+                    QueueRow row=recycled==null?new QueueRow():(QueueRow)recycled.getTag();
+                    return row.bind(getItem(i),i);
+                }
+            };
+            AlertDialog dialog=new AlertDialog.Builder(Cinema.this).setTitle("Play queue")
+                .setAdapter(queueRows,(d,n)->tune(n))
                 .setNegativeButton("Close",null).show();
+            musicDialog=dialog;
+            ListView rows=dialog.getListView();
+            rows.setDrawSelectorOnTop(true);
+            GradientDrawable ring=box(0x2894f4d4);ring.setStroke(Math.max(2,px(3)),Color.WHITE);
+            rows.setSelector(ring);rows.setSelectionFromTop(at,px(72));rows.requestFocus();
+            dialog.setOnDismissListener(d->{queueRows=null;if(musicDialog==dialog)musicDialog=null;});
         }
         void changeVolume(float delta){
             songVolume=Math.max(0,Math.min(1,songVolume+delta));
@@ -1694,13 +2147,14 @@ public final class Cinema extends Activity {
             if(!musicError.isEmpty())warn(musicError);
             if(cursor==at&&displayed==t)return;
             displayed=t;cursor=at;
+            if(queueRows!=null)queueRows.notifyDataSetChanged();
+            if(tracks.hasFocus()&&entries.containsKey(lastKey)&&entries.get(lastKey).hasFocus())describe(null);
             if(musicError.isEmpty())message.setVisibility(View.GONE);
             now.removeAllViews();
-            sleeve(now,t==null?"Hostia":t.name,284);
+            Sleeve art=new Sleeve(now,284);
+            if(t==null)art.bind("Hostia",null);else bindSong(art,t);
             label(now,t==null?"Choose a song":t.name,21,TEXT,-1,40,true);
-            String details=t==null?"Your queue starts here":t.artist.isEmpty()?clean(t.folder):t.artist;
-            if(t!=null&&!t.record.isEmpty())details+="  ·  "+t.record;
-            label(now,details,15,MUTED,-1,20,false);
+            label(now,t==null?"Your queue starts here":details(t),15,MUTED,-1,20,false);
 
             for(Map.Entry<String,LinearLayout> pair:entries.entrySet()){
                 boolean on=t!=null&&pair.getKey().equals(t.key);
@@ -1714,8 +2168,71 @@ public final class Cinema extends Activity {
 private Showcase lounge;
     private String shelfName="",homeKey="";
     private boolean motion(){return flag("motion");}
+    private int columnsFor(int width){
+        int base=width>=900?5:width>=760?4:3;
+        return choice("density")==1?Math.max(3,base-1):choice("density")==2?base+1:base;
+    }
+    private String installedVersion(){
+        try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}
+        catch(Exception missing){return "unknown";}
+    }
+    private void diagnostics(){
+        Hub source=hub;
+        long start=SystemClock.elapsedRealtime();
+        run("Checking the current connection…",()->{
+            JSONObject status=source.get("status");
+            if(!"hostia-hub".equals(status.optString("service")))throw new Hub.Rejected("Unexpected service. Verify the hub again.");
+            if(status.optJSONObject("profile")==null)throw new Hub.Rejected("Sign in to this hub again.");
+            return SystemClock.elapsedRealtime()-start;
+        },elapsed->{
+            reachability(true);
+            layout(DETAIL,"Connection check");
+            line("Hostia TV "+installedVersion()+"    ·    Android API "+Build.VERSION.SDK_INT,16,MINT);
+            line((source.tunnel?"Temporary link":source.origin.endsWith(":47832")?"Home network":"Direct Internet")
+                +"    ·    Hub response in "+elapsed+" ms",17,TEXT);
+            line(library.all.size()+" videos    ·    "+library.songs.size()+" songs    ·    "+covers.size()/1024+" KiB of cached artwork",16,MUTED);
+            line("Press Up during a video for buffer and transfer details.",15,MUTED);
+            LinearLayout r=row();
+            button(r,"Done",this::more).requestFocus();
+            button(r,"Check again",this::diagnostics);
+            button(r,"Help",this::help);
+        },this::more);
+    }
+    private void preferences(){
+        layout(DETAIL,"Cinema preferences");
+        line("Video grid",15,MINT);
+        LinearLayout sizes=row();
+        String[] names={"Standard","Larger covers","More titles"};
+        for(int i=0;i<names.length;i++){
+            int n=i;
+            TextView b=button(sizes,names[i],()->{setChoice("density",n);grid();});
+            if(choice("density")==n)b.requestFocus();
+        }
+        line("Sort videos",15,MINT);
+        LinearLayout sorts=row();
+        String[] labels={"Library order","Title A–Z","Title Z–A","Largest first"};
+        for(int i=0;i<labels.length;i++){
+            int n=i;
+            button(sorts,(choice("sort")==i?"✓  ":"")+labels[i],()->{setChoice("sort",n);grid();});
+        }
+        line("Series stay in episode order. Home remembers your selected title.",14,MUTED);
+        LinearLayout theme=row();
+        button(theme,flag("aurora")?"Background  ·  Aurora":"Background  ·  Cinema",()->{setFlag("aurora",!flag("aurora"));grid();});
+        button(theme,flag("relatedOff")?"Suggestions  ·  Off":"Suggestions  ·  On",()->{setFlag("relatedOff",!flag("relatedOff"));grid();});
+        button(theme,"Done",this::more);
+        line("Suggestions use your saved and partly watched folders on this hub.",14,MUTED);
+    }
+    private List<Film> orderedVideos(){
+        int sort=choice("sort");
+        if(sort==0)return library.all;
+        ArrayList<Film> titles=new ArrayList<>(library.all);
+        Comparator<Film> byName=(a,b)->Library.MusicIndex.compareNames(a.name,b.name);
+        titles.sort(sort==1?byName:sort==2?byName.reversed():Comparator.comparingLong((Film f)->f.size).reversed().thenComparing(byName));
+        return titles;
+    }
     private void more(){
         layout(DETAIL,"Cinema");selected=null;
+        line("Hostia TV "+installedVersion()+"    ·    "+username,14,MINT);
         LinearLayout r=row();
         button(r,"All videos",()->filter(4)).requestFocus();
         button(r,"Continue watching",()->filter(1));
@@ -1730,7 +2247,11 @@ private Showcase lounge;
             setFlag("motion",!motion());more();
         });
         line("Motion previews use extra data. Supported videos play a short muted clip when you linger.",14,MUTED);
-        button(row(),"Back to Home",()->filter(0));
+        r=row();
+        button(r,"Cinema preferences",this::preferences);
+        button(r,"Connection check",this::diagnostics);
+        if(!hub.tunnel)button(r,"Switch profile",this::profiles);
+        button(r,"Back to Home",()->filter(0));
     }
     private void chooseFilm(Film f,boolean now){
         selected=f;retain=f.key;resetQueue();
@@ -1784,8 +2305,9 @@ private Showcase lounge;
         int tallPx(int percent){return dp(tall*percent/100);}
         void add(String name,List<Film> items){if(!items.isEmpty())sections.put(name,items);}
         Showcase(boolean details){
-            detail=details;columns=details||wide<900?4:5;
-            root.setBackgroundColor(0xff050d0e);
+            detail=details;columns=details?4:columnsFor(wide);
+            if(flag("aurora"))root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff07161c,0xff153536,0xff262342}));
+            else root.setBackgroundColor(0xff050d0e);
             art.setScaleType(ImageView.ScaleType.CENTER_CROP);
             art.setBackground(new GradientDrawable(GradientDrawable.Orientation.BL_TR,new int[]{0xff072526,0xff214442,0xff283548}));
             root.addView(art,new FrameLayout.LayoutParams(-1,tallPx(72)));
@@ -1866,7 +2388,25 @@ private Showcase lounge;
                     List<Film> rest=new ArrayList<>(library.all);rest.remove(selected);add("More to watch",rest);
                 }
             }else{
-                add("Continue watching",watching);add("All videos",library.all);add("Watchlist",saved);add("Series",episodes);
+                add("Continue watching",watching);
+                List<Film> videos=orderedVideos();
+                if(!temporary()){
+                    Map<String,Film> byKey=new HashMap<>();
+                    for(Film f:videos)byKey.put(f.key,f);
+                    ArrayList<Film> recent=new ArrayList<>();
+                    for(String k:prefs.getString("recentVideos","").split(",")){
+                        Film f=byKey.get(k);
+                        if(f!=null&&recent.size()<columns)recent.add(f);
+                    }
+                    add("New on this TV",recent);
+                }
+                add("All videos",videos);add("Watchlist",saved);add("Series",episodes);
+                if(!flag("relatedOff")){
+                    Set<String> favourites=new HashSet<>();
+                    for(Film f:videos)if(!f.folder.isEmpty()&&(f.saved||f.position>0))favourites.add(f.folder);
+                    for(Film f:videos)if(favourites.contains(f.folder)&&!f.saved&&f.position==0&&related.size()<columns)related.add(f);
+                    add("From your favourite folders",related);
+                }
             }
         }
         void start(){
@@ -1898,8 +2438,11 @@ private Showcase lounge;
                 browser.postDelayed(fetchArt,180);
             }else feed.setVisibility(View.GONE);
             if(detail)select(selected);
-            playButton.setFocusableInTouchMode(true);
-            playButton.requestFocus();
+            if(!detail&&returnToTile&&!rows.isEmpty())rows.get(activeRow).focus(activeColumn);
+            else{
+                playButton.setFocusableInTouchMode(true);
+                playButton.requestFocus();
+            }
         }
         void select(Film f){
             if(!detail)homeKey=f.key;
@@ -1934,7 +2477,9 @@ private Showcase lounge;
                 strip.addView(line,new LinearLayout.LayoutParams(-1,tallPx(detail?29:19)));
             }
             void focus(int column){
-                line.getChildAt(Math.min(column,line.getChildCount()-1)).requestFocus();
+                mount();
+                View tile=line.getChildAt(Math.min(column,line.getChildCount()-1));
+                if(tile!=null){tile.setFocusableInTouchMode(true);tile.requestFocus();}
             }
             void mount(){
                 if(line.getChildCount()>0)return;
@@ -1963,7 +2508,7 @@ private Showcase lounge;
                     image.setForeground(on?border:null);name.setTextColor(on?MINT:TEXT);
                     if(on){
                         activeRow=index;activeColumn=i%columns;
-                        if(!detail){shelfName=section;select(f);}
+                        if(!detail){returnToTile=true;shelfName=section;select(f);}
                         loadAround(index);reveal(this,true);
                     }
                 });
@@ -1976,7 +2521,7 @@ private Showcase lounge;
                         if(column>=0&&column<line.getChildCount())focus(column);
                     }else{
                         int dest=index+(k==KeyEvent.KEYCODE_DPAD_UP?-1:1);
-                        if(dest<0)playButton.requestFocus();
+                        if(dest<0){if(!detail)returnToTile=false;playButton.requestFocus();}
                         else if(dest<rows.size())rows.get(dest).focus(i%columns);
                     }
                     return true;
@@ -2003,13 +2548,16 @@ private Showcase lounge;
             }
             firstLoaded=low;lastLoaded=high;
             visible.clear();pictures.clear();
+            HashSet<String> nearby=new HashSet<>();
             for(int i=low;i<=high;i++){
                 FilmRow row=rows.get(i);row.mount();
                 for(int j=0;j<row.posters.size();j++){
                     Film title=row.titles.get(row.offset+j);
-                    visible.add(title);pictures.add(row.posters.get(j));
+                    nearby.add(title.key);visible.add(title);pictures.add(row.posters.get(j));
                 }
             }
+            // Retry evicted covers when returning to the row.
+            requested.retainAll(nearby);
             browser.removeCallbacks(fetchArt);browser.postDelayed(fetchArt,170);
         }
         void repaint(Film f){
@@ -2024,6 +2572,7 @@ private Showcase lounge;
                 if(covers.get(f.key)!=null||!requested.add(f.key))continue;
                 if(f.cover){
                     Hub source=hub;images.execute(()->{
+                        if(revision!=id)return;
                         Bitmap decoded=null;
                         try{
                             byte[] b=source.fetch("cinema/cover/"+f.source+"/"+f.id,null);
@@ -2139,11 +2688,12 @@ private Showcase lounge;
         TextView all=libraryHeader(!query.isEmpty()?"Search":new String[]{"Home","More","More","Folders","Movies","Series"}[filter],28);
         panel.addView(message);
         ArrayList<Film> list=new ArrayList<>();
-        for(Film f:library.all){
+        String[] terms=Library.MusicIndex.terms(query);
+        for(Film f:orderedVideos()){
             if(filter==5&&(!episode(f)||!seriesFilter.isEmpty()&&!seriesFilter.equalsIgnoreCase(season(f))))continue;
             if(filter==3&&!folder.equals(f.folder.isEmpty()?"Linked folder":f.folder))continue;
             if((filter==1&&f.position<=0)||(filter==2&&!f.saved))continue;
-            if((f.name+" "+f.folder).toLowerCase(Locale.ROOT).contains(query.toLowerCase(Locale.ROOT)))list.add(f);
+            if(terms.length==0||Library.MusicIndex.contains(Library.MusicIndex.fold(f.name+" "+f.folder+" "+f.note+" "+f.format),terms))list.add(f);
         }
         if(filter==5)list.sort(Comparator.comparing(this::season,String.CASE_INSENSITIVE_ORDER).thenComparingInt(this::number));
         String section=query.isEmpty()?new String[]{"All videos","Continue watching","Watchlist",folder,"All videos",seriesFilter.isEmpty()?"Series":seriesFilter}[filter]:"Results for "+query;
@@ -2158,7 +2708,7 @@ private Showcase lounge;
             retain="";
         }
         int width=getResources().getConfiguration().screenWidthDp;
-        int columns=width>=900?5:width>=760?4:3;
+        int columns=columnsFor(width);
         int tileHeight=Math.max(78,Math.min((browseHeight()-headerHeight()-stripHeight()-36)/3,(width-56-10*(columns-1))*10/(16*columns)));
         GridView g=new GridView(this);cards=g;g.setNumColumns(columns);
         g.setVerticalSpacing(dp(8));g.setHorizontalSpacing(dp(10));g.setPadding(0,dp(8),0,0);
@@ -2180,7 +2730,9 @@ private Showcase lounge;
                 art.setImageBitmap(cover);art.setScaleType(ImageView.ScaleType.CENTER_CROP);frame.addView(art);
                 if(cover==null&&film.cover&&loading.add(film.key)){
                     Hub source=hub;
+                    int generation=viewerGeneration;String token=source.token;
                     images.execute(()->{
+                        if(generation!=viewerGeneration||!token.equals(source.token))return;
                         Bitmap image=null;
                         try{
                             byte[] b=source.fetch("cinema/cover/"+film.source+"/"+film.id,null);
@@ -2192,7 +2744,7 @@ private Showcase lounge;
                             }
                         }catch(Exception ignoredFailure){}
                         Bitmap result=image;
-                        runOnUiThread(()->{if(source==hub){
+                        runOnUiThread(()->{if(source==hub&&generation==viewerGeneration&&token.equals(source.token)){
                             loading.remove(film.key);
                             if(result!=null){
                                 covers.put(film.key,result);
@@ -2240,8 +2792,8 @@ private Showcase lounge;
     }
     private void search(){
         layout(DETAIL,"Search videos");selected=null;
-        EditText input=field("Title or folder",query,false);
-        fields(button(row(),"Search",()->{query=input.getText().toString().trim();index=filter=0;grid();}),input);input.requestFocus();
+        EditText input=field("Title, folder, format or description",query,false);
+        fields(button(row(),"Search",()->{query=input.getText().toString().trim();index=filter=0;retain="";grid();}),input);input.requestFocus();
     }
     private ImageView poster;
     private String openKey(Hub h,Film film)throws Exception{
@@ -2701,10 +3253,11 @@ private Showcase lounge;
     private void openScreen(Hub h,Film film,String key,long size,int pos,boolean together,boolean compatible){
             page=PLAYER;revision++;
             player=new Screen(this,h,film,key,size,pos,tasks,(error,completed)->{
+                boolean canConvert=player!=null&&player.canConvert();
                 player=null;
                 menu=null;
-                if(error!=null&&!compatible&&!paused&&film.compatible&&film.source.equals("disk")){
-                    prepare(film,pos,together);return;
+                if(error!=null&&canConvert&&!compatible&&!paused&&film.compatible&&film.source.equals("disk")){
+                    prepare(film,film.position>0?film.position:pos,together);return;
                 }
                 if(completed&&error==null&&!paused&&auto())upNext();
                 else{details();if(error!=null)warn(error);}
@@ -2713,6 +3266,8 @@ private Showcase lounge;
             if(together){player.waitingForParty=true;queueMenu();resumeVideo=true;partyMenu();}
     }
     public void onBackPressed(){
+        if(page==PROFILES){returnFromProfiles();return;}
+        if(page==CONNECT&&adding){profiles();return;}
         if(page==WAIT){if(cancelWait!=null)cancelWait.run();return;}
         if(page==VERIFY||page==LOGIN){connect();return;}
         if(page==PREPARE){details();return;}
@@ -2786,5 +3341,10 @@ private Showcase lounge;
     public void onUserInteraction(){super.onUserInteraction();lastInput=SystemClock.elapsedRealtime();}
     protected void onPause(){if(lounge!=null)lounge.endTrailer();if(lounge!=null&&preview!=null)preview.close();if(page==PREPARE)details();browser.removeCallbacks(activityPulse);paused=true;pauseAudio();if(page==NEXT)details();if(page==CAST)endCast();if(pending!=null)cancelPhone();browser.removeCallbacks(poll);if(player!=null)player.finish(false);super.onPause();}
     protected void onResume(){super.onResume();paused=false;browser.postDelayed(activityPulse,10000);if(updates!=null)updates.resume();schedulePoll();if(lounge!=null)browser.postDelayed(lounge.fetchArt,300);browser.postDelayed(fillPosters,300);}
+    public void onTrimMemory(int level){
+        super.onTrimMemory(level);
+        if(level>=TRIM_MEMORY_UI_HIDDEN||level==TRIM_MEMORY_RUNNING_CRITICAL)covers.evictAll();
+        else if(level>=TRIM_MEMORY_RUNNING_LOW)covers.trimToSize(covers.maxSize()/2);
+    }
     protected void onDestroy(){if(browserDialog!=null)browserDialog.dismiss();stopAudio();if(preview!=null)preview.close();lounge=null;revision++;tasks.shutdown();images.shutdownNow();super.onDestroy();}
 }

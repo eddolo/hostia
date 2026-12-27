@@ -67,6 +67,11 @@ final class Hub {
             throw new Rejected("Could not load TLS 1.3. Check the TV app version and reinstall the signed update.");
         }
     }
+    // Login attempts share the already approved transport, never mutable credentials.
+    Hub(Hub verified){
+        origin=verified.origin;tunnel=verified.tunnel;tls=verified.tls;fingerprint=verified.fingerprint;
+    }
+    volatile boolean cookieReturned;
     Hub(String input)throws Exception {
         origin=address(input);
         tunnel=TemporaryLink.origin(origin)!=null;
@@ -116,7 +121,8 @@ final class Hub {
         HttpsURLConnection c=(HttpsURLConnection)new URL(origin+"/api/"+path).openConnection();
         if(!tunnel)c.setSSLSocketFactory(tls);
         c.setInstanceFollowRedirects(false);c.setUseCaches(false);
-        c.setConnectTimeout(7000);c.setReadTimeout(12000);
+        boolean shortPoll=path.startsWith("cast/view/")||path.startsWith("cast/input/");
+        c.setConnectTimeout(shortPoll?2000:7000);c.setReadTimeout(shortPoll?2000:12000);
         c.setRequestProperty("Origin",origin);
         c.setRequestProperty("X-Hostia-TV","1");
         c.setRequestProperty("Accept-Encoding","identity");
@@ -175,7 +181,7 @@ final class Hub {
             }
             if(!tunnel&&(path.equals("login")||path.equals("tv/poll"))){
                 String value=c.getHeaderField("Set-Cookie");
-                if(value!=null&&value.split(";")[0].matches("__Host-hostia-[0-9a-f]{24}=[0-9a-f]{64}"))cookie=value.split(";")[0];
+                if(value!=null&&value.split(";")[0].matches("__Host-hostia-[0-9a-f]{24}=[0-9a-f]{64}")){cookie=value.split(";")[0];cookieReturned=true;}
             }
             try(InputStream in=c.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){
                 byte[] buf=new byte[16384]; int n;
@@ -202,8 +208,7 @@ final class Hub {
                     if(dataClosed())return;
                     c.setRequestProperty("Range","bytes="+start+"-"+(end-1));
                     int status=c.getResponseCode();
-                    if(status!=206||!("bytes "+start+"-"+(end-1)+"/"+size).equals(c.getHeaderField("Content-Range")))
-                        throw new ReadAhead.InvalidRange();
+                    ReadAhead.checkRange(status,c.getHeaderField("Content-Range"),start,end,size);
                     try(DataInputStream in=new DataInputStream(c.getInputStream())){
                         sink.consume(in);
                     }
@@ -224,5 +229,6 @@ final class Hub {
         void tune(int ms){data.tune(ms);}
         void delayed(){data.delayed();}
         boolean waiting(){return data.waiting();}
+        ReadAhead buffer(){return data;}
     }
 }

@@ -4,7 +4,7 @@ Self-host a personal media library, files and backups on Windows, Linux, Docker 
 
 **[Mac preview downloads and setup](https://eddolo.github.io/hostia/#mac)** · macOS 15 or later on Apple silicon or Intel. Move Hostia to Applications and launch it. The menu bar controls the hub and opens the browser dashboard. This preview lacks Apple notarization and database encryption. Use test data. [Illustrated Mac guide](https://eddolo.github.io/hostia/guide.html#mac).
 
-**Personal edition · Published hub 2.0.4 · TV 0.2.2 · Cast Remote 0.2.1**
+**Personal edition · Published hub 2.0.4 · TV 0.9.0 preview · Cast Remote 0.2.1**
 
 **Check your version** — The badge beside Hostia and the dashboard footer show the full version, including the patch number. On a narrow screen, look in the footer. While disconnected, both show the dashboard build.
 
@@ -116,7 +116,9 @@ In the Windows desktop app or a browser on the hub PC, choose Stay signed in on 
 
 Instant access is the default for Viewer invitations in Browser pairing. Opening the QR or private link signs in the first browser as that Viewer. The link expires after five minutes or one use. Choose Password required for manual codes, Members and two-step accounts. Existing manual pairing and TV approval remain separate.
 
-## Hostia TV 0.2.2
+## Hostia TV 0.9.0 preview
+
+Update in place through **More → Updates**. Switch viewer profiles, change grid size or sorting and check hub response time in More. During a video, press Menu for the seek timeline or Up for read speed, buffered data and retries. Music groups tagged albums by artist and remembers your place when you return. The TV app remains a preview until [physical device qualification](tests/TV-QUALIFICATION.md) passes.
 
 Home scrolls continuously from Continue watching into All videos. Look for the mint H formed by two upright drives. TV Music keeps playback in the right column. Choose Queue to see the play order. Select the list-plus icon to play a song next or add it to a playlist.
 

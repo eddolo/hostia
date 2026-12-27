@@ -1,5 +1,13 @@
 # Release history
 
+## TV 0.9.0 preview
+
+- Keep separate profiles for up to eight viewers or hubs. Update in place to keep a valid remembered viewer. Temporary links remain session-only.
+- Home remembers the selected tile, adds newly seen videos and offers grid sizes and sorting. Music remembers the highlighted track and action, with multi-word search across tags and folders.
+- Press Menu to scrub a video. Up shows recent read speed and retries. Short read interruptions retry and overlapping subtitle cues stay visible.
+- Cast handles sound separately from picture decoding, limits queued input and lets the pointer scroll at the edges.
+- This preview targets Android-based Fire TV and Android TV. See the [hardware checklist](tests/TV-QUALIFICATION.md) for outstanding tests. The hub remains at 2.0.4.
+
 ## 2.0.4
 
 - The dashboard badge and footer now show the same full version before and after sign-in. While disconnected, they show the dashboard build. TV remains at 0.2.2.

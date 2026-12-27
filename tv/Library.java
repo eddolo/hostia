@@ -14,16 +14,170 @@ final class Library {
         Film(JSONObject data,String src,String group)throws Exception{
             String file=data.getString("name");
             JSONObject tags=data.optJSONObject("tags");
-            artist=tags==null?"":tags.optString("artist","");
-            record=tags==null?"":tags.optString("album","");
-            genre=tags==null?"":tags.optString("genre","");
+            artist=tag(tags,"artist");
+            record=tag(tags,"album");
+            genre=tag(tags,"genre");
             format=file.substring(file.lastIndexOf('.')+1).toUpperCase(Locale.ROOT);
             name=file.substring(0,file.lastIndexOf('.')).replace('_',' ').replace('.',' ');
             id=data.getLong("id");size=data.getLong("size");
             compatible=data.optBoolean("compatible");cover=data.optBoolean("cover");source=src;folder=group;key=source+id;
             note=data.isNull("description")?"":data.optString("description","");
         }
+        private static String tag(JSONObject tags,String key){
+            if(tags==null||!(tags.opt(key) instanceof String))return "";
+            return tags.optString(key).trim().replaceAll("\\s+"," ");
+        }
         JSONObject json()throws Exception{return new JSONObject().put("source",source).put("id",id);}
+    }
+
+    // Built on the library worker. Buckets contain the same Film instances as
+    // the playlist and watchlist, never extra copies of tracks or their likes.
+    static final class MusicIndex {
+        static final int FOLDERS=0,ARTISTS=1,ALBUMS=2,GENRES=3,PLAYLISTS=4;
+        static String clean(String path){
+            int split=Math.max(path.lastIndexOf('/'),path.lastIndexOf('\\'));
+            return path.substring(split+1).replace('_',' ');
+        }
+        static String origin(String path){
+            int cut=Math.max(path.lastIndexOf('/'),path.lastIndexOf('\\'));
+            if(cut<0)return "Music";
+            String parent=path.substring(0,cut).replace('\\','/').replace('_',' ');
+            return parent.startsWith("Music/")?parent.substring(6):parent;
+        }
+        static String fold(String text){
+            String lower=text.replace('_',' ').toLowerCase(Locale.ROOT);
+            String result=java.text.Normalizer.normalize(lower,java.text.Normalizer.Form.NFD);
+            StringBuilder plain=new StringBuilder(result.length());
+            for(int i=0;i<result.length();i++){
+                char c=result.charAt(i);
+                if(Character.getType(c)!=Character.NON_SPACING_MARK)plain.append(c);
+            }
+            return plain.toString();
+        }
+        static final class Group {
+            final String key,title,detail,search;
+            final List<Film> tracks=new ArrayList<>();
+            Film cover;
+            Group(String key,String title,String detail){
+                this.key=key;this.title=title;this.detail=detail;search=fold(title+" "+detail);
+            }
+        }
+        private final List<Map<String,Group>> groups=new ArrayList<>();
+        private final List<List<String>> ordered=new ArrayList<>();
+        private final Map<String,String> search=new HashMap<>();
+        private final Map<String,Group> records=new HashMap<>();
+        private Group add(int mode,String key,String title,String detail,Film song){
+            Group group=groups.get(mode).computeIfAbsent(key,k->new Group(k,title,detail));
+            group.tracks.add(song);
+            if(group.cover==null&&song.cover)group.cover=song;
+            return group;
+        }
+        MusicIndex(List<Film> songs){
+            for(int m=0;m<PLAYLISTS;m++)groups.add(new HashMap<>());
+            for(Film song:songs){
+                String path=song.folder.isEmpty()?"Music":song.folder;
+                String artist=song.artist.toLowerCase(Locale.ROOT);
+                String record=song.record.toLowerCase(Locale.ROOT);
+                String genre=song.genre.toLowerCase(Locale.ROOT);
+                String folder=clean(path),parent=origin(path);
+                add(FOLDERS,path,folder,parent,song);
+                add(ARTISTS,artist.isEmpty()?"?":"+"+artist,artist.isEmpty()?"Unknown artist":song.artist,"Artists",song);
+                // Folder paths stay case-sensitive. A folder is a fallback, never an invented tag.
+                Group album=record.isEmpty()
+                    ?add(ALBUMS,"?"+path,folder,"Folder · "+parent,song)
+                    :add(ALBUMS,"+"+record+"\n"+(artist.isEmpty()?"?"+path:"+"+artist),song.record,
+                        artist.isEmpty()?"Folder · "+folder:song.artist,song);
+                records.put(song.key,album);
+                add(GENRES,genre.isEmpty()?"?":"+"+genre,genre.isEmpty()?"Unknown genre":song.genre,"Genres",song);
+                search.put(song.key,fold(song.name+" "+path+" "+song.artist+" "+song.record+" "+song.genre));
+            }
+            for(Map<String,Group> map:groups){
+                List<Group> sorted=new ArrayList<>(map.values());
+                sorted.sort((a,b)->{
+                    int order=compareNames(a.search,b.search);
+                    return order==0?a.key.compareTo(b.key):order;
+                });
+                List<String> keys=new ArrayList<>(sorted.size());
+                for(Group group:sorted)keys.add(group.key);
+                ordered.add(Collections.unmodifiableList(keys));
+            }
+        }
+        List<String> keys(int mode){return ordered.get(mode);}
+        Group group(int mode,String key){return groups.get(mode).get(key);}
+        Group album(Film song){return records.get(song.key);}
+        // Session-only, bounded by collection rather than by the size of the library.
+        static final class Place {
+            String key="";
+            int index,column,y,first;
+        }
+        // Keep the neighbouring rows on screen when crossing a window boundary.
+        static final int ROWS=40;
+        static int window(int target,int size,int first){
+            int last=Math.max(0,size-ROWS);
+            first=Math.max(0,Math.min(last,first));
+            if(target<first)return Math.max(0,target-ROWS/2+1);
+            if(target>=first+ROWS)return Math.min(last,target-ROWS/2);
+            return first;
+        }
+        private final LinkedHashMap<String,Place> positions=new LinkedHashMap<>(32,.75f,true);
+        Place place(int mode,String collection,boolean liked,String query){
+            String id=(liked?"liked":collection.isEmpty()?"all":mode+":"+collection)+"\0"+query;
+            Place place=positions.computeIfAbsent(id,ignored->new Place());
+            if(positions.size()>32)positions.remove(positions.keySet().iterator().next());
+            return place;
+        }
+        void restore(MusicIndex previous){positions.putAll(previous.positions);}
+        static int locate(List<Film> tracks,String key,int fallback){
+            if(!key.isEmpty())for(int i=0;i<tracks.size();i++)if(tracks.get(i).key.equals(key))return i;
+            return Math.max(0,Math.min(fallback,tracks.size()-1));
+        }
+        // Replace stale metadata and remove unavailable tracks. Never start a
+        // different song automatically when the current track was withdrawn.
+        static int reconcile(List<Film> queue,int cursor,List<Film> songs){
+            if(queue.isEmpty())return 0;
+            Map<String,Film> fresh=new HashMap<>();
+            for(Film song:songs)fresh.put(song.key,song);
+            int playing=-1,kept=0;
+            for(int i=0;i<queue.size();i++){
+                Film song=fresh.get(queue.get(i).key);
+                if(song==null)continue;
+                if(i==cursor)playing=kept;
+                queue.set(kept++,song);
+            }
+            queue.subList(playing<0?0:kept,queue.size()).clear();
+            return playing;
+        }
+        static boolean contains(String text,String[] terms){
+            for(String term:terms)if(!text.contains(term))return false;
+            return true;
+        }
+        boolean matches(Film song,String[] terms){
+            return terms.length==0||contains(search.get(song.key),terms);
+        }
+        static String[] terms(String query){
+            return query.trim().isEmpty()?new String[0]:fold(query.trim()).split("\\s+");
+        }
+        // Compare numeric runs without parsing into a fixed-size integer.
+        static int compareNames(String a,String b){
+            int i=0,j=0;
+            while(i<a.length()&&j<b.length()){
+                char x=a.charAt(i),y=b.charAt(j);
+                if(x>='0'&&x<='9'&&y>='0'&&y<='9'){
+                    int p=i,q=j;
+                    while(i<a.length()&&a.charAt(i)>='0'&&a.charAt(i)<='9')i++;
+                    while(j<b.length()&&b.charAt(j)>='0'&&b.charAt(j)<='9')j++;
+                    while(p<i-1&&a.charAt(p)=='0')p++;
+                    while(q<j-1&&b.charAt(q)=='0')q++;
+                    if(i-p!=j-q)return (i-p)-(j-q);
+                    while(p<i){int d=a.charAt(p++)-b.charAt(q++);if(d!=0)return d;}
+                }else{
+                    int d=Character.toLowerCase(x)-Character.toLowerCase(y);
+                    if(d!=0)return d;
+                    i++;j++;
+                }
+            }
+            return (a.length()-i)-(b.length()-j);
+        }
     }
     static String openKey(Hub hub,Film film)throws Exception{
         String key=(String)new JSONTokener(hub.api("cinema",film.json())).nextValue();
@@ -143,6 +297,7 @@ final class Library {
         }
     }
     final String disk;
+    final MusicIndex music;
     Library(Hub hub)throws Exception{
         this(hub,hub.get("cinema/media?refresh=true").getJSONArray("items"));
     }
@@ -165,7 +320,8 @@ final class Library {
             }
             playlists.put(key,order);
         }
-        songs.sort((a,b)->a.name.compareToIgnoreCase(b.name));
+        songs.sort((a,b)->MusicIndex.compareNames(a.name,b.name));
+        music=new MusicIndex(songs);
         JSONArray saved=new JSONArray(hub.api("cinema/watchlist",null));
         for(int i=0;i<saved.length();i++){
             Film f=byKey.get(saved.getString(i));if(f!=null)f.saved=true;

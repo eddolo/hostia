@@ -13,12 +13,19 @@ flags=getattr(sp,'CREATE_NO_WINDOW',0)
 def adb(*args):
     return sp.check_output(['adb','-s',serial,*args],timeout=20,creationflags=flags).decode().strip()
 def ui():
-    for _ in range(4):
+    # Android 9 may return a null root while an activity or input method
+    # is changing. Only inspect a fresh dump, never a stale XML file.
+    for attempt in range(9):
         result=adb('shell','uiautomator','dump','/sdcard/hostia-test.xml')
         if 'dumped to' in result:
-            return ET.fromstring(adb('shell','cat','/sdcard/hostia-test.xml'))
-        time.sleep(.3)
-    raise AssertionError('No current UI tree')
+            try:
+                root=ET.fromstring(adb('shell','cat','/sdcard/hostia-test.xml'))
+                if root.find('.//node') is not None:
+                    return root
+            except ET.ParseError:
+                pass
+        time.sleep(min(1,.25*(attempt+1)))
+    raise AssertionError('No current UI tree after nine fresh dumps')
 def expect(label):
     for _ in range(5):
         tree=ui()
@@ -45,6 +52,59 @@ def api(path,data=None,token=''):
         return json.loads(r.read() or b'null')
     finally:
         c.close()
+
+def check_recovery(owner):
+    # Only disconnect the disposable emulator's forwarding rule. Never touch
+    # the PC's adapters or any other device's network settings.
+    def same_viewer():
+        device,=[row for row in api('devices',token=owner) if row['user']=='reader' and row['sessions']==1]
+        assert not api('tv/requests',token=owner)['rows']
+        return device['id']
+    before=same_viewer()
+    tap('More')
+    tap('Switch profile')
+    tap('Add profile')
+    expect('Saved profiles')
+    key(4)
+    tree,_=expect('Add profile')
+    saved=next(n.get('text') for n in tree.iter('node') if n.get('text','').startswith('reader '))
+    tap(saved)
+    expect('Alpine')
+    assert same_viewer()==before
+    # Use the D-pad to move into the second cover and return from Details.
+    key(20)
+    key(22)
+    key(23)
+    expect('Playback settings')
+    key(4)
+    def current_tile():
+        tree=ui()
+        tile=next(n for n in tree.iter('node') if n.get('focused')=='true')
+        return [n.get('text') for n in tile.iter('node') if n.get('text')]
+    assert 'Harbour' in current_tile()
+    key(26)
+    time.sleep(1)
+    key(224)
+    adb('shell','wm','dismiss-keyguard')
+    expect('Harbour')
+    assert 'Harbour' in current_tile()
+    key(21)
+    key(19)
+    adb('reverse','--remove','tcp:47832')
+    try:
+        adb('shell','am','force-stop','local.hostia.tv')
+        adb('shell','am','start','-W','-n','local.hostia.tv/.Cinema')
+        expect('Saved profiles')
+    finally:
+        adb('reverse','--no-rebind','tcp:47832','tcp:47832')
+    expect('Alpine')
+    assert same_viewer()==before
+    tap('More')
+    tap('Connection check')
+    expect('Check again')
+    tap('Done')
+    tap('Back to Home')
+    print('Profile switching, return focus, emulator sleep, lost hub and reconnect passed',flush=True)
 
 def test():
     owner=api('login',dict(user='owner',password='dummy-test-pass'))['token']
@@ -73,6 +133,8 @@ def test():
     api('tv/requests',dict(**req,action='approve',user='reader',hour=False),owner)
     expect('Music')
     print('Verified fingerprint, matching request and approval to Home in %.1fs'%(time.monotonic()-start),flush=True)
+    if os.getenv('HOSTIA_TV_RECOVERY'):
+        check_recovery(owner)
     if not os.getenv('HOSTIA_VIDEO_ONLY'):
         check_music(reader)
     expect('Alpine')
@@ -81,6 +143,16 @@ def test():
     key(85)
     tree,_=expect('Paused')
     assert any(n.get('text')=='Portrait sample cue' for n in tree.iter('node'))
+    key(82)
+    key(22)
+    assert any(n.get('text','').startswith('Timeline') for n in ui().iter('node'))
+    key(4)
+    key(19)
+    expect('Paused')
+    key(82)
+    key(22)
+    key(23)
+    expect('Paused')
     key(22)
     time.sleep(1)
     tree,_=expect('Paused')
@@ -191,7 +263,7 @@ def check_music(reader):
         return 60*m+s
     before=elapsed(tree)
     assert before>0
-    expect('North  ·  Journey')
+    assert any(n.get('text')=='North  ·  Journey' for n in tree.iter('node'))
     key(82)
     assert expect('Seek in song')[1].get('focused')=='true'
     key(22)

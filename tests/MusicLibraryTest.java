@@ -94,6 +94,86 @@ public class MusicLibraryTest {
         hub.verify("open");
         System.out.println("TV resume boundaries, completion, key ordering and single-title removal passed");
     }
+    static JSONObject song(long id,String name,String folder,String artist,String album,String genre)throws Exception{
+        JSONObject tags=new JSONObject().put("artist",artist).put("album",album).put("genre",genre);
+        return new JSONObject().put("id",id).put("name",name+".mp3").put("folder",folder)
+            .put("size",1234).put("tags",tags);
+    }
+    static void shelves()throws Exception{
+        JSONArray items=new JSONArray()
+            .put(song(101,"10_Night","Music/One/Shared","North","Voyage","Jazz"))
+            .put(song(102,"2_Matin","Music/One/Shared"," NORTH ","VOYAGE","jazz").put("cover",true))
+            .put(song(103,"1_Sun","Music/Two/Shared","South","Voyage","Rock"))
+            .put(song(104,"3_Étoile","Music/Places/Cloud_City","Hôtel","Paris","Jazz"))
+            .put(song(105,"No tags","Music/Places/Unknown","","",""))
+            .put(song(106,"Missing","Music/Places/Other",null,null,null))
+            .put(song(107,"Uncredited","Music/Three/Anonymous","","Voyage","Rock"))
+            .put(song(108,"Uncredited","Music/Four/Anonymous","","Voyage","Rock"));
+        Library l=new Library(new Hub(),items);
+        Library.MusicIndex index=l.music;
+        if(index.keys(0).size()!=7||index.keys(1).size()!=4||index.keys(2).size()!=7||index.keys(3).size()!=3)
+            throw new AssertionError("Colliding folder names, incomplete tags or duplicate albums");
+        if(!"One".equals(index.group(0,"Music/One/Shared").detail)||
+            !"Two".equals(index.group(0,"Music/Two/Shared").detail))
+            throw new AssertionError("Folders missing parents");
+        Library.Film second=l.songs.get(1),third=l.songs.get(2);
+        Library.MusicIndex.Group record=index.album(second);
+        if(second.id!=102||record.tracks.size()!=2||record.tracks.get(1).id!=101||record.cover!=second)
+            throw new AssertionError("Album artist, numeric ordering or artwork");
+        if(index.album(l.songs.get(0))==record||!index.album(l.songs.get(4)).detail.startsWith("Folder · "))
+            throw new AssertionError("Album names are not unique and folder fallback must be labeled");
+        if(!index.matches(third,Library.MusicIndex.terms("PARIS etoile  cloud Hotel"))||
+            index.matches(third,Library.MusicIndex.terms("Jazz North")))
+            throw new AssertionError("Accent-insensitive, multi-field search");
+        if(Library.MusicIndex.compareNames("2","00002")!=0||
+            Library.MusicIndex.compareNames("3 Way","10 Way")>=0||
+            Library.MusicIndex.compareNames("10000000000000000000000","9999999999999999999999")<=0)
+            throw new AssertionError("Numeric ordering");
+        Library.MusicIndex.Place p=index.place(2,record.key,false,"");
+        p.index=1;p.column=3;p.y=222;p.key=record.tracks.get(1).key;
+        Library.MusicIndex fresh=new Library(new Hub(),items).music;
+        if(!fresh.place(2,record.key,false,"").key.isEmpty())throw new AssertionError("Position leaked across libraries");
+        fresh.restore(index);
+        Library.MusicIndex.Place restored=fresh.place(2,record.key,false,"");
+        if(!restored.key.equals("disk101")||restored.y!=222||restored.column!=3||
+                fresh.place(2,record.key,false,"Jazz")==restored||
+                Library.MusicIndex.locate(l.songs,restored.key,1)!=3||
+                Library.MusicIndex.locate(record.tracks,"missing",99)!=1)
+            throw new AssertionError("Wrong track, action or fallback after refresh");
+        List<Library.Film> queue=new ArrayList<>(Arrays.asList(third,second,third,second));
+        Library.Film updated=fresh.album(second).tracks.get(0);
+        if(Library.MusicIndex.reconcile(queue,3,Collections.singletonList(updated))!=1||
+           queue.size()!=2||queue.get(0)!=updated||queue.get(1)!=updated)
+            throw new AssertionError("Queue order or current slot after refresh");
+        if(Library.MusicIndex.reconcile(queue,1,Collections.singletonList(third))!=-1||!queue.isEmpty())
+            throw new AssertionError("Removed current song still queued");
+        System.out.println("TV album, genre, artist, folder identity, cover, search and focus anchors passed");
+    }
+    static void largeLibrary()throws Exception{
+        JSONArray many=new JSONArray();
+        for(int i=4095;i>=0;i--){
+            int album=i/8;
+            many.put(song(8000+i,"Track "+i,"Music/Artist "+album+"/Record "+album,
+                "Artist "+album,"Record "+album,"Genre "+(album%4)));
+        }
+        Library l=new Library(new Hub(),many);
+        Library.MusicIndex index=l.music;
+        if(l.songs.size()!=4096||index.keys(0).size()!=512||index.keys(1).size()!=512||
+            index.keys(2).size()!=512||index.keys(3).size()!=4||l.songs.get(4095).id!=12095||
+            index.album(l.songs.get(4095)).tracks.get(7)!=l.songs.get(4095))
+            throw new AssertionError("Large library index lost tracks");
+        int first=0;
+        for(int step=0;step<8192;step++){
+            int target=step<4096?step:8191-step;
+            int start=Library.MusicIndex.window(target,4096,first);
+            if(target<start||target>=start+40||start<0||start>4056||Math.abs(first-start)>20)
+                throw new AssertionError("Unexpected track window around "+target);
+            first=start;
+        }
+        if(first!=0||Library.MusicIndex.window(40,41,0)!=1||Library.MusicIndex.window(2,3,1000)!=0)
+            throw new AssertionError("Last row and short list after refresh");
+        System.out.println("TV 4096-track library, 512 album and folder groups passed");
+    }
     public static void main(String[] args)throws Exception{
         JSONArray media=new JSONArray();
         media.put(new JSONObject().put("id",4).put("name","Air.wav").put("size",100));
@@ -114,5 +194,7 @@ public class MusicLibraryTest {
             throw new AssertionError("Expected saved order, skipping missing files and preserving likes");
         System.out.println("TV playlist identity, order, missing songs, 52-bit IDs and likes passed");
         history(l);
+        shelves();
+        largeLibrary();
     }
 }

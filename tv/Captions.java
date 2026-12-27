@@ -15,6 +15,7 @@ final class Captions {
         Track(String name,String path){this.name=name;this.path=path;}
     }
     private static final Pattern TIME=Pattern.compile("(?:(\\d{1,3}):)?([0-5]\\d):([0-5]\\d)[.,](\\d{3})");
+    private static final Pattern INTERVAL=Pattern.compile("(\\S+?)\\s*-->\\s*(\\S+)(?:\\s+.*)?");
     private static final Pattern TAG=Pattern.compile("<[^<>\\n]*>");
     private static long ms(String value){
         Matcher m=TIME.matcher(value);
@@ -23,7 +24,7 @@ final class Captions {
             +Long.parseLong(m.group(2))*60000+Long.parseLong(m.group(3))*1000+Long.parseLong(m.group(4));
     }
     private static final class Cue {
-        long start,end;
+        long start,end,lastEnd;
         String text;
     }
     private final ArrayList<Cue> list=new ArrayList<>();
@@ -34,31 +35,53 @@ final class Captions {
         for(String block:text.split("\n[ \\t]*\n")){
             if(block.length()>4608)continue;
             String[] lines=block.trim().split("\n",3);
+            if(lines[0].equals("NOTE")||lines[0].startsWith("NOTE ")||lines[0].startsWith("NOTE\t")
+                    ||lines[0].equals("STYLE")||lines[0].equals("REGION"))continue;
             int i=lines[0].contains("-->")?0:1;
             if(lines.length<=i+1)continue;
-            String[] timing=lines[i].trim().split("\\s+",4);
-            if(timing.length<3||!timing[1].equals("-->"))continue;
+            Matcher timing=INTERVAL.matcher(lines[i].trim());
+            if(!timing.matches())continue;
             Cue cue=new Cue();
-            cue.start=ms(timing[0]);cue.end=ms(timing[2]);
+            cue.start=ms(timing.group(1));cue.end=ms(timing.group(2));
             if(cue.start<0||cue.end<=cue.start)continue;
             String value=lines[i+1]+(i==0&&lines.length==3?"\n"+lines[2]:"");
-            cue.text=TAG.matcher(value).replaceAll("").trim();
+            // Render plain text once. Decoding after stripping formatting
+            // preserves escaped dialogue like "x &lt; y" without rendering HTML.
+            cue.text=TAG.matcher(value).replaceAll("").replace("&lt;","<").replace("&gt;",">")
+                .replace("&quot;","\"").replace("&#39;","'").replace("&apos;","'")
+                .replace("&nbsp;"," ").replace("&amp;","&").trim();
             if(cue.text.isEmpty()||cue.text.length()>4096)continue;
             list.add(cue);
             if(list.size()>10000)throw new IOException();
         }
         if(list.isEmpty())throw new IOException();
         list.sort(Comparator.comparingLong(c->c.start));
+        long max=0;
+        for(Cue c:list)c.lastEnd=max=Math.max(max,c.end);
     }
+    private long validFrom,validUntil;
+    private String active="";
     String at(int time){
+        if(time>=validFrom&&time<validUntil)return active;
         int l=0,r=list.size();
         while(l<r){
             int mid=(l+r)>>>1;
             if(list.get(mid).start<=time)l=mid+1;else r=mid;
         }
-        if(l==0)return "";
-        Cue cue=list.get(l-1);
-        return time<cue.end?cue.text:"";
+        validFrom=time;
+        validUntil=l<list.size()?list.get(l).start:Long.MAX_VALUE;
+        // A short overlapping cue must not hide a still-active longer one.
+        // Cache only to the next change and invalidate on a backwards seek.
+        active="";
+        for(int i=l-1,count=0;i>=0&&count<4;i--){
+            Cue cue=list.get(i);
+            if(cue.lastEnd<=time)break;
+            if(cue.end<=time)continue;
+            validUntil=Math.min(validUntil,cue.end);
+            active=active.isEmpty()?cue.text:cue.text+"\n"+active;
+            count++;
+        }
+        return active;
     }
     // Separate platform HTTPS connection. Never reuse hub headers, cookies or TLS settings.
     static byte[] download(String url)throws IOException{

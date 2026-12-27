@@ -3,8 +3,10 @@
 python tools/verify-release.py
 python tools/verify-release.py --guide dist/Hostia-Guide.html --packages PATH
 python tools/verify-release.py --packages PATH --pages docs
+python tools/verify-release.py --packages PATH --tv-packages TV_PATH --pages docs
 
 PATH holds both sets of downloads, flat or in hub/ and mac/ subdirectories.
+For a TV-only update TV_PATH contains the signed APK, .sha256 and TV guide.
 Use --pages after generating the update feed. APK verification requires Java
 and Android SDK build-tools 35.0.1, or an explicit --build-tools directory.
 """
@@ -80,7 +82,9 @@ def sources(v, tv):
     check(f'const dashboardVersion="{v}"' in text("web/app.tsx"), "Dashboard version")
     check(f"Hostia {v}" in text("android/Home.java"), "Android footer")
     check(re.search(r"(?m)^\s*image:\s*hostia-hub:" + re.escape(v) + r"\s*$", text("compose.yaml")), "Compose image")
-    ids = [manifest("android", "local.hostia.hub", v, 203), manifest("tv", "local.hostia.tv", tv, 25)]
+    ids = [manifest("android", "local.hostia.hub", v, 203), manifest("tv", "local.hostia.tv", tv, 25 if tv == RETAINED_TV[1] else 26)]
+    if tv == "0.9.0":
+        check(ids[1][2] == "27", "TV preview 0.9.0 must use versionCode 27")
     if tv == RETAINED_TV[1]:
         check(ids[1] == RETAINED_TV, "Retained TV 0.2.2 must use versionCode 26")
     check(SIGNER in text("tools/MOBILE-BUILD.md"), "Android signing identity documentation")
@@ -202,8 +206,12 @@ def layout(v, tv):
     return hub, mac, extras, f"Hostia-checksums-v{v.replace('.', '')}.txt"
 
 
-def packages(directory, tools, ids, guide, v, tv):
-    hub, mac, extras, sums = layout(v, tv)
+def packages(directory, tools, ids, guide, v, tv, tv_packages=None):
+    # TV has an independent rollout. Verify the original signed hub downloads
+    # with their original guide and checksums, then verify the newer TV set.
+    if tv_packages:
+        check(v == "2.0.4", "Review the baseline before a new hub rollout")
+    hub, mac, extras, sums = layout(v, RETAINED_TV[1] if tv_packages else tv)
     h, m = (directory / "hub", directory / "mac") if (directory / "hub").is_dir() else (directory, directory)
     paths = {name: h / name for name in [*hub.values(), *extras]}
     mac_guide = m / f"Hostia-Guide-{v}-Mac.html"
@@ -216,8 +224,12 @@ def packages(directory, tools, ids, guide, v, tv):
     checksum(h / extras[1], {hub["setup"]: hashes[hub["setup"]]})
     checksum(h / extras[3], {extras[2]: hashes[extras[2]]})
     standalone = (h / extras[0]).read_bytes()
-    guide_check(standalone, v)
-    check(standalone == mac_guide.read_bytes() and (guide is None or standalone == guide), "Standalone guide mismatch")
+    if tv_packages:
+        check(digest(h / extras[0]) == "c5a06b5a3a4cc0fd0726abca4687bd8eb76690422fdbd3d1d1d7d95d2cf827ee", "Original hub guide mismatch")
+    else:
+        guide_check(standalone, v)
+        check(guide is None or standalone == guide, "Standalone guide mismatch")
+    check(standalone == mac_guide.read_bytes(), "Mac guide mismatch")
     files = {k: h / n for k, n in hub.items()} | {k: m / n for k, n in mac.items()}
     archives(files, v, standalone)
     for name, prefix, folder in [(extras[4], "Cast-Remote", "cast-remote"), (extras[5], "Hostia-Browser-Input", "browser-input")]:
@@ -228,6 +240,15 @@ def packages(directory, tools, ids, guide, v, tv):
             if folder == "browser-input":
                 check(z.read(prefix + "/Guide.html") == (h / extras[6]).read_bytes(), "Browser Input guide mismatch")
     android(files["android"], tools, ids[0], standalone)
+    if tv_packages:
+        android(h / extras[2], tools, RETAINED_TV, standalone, tv=True)
+        tv_guide = (tv_packages / f"Hostia-TV-Guide-{tv}.html").read_bytes()
+        guide_check(tv_guide, v)
+        check(guide is None or tv_guide == guide, "TV standalone guide mismatch")
+        apk = tv_packages / f"Hostia-TV-{tv}.apk"
+        checksum(apk.with_suffix(".sha256"), {apk.name: digest(apk)})
+        android(apk, tools, ids[1], tv_guide, tv=True)
+        return files, digest(apk)
     android(h / extras[2], tools, ids[1], standalone, tv=True)
     return files, hashes[extras[2]]
 
@@ -250,6 +271,11 @@ def pages(directory, v, tv, files, tv_hash, identity, tools):
         if identity != RETAINED_TV:
             guide_check(embedded, v)
         android(directory / "tv.apk", tools, identity, embedded, tv=True)
+    if identity != RETAINED_TV:
+        offline = (directory / "Hostia-Guide.html").read_bytes()
+        guide_check(offline, v)
+        with zipfile.ZipFile(directory / "tv.apk") as z:
+            check(z.read("assets/Hostia-Guide.html") == offline, "Offline and TV guides differ")
     guide = (directory / "guide.html").read_text(encoding="utf-8")
     check(DOWNLOAD + f"v{v}/" + extras[0] in links(guide, SITE), "Hosted guide download")
     check(f"<title>Hostia {v} " in guide and text("guide/content.html").split("</h1>", 1)[-1] in guide,
@@ -280,9 +306,10 @@ def page_links(directory, v, tv):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--version", default="2.0.4")
-    parser.add_argument("--tv", default="0.2.2")
+    parser.add_argument("--tv", default="0.9.0")
     parser.add_argument("--guide", type=Path, help="Optional build output to check against reviewed source and downloads")
     parser.add_argument("--packages", type=Path, help="Directory containing the downloaded or staged package set")
+    parser.add_argument("--tv-packages", type=Path, help="Standalone TV release alongside the original 2.0.4 --packages")
     parser.add_argument("--pages", type=Path, help="Directory with final Pages files, e.g. docs")
     sdk = os.getenv("ANDROID_HOME") or os.getenv("ANDROID_SDK_ROOT") or Path(os.getenv("LOCALAPPDATA", "")) / "Android/Sdk"
     parser.add_argument("--build-tools", type=Path, default=Path(sdk) / "build-tools/35.0.1")
@@ -297,8 +324,9 @@ def main():
         guide_check(guide, v)
         print("Compiled standalone guide checked")
     files, tv_hash = {}, None
+    check(not args.tv_packages or args.packages, "--tv-packages needs --packages")
     if args.packages:
-        files, tv_hash = packages(args.packages, args.build_tools, ids, guide, v, tv)
+        files, tv_hash = packages(args.packages, args.build_tools, ids, guide, v, tv, args.tv_packages)
         print("Package contents, checksum lists and Android signatures checked")
     else:
         print("Package and signing checks skipped")
