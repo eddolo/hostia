@@ -29,6 +29,8 @@ Hostia focuses on built-in apps. There is no third-party app platform or promise
 - Personal Music playlists passed on the isolated Windows package at 1280 and 390 px, including create, add, reorder, playback, remove, rename and delete. The phone queue obscured playlist tiles after Stop in the first run. After the fix both widths passed. Linked-folder tests covered restart, lost access, account separation and conflicting edits. The TLS pairing fixture verified a paired viewer could read and save its lists, then got HTTP 403 after revocation.
 - Android 35 build tools compiled and dexed the TV client. MusicLibraryTest ran on JDK 17 with the Android JSON library and checked duplicate names, list order, missing tracks, large track IDs and likes. Physical TV navigation and audio playback still need testing.
 
+- Subtitle refresh passed with generated WebM videos at 1280 and 390 px on the isolated Windows package. Added a UTF-8 sidecar after playback began, selected it, read an active cue, checked unchanged stream URL and advancing playback, then turned it off. The hub rejected other folders, unrelated titles, ambiguous years and unauthorised requests. Android compilation and JVM track association checks passed. TV menu focus and rendering need a device test.
+
 ## Later milestones
 
 - **1.3** Improve Cinema and Music metadata, subtitles, playlists, Cast controls and playback on real TVs.

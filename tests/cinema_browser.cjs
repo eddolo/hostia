@@ -20,6 +20,9 @@ async function run(){
  ff('-f','lavfi','-i','testsrc2=size=180x320:rate=12:duration=36','-c:v','libx264','-preset','ultrafast',first+'.mp4');
  fs.copyFileSync(path.join(library,first+'.mp4'),path.join(library,second+'.mp4'));
  ff('-f','lavfi','-i','testsrc2=size=320x180:rate=12:duration=14','-c:v','mpeg4','Legacy.avi');
+ if(process.argv.includes('--captions-only')){
+  for(const n of [1280,390])ff('-f','lavfi','-i','testsrc2=size=320x180:rate=8:duration=45','-c:v','libvpx','-deadline','realtime','Coast '+n+' (1996).webm');
+ }
  const original=fs.readFileSync(path.join(library,'Legacy.avi'));
  ff('-f','lavfi','-i','anullsrc=r=16000:cl=mono','-t','24','Music/Test/Alpha.wav');
  for(const name of ['Bravo','Charlie'])fs.copyFileSync(path.join(music,'Alpha.wav'),path.join(music,name+'.wav'));
@@ -84,6 +87,23 @@ async function run(){
    await btn('Close details').click();
   };
   await enter();
+  if(process.argv.includes('--captions-only')){
+   await play('Coast '+width+' (1996).webm');
+   const captions=p.getByLabel('Subtitles',{exact:true});
+   assert.equal(await captions.locator('option').count(),1);
+   const name='Coast '+width+' (ENG Subs)-en.srt';
+   const src=await video.evaluate(v=>v.currentSrc);
+   fs.writeFileSync(path.join(library,name),'1\n00:00:00,000 --> 00:00:43,000\nTest caption\n');
+   await p.waitForTimeout(3200);
+   await btn('Refresh subtitles').click();
+   await captions.selectOption({label:name});
+   await p.waitForFunction(()=>Array.from(document.querySelector('.screening video').textTracks).some(t=>t.mode==='showing'&&t.activeCues?.[0]?.text==='Test caption'));
+   assert(await video.evaluate((v,s)=>v.currentSrc===s&&!v.paused&&v.currentTime>2,src));
+   await captions.selectOption({label:'Off'});
+   await p.waitForFunction(()=>Array.from(document.querySelector('.screening video').textTracks).every(t=>t.mode!=='showing'));
+   console.log(width,'Late caption refresh, active cue, continuous playback and Off passed');
+   await p.close();page=null;continue;
+  }
   if(!process.argv.includes('--music-only')){
   if(width===1280){
    await require('./cast_static.cjs')(p,btn);

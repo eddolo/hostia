@@ -40,6 +40,10 @@ final class Library {
             String id=f.getString("id");
             Captions.Track t=new Captions.Track(name,src.equals("disk")?"cinema/subtitle/"+id:
                     src.equals("drive")?"drive/"+id+"/0":"files/"+id);
+            if(src.equals("disk")&&f.has("video_id")){
+                byName.computeIfAbsent("disk:"+f.getLong("video_id"),k->new ArrayList<>()).add(t);
+                continue;
+            }
             String prefix=dir+"\0";
             byName.computeIfAbsent(prefix+stem,k->new ArrayList<>()).add(t);
             int dot=stem.lastIndexOf('.');
@@ -57,8 +61,10 @@ final class Library {
             String name=f.getString("name");
             String stem=name.substring(0,name.lastIndexOf('.')).toLowerCase(Locale.ROOT);
             List<Captions.Track> available=byName.get(film.folder+"\0"+stem);
-            if(available!=null){
-                film.tracks.addAll(available);
+            List<Captions.Track> matched=byName.get(film.key.replaceFirst("^disk","disk:"));
+            if(available!=null||matched!=null){
+                if(available!=null)film.tracks.addAll(available);
+                if(matched!=null)film.tracks.addAll(matched);
                 film.tracks.sort(Comparator.comparingInt(t->t.name.length()));
             }
             all.add(film);

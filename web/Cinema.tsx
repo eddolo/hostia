@@ -21,7 +21,7 @@ const supported=(f:Item)=>f.size>0&&/\.(mp4|m4v|mov|webm|ogv|mkv|avi|mpg|mpeg|ts
 const clock=(v:number)=>Math.floor(v/60)+":"+String(Math.floor(v%60)).padStart(2,"0");
 function movie(f:Item,folder:string,location:string,manage:boolean,files:Item[]):Movie{
  const source=location.startsWith("disk:")?"disk":location==="files"?"files":"drive";
- return {...f,ep:episode(f.name,folder.split(" · ")[0]),subs:companions(f.name,files),manage,source,key:source+f.id,folder,location,title:f.name.replace(/\.[^.]+$/,"").replace(/[_.]+/g," ").trim()||f.name}
+ return {...f,ep:episode(f.name,folder.split(" · ")[0]),subs:companions(f.name,files,f.id),manage,source,key:source+f.id,folder,location,title:f.name.replace(/\.[^.]+$/,"").replace(/[_.]+/g," ").trim()||f.name}
 }
 
 const coverPath=(f:Movie)=>"cinema/cover/"+f.source+"/"+f.id;
@@ -116,7 +116,7 @@ function Screening({auto,describe,queue,report,item,save,request,url,history,clo
     onEnded={e=>{history.delete(item.key);checkpoint(e.currentTarget);if(!party&&auto&&item.ep&&next&&!editing)down(5)}}
     onError={e=>{if(!compat&&item.source==="disk"&&[3,4].includes(e.currentTarget.error?.code||0)){set(false);fallback(true)}else fail("Playback interrupted. Check access and connection or try another format.")}}/>
    {ready&&<Together video={ref} request={request} onRoom={inParty}/>}
-   <Subtitles request={request} video={ref} files={item.subs} source={item.source}/>
+   <Subtitles request={request} video={ref} files={item.subs} videoId={item.id} source={item.source}/>
    <h3>{item.title}</h3><p>{item.folder} · {fmt(item.size)}</p>
    {item.description&&!editing&&<p className="synopsis">{item.description}</p>}
    {item.manage&&!editing&&<button onClick={()=>{down(undefined);write(item.description||"");edit(true)}}>{item.description?"Edit description":"Add description"}</button>}

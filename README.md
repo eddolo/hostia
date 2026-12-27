@@ -36,6 +36,8 @@ Run Hostia Setup on Windows x64 to install for your account. Launch **Hostia** f
 
 Before upgrading, verify a backup and keep your original media. Stop the old hub and preserve its data folder or volume. [Release checks and remaining hardware tests](ROADMAP.md). Android host and TV upgrades were tested on emulators. Check Cast timing on your own device.
 
+In 1.2 development, refresh linked subtitles during playback on desktop, phone or an updated TV. The hub matches language, region and accessibility suffixes and checks for conflicting releases in the same folder.
+
 In 1.2 development, save ordered playlists per account in Music on desktop or phone. Updated TV builds can browse and play them. Song access follows current folder sharing. See the guide for limits and missing tracks.
 
 TV 0.1.22 adds a Music grid for folders, artists, albums and genres. The hub reads embedded tags locally and shares those labels with authorised library viewers. Cast keeps sending audio over a still picture and switches to the new tab as soon as its first frame is ready. TV 0.1.22 measures the current audio queue during Cast so an earlier burst of sound cannot keep delaying new pictures after it has played. After updating, try Menu → Audio sync → Reset to automatic.

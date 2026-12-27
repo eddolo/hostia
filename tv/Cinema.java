@@ -2062,6 +2062,37 @@ private Showcase lounge;
         }
         if(first!=null)selectFirst(first);
     }
+    private void refreshSubtitles(LinearLayout list,TextView control){
+        Hub source=hub;
+        Film film=selected;
+        control.setText("Checking…");
+        control.setClickable(false);
+        tasks.execute(()->{
+            List<Captions.Track> found=new ArrayList<>();
+            try{
+                JSONArray files=new JSONArray(source.api("cinema/captions/"+film.id,null));
+                for(int i=0;i<files.length();i++){
+                    JSONObject f=files.getJSONObject(i);
+                    found.add(new Captions.Track(f.getString("name"),"cinema/subtitle/"+f.getLong("id")));
+                }
+            }catch(Exception error){
+                runOnUiThread(()->{
+                    if(menu==null||list.getParent()!=menu||film!=selected||hub!=source)return;
+                    control.setText("Retry refresh");
+                    control.setClickable(true);
+                    Toast.makeText(this,"Check access, update the hub or retry after scanning.",Toast.LENGTH_LONG).show();
+                });
+                return;
+            }
+            runOnUiThread(()->{
+                if(menu==null||list.getParent()!=menu||film!=selected||hub!=source)return;
+                film.tracks.clear();
+                film.tracks.addAll(found);
+                subtitleMenu();
+                if(found.isEmpty())Toast.makeText(this,"Check the filename or try again in a few seconds.",Toast.LENGTH_SHORT).show();
+            });
+        });
+    }
     private void subtitleMenu(){
         LinearLayout list=options("Subtitles    /    This video");
         TextView off=button(list,"Off",()->{
@@ -2076,6 +2107,10 @@ private Showcase lounge;
             item.setSingleLine(true);item.setEllipsize(android.text.TextUtils.TruncateAt.END);
         }
         if(selected.tracks.isEmpty())list.addView(text("No matching SRT or VTT in this folder.",14,MUTED));
+        if(selected.source.equals("disk")){
+            TextView refresh=button(list,"Refresh subtitles",()->{});
+            refresh.setOnClickListener(v->refreshSubtitles(list,refresh));
+        }
         button(list,"Load HTTPS link",this::subtitleLink);
         selectFirst(off);
     }

@@ -156,6 +156,21 @@ with tempfile.TemporaryDirectory() as tmp:
         assert not api('cinema/progress',alex)
         assert video.read_bytes()==b'new'
         assert catalog(alex)['settings'] is None and tmp not in str(catalog(alex))
+        matches=['Coast (ENG Subs)-en.srt','Coast (1996).en-US.forced.vtt','Coast (1996).it.sdh.srt']
+        unrelated=['Coast (1997).en.srt','Coastline.en.srt','Coast notes.srt','Coast (1996).en-.srt']
+        for name in matches+unrelated+['Coast (1996).mp4']:
+            (sub/name).write_bytes(b'abc')
+        (folder/'Coast (1996).en.srt').write_bytes(b'private')
+        data=catalog(owner,True)['items']
+        film=next(f for f in data if f['name']=='Coast (1996).mp4')
+        path='cinema/captions/'+str(film['id'])
+        assert sorted(f['name'] for f in data if f.get('video_id')==film['id'])==sorted(matches)
+        assert not any(f['name'] in unrelated+['Coast (1996).en.srt'] for f in data)
+        api(path,jo,status=404)
+        assert [f['name'] for f in api(path,alex)]==sorted(matches)
+        (sub/'Coast (2001).mp4').write_bytes(b'abc')
+        catalog(owner,True)
+        assert [f['name'] for f in api(path,alex)]==sorted(matches[1:])
         album=folder/'Music'/'Album'
         album.mkdir(parents=True)
         (album/'song.mp3').write_bytes(b'abc')

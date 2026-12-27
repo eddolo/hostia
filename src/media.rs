@@ -1,6 +1,7 @@
 //! The host supplies the directory locally. HTTP clients can only name indexed IDs.
 use super::*;
 pub mod compat;
+mod captions;
 use std::{fs::{self, File},io::{Read,Seek,SeekFrom},path::{Path,PathBuf},sync::{OnceLock,RwLock,mpsc}};
 use axum::{extract::Path as Param,response::IntoResponse};
 use sha2::{Digest,Sha256};
@@ -17,11 +18,11 @@ struct StateData {
 #[derive(Default)]
 struct Index {entries:HashMap<i64,Entry>,online:bool,partial:bool}
 #[derive(Clone)]
-struct Entry {tags:Option<SongTags>,path:PathBuf,id:i64,folder:String,name:String,size:i64,caption:bool}
+struct Entry {video_id:Option<i64>,tags:Option<SongTags>,path:PathBuf,id:i64,folder:String,name:String,size:i64,caption:bool}
 #[derive(Serialize)]
 pub struct Listing {settings:Option<Settings>,configured:bool,online:bool,partial:bool,scanning:bool,guest:Option<String>,items:Vec<Item>}
 #[derive(Serialize)]
-struct Item {#[serde(skip_serializing_if="Option::is_none")] tags:Option<SongTags>,compatible:bool,id:i64,name:String,folder:String,size:i64,cover:bool,description:Option<String>}
+struct Item {#[serde(skip_serializing_if="Option::is_none")] video_id:Option<i64>,#[serde(skip_serializing_if="Option::is_none")] tags:Option<SongTags>,compatible:bool,id:i64,name:String,folder:String,size:i64,cover:bool,description:Option<String>}
 
 #[derive(Serialize)]
 struct Settings {phone:bool,compatible:bool,native:bool, path:Option<String>, people:Vec<String>,revision:u64}
@@ -176,7 +177,7 @@ fn scan(raw:&Path,storage:&Path,stamps:&mut Stamps,cache:&mut HashMap<i64,Option
             let tags=if cinema::audio(&name){
                 cache.entry(id).or_insert_with(||song_tags(file)).clone()
             }else{None};
-            out.entries.insert(id,Entry{tags,path,id,folder,name,size,caption});
+            out.entries.insert(id,Entry{video_id:None,tags,path,id,folder,name,size,caption});
         }
     }
     out
@@ -209,20 +210,7 @@ pub fn start(storage:&Path,db:&Connection)->rusqlite::Result<()>{
             let mut stamps=Vec::new();
             let mut next=root.map(|path|scan(&path,&l.storage,&mut stamps,&mut tags)).unwrap_or_default();
             tags.retain(|id,_|next.entries.contains_key(id));
-            // A subtitle must have a companion video in the same directory.
-            let stems:std::collections::HashSet<_>=next.entries.values().filter(|e|!e.caption&&!cinema::audio(&e.name))
-                .map(|e|(&e.folder,e.name.rsplit_once('.').unwrap().0.to_lowercase()))
-                .map(|(folder,name)|(folder.clone(),name)).collect();
-            next.entries.retain(|_,e|{
-                if !e.caption{return true}
-                let stem=e.name.rsplit_once('.').unwrap().0.to_lowercase();
-                if stems.contains(&(e.folder.clone(),stem.clone())){return true}
-                stem.rsplit_once('.').is_some_and(|(base,lang)|{
-                    let (code,region)=lang.split_once('-').unwrap_or((lang,""));
-                    (2..=3).contains(&code.len())&&(region.is_empty()||(2..=4).contains(&region.len()))&&
-                    code.bytes().chain(region.bytes()).all(|c|c.is_ascii_alphabetic())&&stems.contains(&(e.folder.clone(),base.to_string()))
-                })
-            });
+            captions::link(&mut next);
             if let Ok(mut state)=l.state.write(){
                 if state.revision==revision{state.index=next;state.busy=false}
             }
@@ -274,29 +262,49 @@ pub async fn rescan(State(h):State<Shared>,headers:HeaderMap)->Result<StatusCode
 #[derive(Deserialize)]
 pub struct Browse {refresh:Option<bool>}
 pub async fn list(State(h):State<Shared>,headers:HeaderMap,axum::extract::Query(query):axum::extract::Query<Browse>)->Result<Json<Listing>,Failure>{
-    if query.refresh==Some(true){
-        let p=principal(&h,&headers)?;
-        if let Some(l)=LIBRARY.get(){
-            let wait={
-                let mut state=l.state.write().map_err(|_|INTERNAL)?;
-                if state.root.is_some()&&allowed(&p,&state){
-                    // Guests may refresh only the linked index. They cannot supply a path.
-                    if !state.busy&&state.last_request.is_none_or(|t|t.elapsed()>=Duration::from_secs(3)){
-                        state.last_request=Some(Instant::now());
-                        state.busy=true;
-                        let _=l.wake.try_send(());
-                    }
-                    state.busy
-                }else{false}
-            };
-            if wait{
-                for _ in 0..60{
-                    tokio::time::sleep(Duration::from_millis(50)).await;
-                    if !l.state.read().map_err(|_|INTERNAL)?.busy{break}
+    if query.refresh==Some(true){refresh(&h,&headers).await?}
+    listing(&h,&headers)
+}
+#[derive(Serialize)]
+pub struct Caption {id:i64,name:String,size:i64}
+pub async fn captions_for(State(h):State<Shared>,headers:HeaderMap,Param(id):Param<i64>)->Result<Json<Vec<Caption>>,Failure>{
+    let p=principal(&h,&headers)?;
+    if cinema::audio(&video(&p,id)?.0){return Err(UNAVAILABLE)}
+    refresh(&h,&headers).await?;
+    let p=principal(&h,&headers)?;
+    let state=LIBRARY.get().ok_or(UNAVAILABLE)?.state.read().map_err(|_|INTERNAL)?;
+    if !allowed(&p,&state)||!state.index.entries.contains_key(&id){return Err(UNAVAILABLE)}
+    if state.busy{return Err((StatusCode::CONFLICT,"Scan still running. Try again in a few seconds."))}
+    let mut files=state.index.entries.values().filter(|e|e.video_id==Some(id))
+        .map(|e|Caption{id:e.id,name:e.name.clone(),size:e.size}).collect::<Vec<_>>();
+    files.sort_by(|a,b|a.name.cmp(&b.name));
+    Ok(Json(files))
+}
+async fn refresh(h:&Hub,headers:&HeaderMap)->Result<(),Failure>{
+    let p=principal(h,headers)?;
+    if let Some(l)=LIBRARY.get(){
+        let wait={
+            let mut state=l.state.write().map_err(|_|INTERNAL)?;
+            if state.root.is_some()&&allowed(&p,&state){
+                // Guests may refresh only the linked index. They cannot supply a path.
+                if !state.busy&&state.last_request.is_none_or(|t|t.elapsed()>=Duration::from_secs(3)){
+                    state.last_request=Some(Instant::now());
+                    state.busy=true;
+                    let _=l.wake.try_send(());
                 }
+                state.busy
+            }else{false}
+        };
+        if wait{
+            for _ in 0..60{
+                tokio::time::sleep(Duration::from_millis(50)).await;
+                if !l.state.read().map_err(|_|INTERNAL)?.busy{break}
             }
         }
     }
+    Ok(())
+}
+fn listing(h:&Hub,headers:&HeaderMap)->Result<Json<Listing>,Failure>{
     // Recheck the session and folder grant after the asynchronous scan.
     let p=principal(&h,&headers)?;
     let mut result=Listing{settings:None,configured:false,online:false,scanning:false,partial:false,guest:None,items:Vec::new()};
@@ -319,7 +327,7 @@ pub async fn list(State(h):State<Shared>,headers:HeaderMap,axum::extract::Query(
     let compatible=compat::enabled();
     for e in index.entries.values(){
         let (cover,description)=q.query_row([e.id],|r|Ok((r.get(0)?,r.get(1)?))).map_err(|_|INTERNAL)?;
-        result.items.push(Item{tags:e.tags.clone(),compatible:compatible&&!cinema::audio(&e.name),id:e.id,folder:e.folder.clone(),name:e.name.clone(),size:e.size,cover,description});
+        result.items.push(Item{video_id:e.video_id,tags:e.tags.clone(),compatible:compatible&&!cinema::audio(&e.name),id:e.id,folder:e.folder.clone(),name:e.name.clone(),size:e.size,cover,description});
     }
     result.items.sort_by(|a,b|(&a.folder,&a.name).cmp(&(&b.folder,&b.name)));
     Ok(Json(result))

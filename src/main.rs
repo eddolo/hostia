@@ -427,6 +427,7 @@ fn router(h:Shared,lan:Option<(String,internet::Gate,String)>)->Router{
         .route("/api/library",get(storage::library))
         .route("/api/cinema/folder",post(media::configure))
         .route("/api/cinema/media",get(media::list).post(media::rescan))
+        .route("/api/cinema/captions/{id}",get(media::captions_for))
         .route("/api/cinema/subtitle/{id}",get(media::subtitle))
         .route("/api/cinema/autoplay",get(cinema::autoplay).post(cinema::set_autoplay))
         .route("/api/cinema/description/{source}/{id}",post(cinema::describe))
