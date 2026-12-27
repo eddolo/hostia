@@ -14,6 +14,9 @@ Optional --soak requires the extended isolated binary from tests/tv_fixture.py
 and space for a synthetic 90-minute MP4. Allow approximately 100 minutes. It
 plays in real time, checks the rendered clock via timed subtitles and reads
 the same Viewer's saved position from a separate local session.
+Use --finish instead to seed a resume point before upgrade and exercise
+the final three minutes, including history removal and natural completion.
+The shorter check does not qualify as a 90-minute soak.
 """
 import argparse
 import hashlib
@@ -36,6 +39,7 @@ PKG = "local.hostia.tv"
 FLAGS = getattr(sp, "CREATE_NO_WINDOW", 0)
 STAGE = "preflight"
 SOAK_SECONDS = 90 * 60
+RESUME_AT = SOAK_SECONDS - 180
 
 
 def require(condition, reason):
@@ -180,8 +184,9 @@ def soak_media(media):
             out.write(f"{s//10+1}\n{stamp(s)},000 --> {stamp(s+10)},000\nSOAK {stamp(s)}\n\n")
 
 
-def soak_playback(hub, reader, avd, device, previous, shell, tap, ui, expect):
-    step("Starting 90-minute playback after upgrade, without seeking")
+def soak_playback(hub, reader, avd, device, previous, shell, tap, ui, expect, offset=0):
+    step("Resuming final three minutes after upgrade" if offset else
+         "Starting 90-minute playback after upgrade, without seeking")
     guard_listeners(hub)
     require(avd(), "AVD changed before long playback")
     shell("input", "keyevent", "4")  # Return from Music.
@@ -189,15 +194,22 @@ def soak_playback(hub, reader, avd, device, previous, shell, tap, ui, expect):
     expect("Alpine")
     film, = [f for f in api("cinema/media", token=reader)["items"] if f["name"] == "Alpine.mp4"]
     key = "disk" + str(film["id"])
-    require(not api("cinema/progress", token=reader), "unexpected initial history")
-    tap("▶   Play")
+    history = api("cinema/progress", token=reader)
+    if offset:
+        require(len(history)==1 and history[0]["key"]==key and history[0]["seconds"]==offset,
+                "missing initial resume point")
+        tap("▶   Resume")
+    else:
+        require(not history, "unexpected initial history")
+        tap("▶   Play")
     # Do not send any further keys. UI snapshots are passive and the spectator
     # only reads history. No pause, seek, keepalive or synthetic checkpoints.
     start = time.monotonic()
-    last = count = cue = 0
+    count = 0
+    last = cue = offset
     renewed = cleared = False
     next_sample = 15
-    deadline = SOAK_SECONDS + 90
+    deadline = SOAK_SECONDS - offset + 90
     while time.monotonic()-start < deadline:
         elapsed = time.monotonic()-start
         require(hub.poll() is None, "isolated fixture exited during soak")
@@ -215,7 +227,7 @@ def soak_playback(hub, reader, avd, device, previous, shell, tap, ui, expect):
             require(abs(row["length"]-SOAK_SECONDS) < .25, "wrong playback duration")
             seconds = row["seconds"]
             require(not cleared and last <= seconds < row["length"]-120, "checkpoint moved back or reappeared")
-            require(-5 <= elapsed-seconds <= 45, f"checkpoint {seconds:.1f}s at wall {elapsed:.1f}s")
+            require(-5 <= elapsed + offset - seconds <= 45, f"checkpoint {seconds:.1f}s at wall {elapsed:.1f}s")
             if seconds > last:
                 count += 1
                 last = seconds
@@ -239,10 +251,11 @@ def soak_playback(hub, reader, avd, device, previous, shell, tap, ui, expect):
             clocks = [sum(v*w for v,w in zip(map(int,m.groups()),(3600,60,1))) for m in clocks if m]
             if not clocks and "▶   Play" in texts:
                 require("Alpine" in texts and "＋  Watchlist" in texts, "did not reach title details")
-                require(not any(t.startswith(("Playback ", "Connection interrupted", "The TV ",
+                # The normal Details header includes a Playback settings button.
+                require(not any(t != "Playback settings" and t.startswith(("Playback ", "Connection interrupted", "The TV ",
                                                "Secure connection", "Video unavailable", "Video range",
                                                "The hub is busy")) for t in texts), "playback error on return")
-                require(cleared and cue >= SOAK_SECONDS-20 and elapsed >= SOAK_SECONDS-5,
+                require(cleared and cue >= SOAK_SECONDS-20 and elapsed + offset >= SOAK_SECONDS-5,
                         f"premature end at wall {elapsed:.1f}s, last cue {cue}s, last save {last:.1f}s")
                 require(not api("cinema/progress", token=reader), "finished title still in history")
                 row = device()
@@ -252,13 +265,13 @@ def soak_playback(hub, reader, avd, device, previous, shell, tap, ui, expect):
                 return
             require(len(clocks)==1, f"missing timed TV cue at wall {elapsed:.1f}s")
             shown = clocks[0]
-            require(cue <= shown and -5 <= elapsed-shown <= 55, f"TV cue {shown}s at wall {elapsed:.1f}s")
+            require(cue <= shown and -5 <= elapsed + offset - shown <= 55, f"TV cue {shown}s at wall {elapsed:.1f}s")
             require(cleared or not last or abs(shown-last) <= 30, "TV cue and saved progress disagree")
             cue = shown
             print(f"TV clock cue {cue}s, wall {elapsed:.1f}s, saved {last:.1f}s, samples {count}", flush=True)
             # Watch the last minute closely, including the last two cue
             # intervals, so a cleared history alone can never pass the test.
-            next_sample = elapsed + (1 if cue >= SOAK_SECONDS-50 else 15 if cleared else 300)
+            next_sample = elapsed + (1 if cue >= SOAK_SECONDS-50 else 15 if cleared or offset else 300)
         time.sleep(min(15, max(.5, next_sample-(time.monotonic()-start))))
     raise RuntimeError(f"no natural end, final cue {cue}s, last save {last:.1f}s")
 
@@ -325,7 +338,7 @@ def run(args, tmp):
 
     step("Checking isolated fixture and both APKs")
     guard_fixture(exe)
-    if args.soak:
+    if args.soak or args.finish:
         require(b"HOSTIA_TEST_TV_SOAK" in exe.read_bytes(), "rebuild with tests/tv_fixture.py for --soak")
     old, current = tmp/"published.apk", tmp/"candidate.apk"
     shutil.copyfile(args.published.resolve(strict=True), old)
@@ -347,7 +360,7 @@ def run(args, tmp):
     require(not adb("reverse","--list"), "existing reverse mapping")
     media = tmp/"media"
     (media/"Music"/"Records").mkdir(parents=True)
-    if args.soak:
+    if args.soak or args.finish:
         soak_media(media)
     else:
         call("ffmpeg","-v","error","-n","-nostdin","-f","lavfi","-i","testsrc2=size=320x180:rate=15:duration=10",
@@ -367,7 +380,7 @@ def run(args, tmp):
     env = {k:v for k,v in os.environ.items() if not k.upper().startswith("HOSTIA_")}
     env.update(HOSTIA_TEST_TV="1",HOSTIA_TEST_TV_STORE=str(tmp/"store"),HOSTIA_MEDIA_DIR=str(media),
                HOSTIA_MEDIA_GUEST="reader",LOCALAPPDATA=str(tmp),XDG_DATA_HOME=str(tmp))
-    if args.soak:
+    if args.soak or args.finish:
         env["HOSTIA_TEST_TV_SOAK"] = "1"
     guard_fixture(exe)
     hub = sp.Popen([exe,"--ignored","--exact","network::browser_fixture","--nocapture"],cwd=tmp,env=env,
@@ -413,6 +426,14 @@ def run(args, tmp):
         previous = device()["id"]
         api("trust-viewer",dict(id=previous,remember=True),owner)
         require(device()["remembered"], "viewer was not remembered")
+        if args.finish:
+            viewer = login("reader")
+            film, = [f for f in api("cinema/media", token=viewer)["items"] if f["name"] == "Alpine.mp4"]
+            playback = api("cinema", dict(source="disk", id=film["id"]), viewer)
+            try:
+                api("cinema/progress", dict(key=playback, seconds=RESUME_AT, length=SOAK_SECONDS), viewer)
+            finally:
+                api("cinema/stop/"+playback, {}, viewer)
         step("Installing " + after + " in place and cold-starting the TV app")
         guard_listeners(hub)
         install(current,after,new_code,replace=True)
@@ -431,8 +452,8 @@ def run(args, tmp):
         row = device()
         require(row["id"]==previous and row["remembered"] and not api("tv/requests",token=owner)["rows"],
                 "pairing or session changed")
-        if args.soak:
-            soak_playback(hub, reader, avd, device, previous, shell, tap, ui, expect)
+        if args.soak or args.finish:
+            soak_playback(hub, reader, avd, device, previous, shell, tap, ui, expect, RESUME_AT if args.finish else 0)
         if args.stress:
             step("Checking 2,049 videos and folder navigation on the upgraded app")
             def press(key, count=1):
@@ -511,6 +532,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--stress", action="store_true", help="Also test two viewers and 2,049 videos across 128 subfolders")
+    mode.add_argument("--finish", action="store_true", help="Resume and verify the final three minutes of a synthetic film")
     mode.add_argument("--soak", action="store_true", help="Play a real-time 90-minute synthetic film after upgrading")
     parser.add_argument("--serial", required=True, help="emulator-N, matching its explicit -port N")
     parser.add_argument("--avd", required=True, help="exact disposable AVD name")
