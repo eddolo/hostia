@@ -1,43 +1,43 @@
 {
   "schema": 1,
-  "hub": "2.0.3",
-  "mac": "2.0.3",
+  "hub": "2.0.4",
+  "mac": "2.0.4",
   "files": {
     "setup": {
-      "bytes": 31023408,
-      "sha256": "8cac424e633f5cc290f97a6a8292efb34fe8af9edeceacb2b2e4e5dd7a951a3b"
+      "bytes": 31016317,
+      "sha256": "825fdf844bef7ca351006586eed1b04397f2e3056b5923df8222929fc1dbae2d"
     },
     "windows": {
-      "bytes": 45406692,
-      "sha256": "9ba84933ec31a6887f97def2146643f73395105d712e56622200d127a213d804"
+      "bytes": 45407721,
+      "sha256": "02242cecfdbc8ec6c37f9f45e2c956a922c90127dc12e5032b10a1d6cc132846"
     },
     "linux": {
-      "bytes": 6144362,
-      "sha256": "984c8714523a3720bf7a4b7dd5019ea3b69254f055e9bc381060c866487f773b"
+      "bytes": 6148754,
+      "sha256": "e1ec3d75df6f8bb8bf57aefa90708f9c6578e67b5d2b1ec23499a1225fe3a35b"
     },
     "arm": {
-      "bytes": 6293469,
-      "sha256": "1bce78f62fca092bff236a7430268a229deeea9cefded7e6da8cbb35d922e670"
+      "bytes": 6293826,
+      "sha256": "76c4148f6c24dba8784f50ef7422d6696f458929553b7567ee692903869dc8e1"
     },
     "android": {
-      "bytes": 17298360,
-      "sha256": "92931efddcb528d0b61ff288701881f31e8a4b6454044c81235e987efceb2f21"
+      "bytes": 17302456,
+      "sha256": "182a0afbbd7aa4e035ad318e182080139b27e8a654de461443dd58869c81308c"
     },
     "docker": {
-      "bytes": 36045499,
-      "sha256": "365e8cf2497ef4ac0c9cee7e72260578f7965771a7ce0cf0ccec989f05017988"
+      "bytes": 36047345,
+      "sha256": "e8a45e13d591455539daa349a5c9e5346c384fd47dd67642fb9a31f2bb2beb66"
     },
     "compose": {
       "bytes": 421,
-      "sha256": "154e932eba6f28161bf6c6aaea3c65c69b9b2e42456041ed8447e60c2f6b77bd"
+      "sha256": "132beeed9be223d4760a68a932fbf0260ebbe1ecc577e981e72d22e75aa1ec70"
     },
     "apple": {
-      "bytes": 6108111,
-      "sha256": "6e3fbfad0b7f20037ef0b38604728a6dc0876703a8ff5fbf5642d44f293dc67c"
+      "bytes": 6108129,
+      "sha256": "fd4ef3fcbe02be04b3f3fd4f3e7d6b5a79bf3f9e3dcaf406c97ea46e38d4a633"
     },
     "intel": {
-      "bytes": 6106324,
-      "sha256": "6a192ffd0d8a5afa1c039b20100fe048c5e3f4e75a79effb7e8192a05fe63983"
+      "bytes": 6106177,
+      "sha256": "6700b3b548ed26d26bb9f2a536af95e81e704c47055a1dba7cada2bc76f81c07"
     }
   }
 }
