@@ -1319,7 +1319,7 @@ public final class Cinema extends Activity {
             Film track;
             Timeline(){
                 super(Cinema.this);
-                setFocusable(true);setClickable(true);setContentDescription("Seek in song");
+                setFocusableInTouchMode(true);setClickable(true);setContentDescription("Seek in song");
                 setOnClickListener(v->{
                     if(!readySong)return;
                     if(pending<0){toggleSong();return;}
@@ -1331,7 +1331,8 @@ public final class Cinema extends Activity {
             void sync(Film next,int pos,int total){
                 if(track!=next||!readySong)pending=-1;
                 track=next;position=pos;length=total;
-                elapsed.setText(time(pending<0?position:pending));
+                String clock=time(pending<0?position:pending);
+                if(!clock.contentEquals(elapsed.getText()))elapsed.setText(clock);
                 elapsed.setTextColor(pending<0?MUTED:accent);
                 invalidate();
             }
@@ -1369,7 +1370,9 @@ public final class Cinema extends Activity {
                 play.setText(symbol);play.setContentDescription(playing?"Pause":"Play");
             }
             int length=readySong?Math.max(0,radio.getDuration()):0,pos=readySong?radio.getCurrentPosition():0;
-            duration.setText(time(length));progress.sync(t,pos,length);
+            String total=time(length);
+            if(!total.contentEquals(duration.getText()))duration.setText(total);
+            progress.sync(t,pos,length);
             if(cursor<0)status.setText(Math.round(songVolume*100)+"%");
             if(!musicError.isEmpty())warn(musicError);
             if(cursor==at&&displayed==t)return;
@@ -1378,7 +1381,9 @@ public final class Cinema extends Activity {
             now.removeAllViews();
             sleeve(now,t==null?"Hostia":t.name,284);
             label(now,t==null?"Choose a song":t.name,21,TEXT,-1,40,true);
-            label(now,t==null?"Your queue starts here":clean(t.folder),15,MUTED,-1,20,false);
+            String details=t==null?"Your queue starts here":t.artist.isEmpty()?clean(t.folder):t.artist;
+            if(t!=null&&!t.record.isEmpty())details+="  ·  "+t.record;
+            label(now,details,15,MUTED,-1,20,false);
 
             for(Map.Entry<String,LinearLayout> pair:entries.entrySet()){
                 boolean on=t!=null&&pair.getKey().equals(t.key);

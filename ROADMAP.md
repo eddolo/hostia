@@ -47,6 +47,8 @@ Hostia focuses on built-in apps. There is no third-party app platform or promise
 
 - In a headless Chromium network interruption, the dashboard hid private content, Help still worked, and Control Centre reopened after reconnection. The app suite and both 1.1.0 upgrade paths passed with the isolated Windows package. The linked-folder test simulated detaching a disk by renaming the directory and confirmed progress and watchlist recovery. Three consecutive runs with six concurrent workers each passed 40 rounds of status, rescan, allowed and denied catalog reads and range playback. Socket error 10053 did not reproduce. Physical sleep, Wi-Fi roaming and disk removal remain unverified.
 
+- [TV app test on Android 9](CHECKS-2.0.md) verified pairing, viewer playlists, remote seeking, subtitle display, two-step Back and AVI conversion on a prepared isolated hub. A pointer-to-remote focus bug was found and fixed. Physical device qualification remains open.
+
 ## Later milestones
 
 - **1.3** Improve Cinema and Music metadata, subtitles, playlists, Cast controls and playback on real TVs.

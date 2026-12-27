@@ -136,6 +136,14 @@ async fn direct_permissions(){exercise(true,false,true,false).await;exercise(tru
 async fn exercise(pairing:bool,interactive:bool,direct:bool,persistent:bool){
     let db=Connection::open_in_memory().unwrap();
     init(&db).unwrap();
+    if interactive && std::env::var_os("HOSTIA_TEST_TV").is_some(){
+        if let Some(dir)=std::env::var_os("HOSTIA_TEST_TV_STORE"){
+            // The emulator test creates a new, empty folder alongside generated media.
+            let storage=std::path::PathBuf::from(dir);
+            std::fs::create_dir(&storage).unwrap();
+            media::start(&storage,&db).unwrap();
+        }
+    }
     db.execute("UPDATE settings SET quota=1",[]).unwrap();
     let hash=Argon2::default().hash_password(b"dummy-test-pass",&SaltString::generate(&mut OsRng)).unwrap().to_string();
     db.execute("INSERT INTO owner VALUES(1,'Test','owner',?1)",[&hash]).unwrap();

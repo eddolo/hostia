@@ -1,5 +1,16 @@
 # Hostia 2.0 development checks
 
+## TV app on Android 9 · 27 December 2026
+
+Ran [the TV emulator test](tests/tv_emulator.py) on a disposable, read-only x86-64 Android 9 emulator at 1280 × 720, density 160. The development APK was signed with a temporary test key. The in-memory Rust fixture used port 49231 and emulator forwarding to loopback HTTPS on 47832. It generated two silent tagged MP3 tracks, a portrait H.264 MP4 with an English SRT and an MPEG-4 AVI.
+
+- The final combined run took 13.8 seconds from launching the installed app to Home with a prepared server and scripted approval. The test compared the certificate fingerprint and all six digits before approving a viewer account. This excludes installation and first-time owner setup.
+- Music opened a viewer playlist created through the hub API. It displayed artist and album, played, paused, advanced the paused position by five seconds, switched tracks, stopped and returned to the playlist grid. The first seek attempt before the focus fix stayed at three seconds after pointer input. The rerun checked Menu focus explicitly.
+- Cinema paused the MP4 with its subtitle visible. Seeking advanced the clock past ten seconds. Back hid controls while the subtitle remained, then returned to details. The second video played from an MP4 cache generated on the hub. The original AVI hash was unchanged.
+- The fixture retries empty Android accessibility dumps. Playback checks sample paused screens to avoid waiting for a constantly changing clock to go idle. No user media was used. This does not test actual Fire OS, live Wi-Fi, audio fidelity or sync, frame rate, visual aspect ratio, APK updates or physical remote ergonomics.
+
+To repeat, start a clean disposable emulator with the updated TV APK installed. Put adb and FFmpeg on PATH. Build the test binary with `cargo test --locked --no-run` in a separate checkout. Run `python tests/tv_emulator.py TEST_EXECUTABLE LOCAL_PORT EMULATOR_SERIAL` with the compiled dashboard port and both that port and 47832 free. The fixture fails if its listeners cannot start. Do not run it against a live hub or personal device.
+
 ## Fresh Windows profile performance · 27 December 2026
 
 The [benchmark](tests/performance.cjs) used a separate Windows data folder per run, loopback port 49231, 200 generated 320 × 180 WebM videos, a five-second process CPU sample and Chromium headless shell. Both executables were isolated test packages. These results describe the hub on one PC. They do not measure the desktop window, unlocking an encrypted profile, large libraries, Wi-Fi, hardware TV playback or Cast latency.

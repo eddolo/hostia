@@ -1,0 +1,169 @@
+"""Android emulator smoke test. Use a blank disposable emulator with the TV APK installed.
+Pass a Rust test executable built by cargo test --no-run, its local port and the emulator serial.
+Requires adb and FFmpeg on PATH. Uses only synthetic test media and an in-memory account database.
+"""
+import hashlib, http.client, json, os, re, subprocess as sp, sys, tempfile, time
+from pathlib import Path
+from xml.etree import ElementTree as ET
+
+exe,port,serial=sys.argv[1:]
+assert re.fullmatch('emulator-[0-9]+',serial)
+port=int(port)
+flags=getattr(sp,'CREATE_NO_WINDOW',0)
+def adb(*args):
+    return sp.check_output(['adb','-s',serial,*args],timeout=20,creationflags=flags).decode().strip()
+def ui():
+    for _ in range(4):
+        result=adb('shell','uiautomator','dump','/sdcard/hostia-test.xml')
+        if 'dumped to' in result:
+            return ET.fromstring(adb('shell','cat','/sdcard/hostia-test.xml'))
+        time.sleep(.3)
+    raise AssertionError('No current UI tree')
+def expect(label):
+    for _ in range(5):
+        tree=ui()
+        for node in tree.iter('node'):
+            if label in [node.get('text'),node.get('content-desc')]:
+                return tree,node
+        time.sleep(.3)
+    raise AssertionError('Expected '+label)
+def tap(label):
+    _,node=expect(label)
+    x,y,r,b=map(int,re.findall(r'\d+',node.get('bounds')))
+    adb('shell','input','tap',str((x+r)//2),str((y+b)//2))
+    time.sleep(.45)
+def key(code):
+    adb('shell','input','keyevent',str(code))
+    time.sleep(.4)
+def api(path,data=None,token=''):
+    c=http.client.HTTPConnection('127.0.0.1',port,timeout=10)
+    try:
+        c.request('GET' if data is None else 'POST','/api/'+path,json.dumps(data) if data is not None else None,
+                  {'Origin':f'http://127.0.0.1:{port}','Content-Type':'application/json','Authorization':'Bearer '+token})
+        r=c.getresponse()
+        assert r.status in (200,204), (path,r.status)
+        return json.loads(r.read() or b'null')
+    finally:
+        c.close()
+
+def test():
+    owner=api('login',dict(user='owner',password='dummy-test-pass'))['token']
+    info=api('library',token=owner)['network']
+    reader=api('login',dict(user='reader',password='dummy-test-pass'))['token']
+    items=api('cinema/media',token=reader)['items']
+    songs=sorted((f for f in items if f['name'].endswith('.mp3')),key=lambda f:f['name'])
+    assert len(songs)==2
+    api('cinema/playlists',dict(action='create',name='Road trip',tracks=[s['id'] for s in songs]),reader)
+    api('cinema/compatibility',dict(enabled=True),owner)
+    start=time.monotonic()
+    adb('shell','am','start','-W','-n','local.hostia.tv/.Cinema')
+    tap('Enter hub IP')
+    adb('shell','input','text','127.0.0.1:47832')
+    if 'mInputShown=true' in adb('shell','dumpsys','input_method'):key(4)
+    tap('Connect')
+    tree,_=expect('Fingerprints match')
+    text=''.join(n.get('text','') for n in tree.iter('node'))
+    assert all(info['fingerprint'][i:i+23] in text for i in range(0,96,24))
+    tap('Fingerprints match')
+    tap('Request access')
+    tree,_=expect('Approve on the owner dashboard')
+    digits=next(n.get('text') for n in tree.iter('node') if re.fullmatch(r'\d{3} \d{3}',n.get('text','')))
+    req,=api('tv/requests',token=owner)['rows']
+    assert req['digits']==digits.replace(' ','')
+    api('tv/requests',dict(**req,action='approve',user='reader',hour=False),owner)
+    expect('Music')
+    print('Verified fingerprint, matching request and approval to Home in %.1fs'%(time.monotonic()-start),flush=True)
+    if not os.getenv('HOSTIA_VIDEO_ONLY'):
+        check_music()
+    expect('Alpine')
+    tap('▶   Play')
+    time.sleep(4)
+    key(85)
+    tree,_=expect('Paused')
+    assert any(n.get('text')=='Portrait sample cue' for n in tree.iter('node'))
+    key(22)
+    time.sleep(1)
+    tree,_=expect('Paused')
+    times=next(n.get('text') for n in tree.iter('node') if '  /  ' in n.get('text','') and ':' in n.get('text',''))
+    assert int(times.split(':')[1].split()[0])>=10,times
+    key(4)
+    hidden,_=expect('Portrait sample cue')
+    assert all(n.get('text')!='Paused' for n in hidden.iter('node'))
+    key(4)
+    expect('Alpine')
+    key(4)
+    print('Portrait playback, caption, seek and Back passed',flush=True)
+    original=hashlib.sha256((library/'Harbour.avi').read_bytes()).digest()
+    tap('Harbour')
+    tap('▶   Play')
+    time.sleep(10)
+    key(85)
+    tree,_=expect('Paused')
+    assert any(n.get('text')=='Harbour' for n in tree.iter('node'))
+    assert list((library.parent/'store'/'cinema-cache').glob('*.mp4'))
+    assert hashlib.sha256((library/'Harbour.avi').read_bytes()).digest()==original
+    print('Compatible AVI playback passed',flush=True)
+
+def check_music():
+    tap('Music')
+    expect('First')
+    tap('Playlists')
+    expect('Road trip')
+    key(21)  # leave touch mode after tapping the sidebar
+    key(23)
+    expect('First')
+    tap('First')
+    time.sleep(3)
+    key(85)
+    tree,_=expect('Play')
+    def elapsed(tree):
+        clock=next(n.get('text') for n in tree.iter('node') if re.fullmatch(r'\d+:\d\d',n.get('text','')))
+        m,s=map(int,clock.split(':'))
+        return 60*m+s
+    before=elapsed(tree)
+    assert before>0
+    expect('North  ·  Journey')
+    key(82)
+    assert expect('Seek in song')[1].get('focused')=='true'
+    key(22)
+    key(23)
+    tree,_=expect('Seek in song')
+    assert 4<=elapsed(tree)-before<=6,(before,elapsed(tree))
+    print('Music pause and timeline passed',flush=True)
+    key(87)
+    time.sleep(3)
+    key(85)
+    tree,_=expect('Play')
+    assert elapsed(tree)>0
+    assert sum(n.get('text')=='Second' for n in tree.iter('node'))==2
+    tap('Stop')
+    key(4)
+    expect('Road trip')
+    key(4)
+    tap('Home')
+    print('Playlist, transport and Back passed',flush=True)
+
+with tempfile.TemporaryDirectory() as tmp:
+    library=Path(tmp).resolve()/'media'
+    album=library/'Music'/'Records'
+    album.mkdir(parents=True)
+    def ff(*args):
+        sp.run(['ffmpeg','-v','error','-n','-nostdin',*args],cwd=library,check=True,creationflags=flags)
+    ff('-f','lavfi','-i','testsrc2=size=180x320:rate=15:duration=120','-c:v','libx264','-preset','ultrafast','Alpine.mp4')
+    ff('-f','lavfi','-i','testsrc2=size=320x180:rate=15:duration=120','-c:v','mpeg4','Harbour.avi')
+    (library/'Alpine.en.srt').write_text('1\n00:00:00,000 --> 00:01:59,000\nPortrait sample cue\n')
+    for name in ['First','Second']:
+        ff('-f','lavfi','-i','anullsrc=r=44100:cl=stereo','-t','180','-metadata','artist=North',
+           '-metadata','album=Journey','-metadata','genre=Jazz','-c:a','libmp3lame','Music/Records/'+name+'.mp3')
+    env={k:v for k,v in os.environ.items() if not k.startswith('HOSTIA_')}
+    env.update(HOSTIA_TEST_TV='1',HOSTIA_TEST_TV_STORE=str(library.parent/'store'),HOSTIA_MEDIA_DIR=str(library),
+               HOSTIA_MEDIA_GUEST='reader',LOCALAPPDATA=tmp,XDG_DATA_HOME=tmp)
+    hub=sp.Popen([exe,'--ignored','network::browser_fixture','--nocapture'],env=env,stdout=sp.PIPE,creationflags=flags)
+    try:
+        assert any(b'Browser test ready' in line for line in hub.stdout)
+        adb('reverse','--no-rebind','tcp:47832','tcp:47832')
+        try:test()
+        finally:adb('reverse','--remove','tcp:47832')
+    finally:
+        hub.terminate()
+        hub.wait(timeout=10)

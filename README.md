@@ -2,6 +2,8 @@
 
 ## 1.2.0 in development
 
+TV Music now shows the artist and album alongside the current song when tags are available. Press Menu to focus the timeline, use Left or Right to preview a seek and OK to apply it.
+
 The dashboard rechecks the hub on return to the tab or network. After an outage it reopens the last section for the same signed-in account and fetches fresh content.
 
 Windows Setup can open Hostia at Windows sign-in for the current user. This is opt-in, survives an upgrade and still prompts for protected storage. See Control Centre → Settings → Windows sign-in to pause it or change the installation.
