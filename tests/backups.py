@@ -129,12 +129,44 @@ with tempfile.TemporaryDirectory() as tmp:
         broken.unlink()
         assert request("files/1",token=m)==b"restore test"
         request("schedule",{"daily":True},t,204)
+        initial=wait(t)
+        assert len(initial["entries"])==2 and initial["hours"]==24 and initial["keep"]==3
+        for hours,keep in ((0,3),(24,2),(6,31),(25,7)):
+            request("schedule",dict(daily=True,hours=hours,keep=keep),t,400)
+        request("schedule",dict(daily=True,hours=6,keep=7),t,204)
         assert len(wait(t)["entries"])==2
         request("remove/1",{},t,204)
         assert not request("library",token=t)["files"]
     with hub(root):
         t=request("login",owner)["token"]
-        assert wait(t)["daily"] and len(wait(t)["entries"])==2
+        current=wait(t)
+        assert current["daily"] and len(current["entries"])==2
+        assert current["hours"]==6 and current["keep"]==7
+        request("schedule",{"daily":False},t,204)
+        assert not wait(t)["daily"] and wait(t)["keep"]==7
+        request("schedule",{"daily":True},t,204)
+        assert wait(t)["hours"]==6
+        copies=folder/"Backups"
+        auto=next(copies.glob("daily-*.sqlite3"))
+        for i in range(1,6):
+            shutil.copyfile(auto,copies/f"daily-{i}-000000000000000{i}.sqlite3")
+        request("schedule",dict(daily=True,hours=6,keep=3),t,204)
+        assert len(wait(t)["entries"])==7 # no pruning until a verified new copy
+        auto.rename(copies/f"daily-{int(time.time())-7*3600}-0000000000000006.sqlite3")
+        request("schedule",dict(daily=True,hours=6,keep=3),t,204)
+        final=wait(t)["entries"]
+        assert sum(e["automatic"] for e in final)==3
+        assert any(e["name"]==entry["name"] for e in final)
+        flag=copies/"daily.enabled"
+        flag.write_bytes(b"1")
+        legacy=wait(t)
+        assert legacy["daily"] and legacy["hours"]==24 and legacy["keep"]==3
+        flag.write_bytes(b'{"hours":0,"keep":0}')
+        broken_plan=wait(t)
+        assert broken_plan["schedule_error"] and len(broken_plan["entries"])==4
+        request("schedule",dict(daily=True,hours=168,keep=30),t,204)
+        repaired=wait(t)
+        assert not repaired["schedule_error"] and repaired["hours"]==168 and repaired["keep"]==30
         request("schedule",{"daily":False},t,204)
         assert not wait(t)["daily"]
     saved=root/"Hostia-before-restore"

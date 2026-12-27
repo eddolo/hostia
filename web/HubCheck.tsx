@@ -5,7 +5,7 @@ import "./hubCheck.css";
 type Library={locked:boolean,used:number,quota:number,users:{enabled:boolean}[],adapters:string[],
  network:null|{guest:string|null,bind:string,pairing:boolean,forwarding:null|{failed:boolean}}};
 type Security={remote_sessions:number,local_guests:number};
-type Backups={running:boolean,error:string|null,daily:boolean,entries:{time:number}[]};
+type Backups={running:boolean,error:string|null,daily:boolean,schedule_error?:string|null,entries:{time:number}[]};
 type Result={library?:Library,security?:Security,backups?:Backups,at:string};
 type Props={request:(path:string,init?:RequestInit)=>Promise<Response>,go:(page:string)=>void,busy:boolean};
 
@@ -59,7 +59,7 @@ export function Results({data,go,busy}:{data:Result,go:Props["go"],busy:boolean}
     s.remote_sessions+" remote · "+s.local_guests+" on this host. One person can have several sessions.":"Run again to check signed-in guests.","Security")}
   {card(<HardDrive size={18}/>,"Hub quota",l?(remaining<1048576?(remaining?"Under 1 MiB left":"Full"):Math.floor(remaining/1048576)+" MiB left"):"Unavailable",
    l?l.quota+" MiB limit for stored content. "+(remaining<limit*.1?"Review uploads and Drive’s recycle bin.":"Disk space is separate."):"Run again to check the limit.","Files")}
-  {card(<DatabaseBackup size={18}/>,"Local backups",b?(b.error?"Check backup":b.running?"In progress":latest?new Date(latest*1000).toLocaleDateString():"None yet"):"Unavailable",
-   b?(b.error?"Open Backups for the error and next steps.":(b.daily?"Daily schedule on. ":"Daily schedule off. ")+(latest?"Verify the latest copy in Backups.":"Make a copy before upgrading.")):"Open Backups to check the folder.","Backups")}
+  {card(<DatabaseBackup size={18}/>,"Local backups",b?((b.error||b.schedule_error)?"Check backup":b.running?"In progress":latest?new Date(latest*1000).toLocaleDateString():"None yet"):"Unavailable",
+   b?((b.error||b.schedule_error)?"Open Backups for the error and next steps.":(b.daily?"Automatic schedule on. ":"Automatic schedule off. ")+(latest?"Verify the latest copy in Backups.":"Make a copy before upgrading.")):"Open Backups to check the folder.","Backups")}
  </div>
 }

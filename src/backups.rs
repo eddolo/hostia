@@ -6,14 +6,66 @@ use rusqlite::{backup::Backup,OpenFlags};
 static RUNNING:AtomicBool=AtomicBool::new(false);
 static LAST_ERROR:Mutex<Option<&'static str>>=Mutex::new(None);
 const FAILED:Failure=(StatusCode::INTERNAL_SERVER_ERROR,"Backup failed. Check free space and write access to the Backups folder.");
-const DAY:u64=86400;
+const BAD_PLAN:Failure=(StatusCode::BAD_REQUEST,"Choose a listed backup interval and keep between 3 and 30 automatic copies.");
+const PLAN_IO:Failure=(StatusCode::INTERNAL_SERVER_ERROR,"Cannot read the backup schedule. Check permissions and the schedule file in Backups. Automatic cleanup is suspended.");
+
+#[derive(Clone,Copy,Serialize,Deserialize)]
+struct Plan {hours:u64, keep:usize}
+impl Default for Plan {
+    fn default()->Self{Self{hours:24,keep:3}}
+}
+impl Plan {
+    fn valid(self)->bool{matches!(self.hours,6|12|24|48|168)&&(3..=30).contains(&self.keep)}
+}
+fn plan(dir:&Path)->Result<(bool,Plan),Failure>{
+    for (file,enabled) in [("daily.enabled",true),("daily.paused",false)] {
+        let path=dir.join(file);
+        match fs::symlink_metadata(&path){
+            Err(e) if e.kind()==std::io::ErrorKind::NotFound=>continue,
+            Ok(m) if m.is_file()&&m.len()<=128=>{},
+            _=>return Err(PLAN_IO),
+        }
+        let bytes=fs::read(path).map_err(|_|PLAN_IO)?;
+        if bytes==b"1"{return Ok((enabled,Plan::default()))}
+        let value:Plan=serde_json::from_slice(&bytes).map_err(|_|PLAN_IO)?;
+        if !value.valid(){return Err(PLAN_IO)}
+        return Ok((enabled,value))
+    }
+    Ok((false,Plan::default()))
+}
+fn save_plan(dir:&Path,s:Schedule)->Result<(),Failure>{
+    use std::io::Write;
+    let (active,current)=match plan(dir){
+        Ok(settings)=>settings,
+        Err(_) if s.daily&&s.hours.is_some()&&s.keep.is_some()=> (false,Plan::default()),
+        Err(e)=>return Err(e),
+    };
+    let flag=dir.join("daily.enabled");
+    if !s.daily{
+        if active{fs::rename(flag,dir.join("daily.paused")).map_err(|_|FAILED)?}
+        return Ok(())
+    }
+    let next=Plan{hours:s.hours.unwrap_or(current.hours),keep:s.keep.unwrap_or(current.keep)};
+    if !next.valid(){return Err(BAD_PLAN)}
+    fs::create_dir_all(dir).map_err(|_|FAILED)?;
+    let tmp=dir.join(format!("schedule-{:016x}.partial",OsRng.next_u64()));
+    let mut file=fs::File::create_new(&tmp).map_err(|_|FAILED)?;
+    let result=(||{
+        file.write_all(&serde_json::to_vec(&next).map_err(|_|FAILED)?).map_err(|_|FAILED)?;
+        file.sync_all().map_err(|_|FAILED)?;
+        drop(file);
+        fs::rename(&tmp,flag).map_err(|_|FAILED)
+    })();
+    if result.is_err(){let _=fs::remove_file(tmp);}
+    result
+}
 
 #[derive(Serialize)]
 struct Entry {protected:Option<bool>,name:String,bytes:u64,time:u64,automatic:bool}
 #[derive(Serialize)]
-pub struct Summary {mirror:Option<String>,protected:bool,folder:String,daily:bool,running:bool,error:Option<&'static str>,entries:Vec<Entry>}
+pub struct Summary {mirror:Option<String>,protected:bool,folder:String,daily:bool,hours:u64,keep:usize,schedule_error:Option<&'static str>,running:bool,error:Option<&'static str>,entries:Vec<Entry>}
 #[derive(Deserialize)]
-pub struct Schedule {daily:bool}
+pub struct Schedule {daily:bool,hours:Option<u64>,keep:Option<usize>}
 
 fn root(h:&Hub)->Result<PathBuf,Failure>{
     let db=h.db.lock().map_err(|_|INTERNAL)?;
@@ -40,26 +92,37 @@ fn list(dir:&Path)->Result<Vec<Entry>,Failure>{
 pub async fn summary(State(h):State<Shared>,headers:HeaderMap)->Result<Json<Summary>,Failure>{
     owner(&h,&headers)?;
     let dir=root(&h)?;
+    let settings=plan(&dir);
+    let schedule_error=settings.as_ref().err().map(|e|e.1);
+    let (daily,policy)=settings.unwrap_or_default();
     Ok(Json(Summary{mirror:mirror_dir().map(|p|p.display().to_string()),protected:h.key.is_some(),
-        daily:dir.join("daily.enabled").is_file(),folder:dir.display().to_string(),entries:list(&dir)?,
+        daily,hours:policy.hours,keep:policy.keep,schedule_error,folder:dir.display().to_string(),entries:list(&dir)?,
         running:RUNNING.load(Ordering::Acquire),error:*LAST_ERROR.lock().map_err(|_|INTERNAL)?
     }))
 }
 pub async fn schedule(State(h):State<Shared>,headers:HeaderMap,Json(s):Json<Schedule>)->Result<StatusCode,Failure>{
     owner(&h,&headers)?;
     let dir=root(&h)?;
-    let flag=dir.join("daily.enabled");
-    if s.daily{
-        fs::create_dir_all(&dir).map_err(|_|FAILED)?;
-        fs::write(flag,b"1").map_err(|_|FAILED)?;
-        if !RUNNING.load(Ordering::Acquire){let _=launch(dir,true,h.key.clone());}
-    }else if flag.exists(){fs::remove_file(flag).map_err(|_|FAILED)?}
+    let enable=s.daily;
+    if RUNNING.swap(true,Ordering::AcqRel){return Err((StatusCode::CONFLICT,"A backup or check is running. Try again shortly."))}
+    let result=save_plan(&dir,s);
+    RUNNING.store(false,Ordering::Release);
+    result?;
+    if enable{let _=launch(dir,true,h.key.clone());}
     Ok(StatusCode::NO_CONTENT)
 }
 pub(crate) fn snapshot(dir:&Path,daily:bool,key:Option<&vault::Key>)->Result<(),Failure>{
+    let mut keep=0;
     if daily{
-        if !dir.join("daily.enabled").is_file(){return Ok(())}
-        if let Some(e)=list(dir)?.iter().find(|e|e.automatic&&e.protected==Some(key.is_some())&&now().saturating_sub(e.time)<DAY){
+        let (enabled,policy)=plan(dir)?;
+        if !enabled{return Ok(())}
+        keep=policy.keep;
+        let current=now();
+        let entries=list(dir)?;
+        if entries.iter().any(|e|e.automatic&&e.time>current){
+            return Err((StatusCode::CONFLICT,"Automatic backup paused. Check the hub clock and future-dated copies before retrying."))
+        }
+        if let Some(e)=entries.iter().find(|e|e.automatic&&e.protected==Some(key.is_some())&&current-e.time<policy.hours*3600){
             return replicate(&dir.join(&e.name),key.is_some())
         }
     }
@@ -97,8 +160,11 @@ pub(crate) fn snapshot(dir:&Path,daily:bool,key:Option<&vault::Key>)->Result<(),
         fs::rename(&temp,&dest).map_err(|_|FAILED)?;
         replicate(&dest,key.is_some())?;
         if daily{
-            for old in list(dir)?.iter().filter(|e|e.automatic).skip(3){
-                fs::remove_file(dir.join(&old.name)).map_err(|_|FAILED)?;
+            let entries=list(dir)?;
+            if entries.iter().find(|e|e.automatic).is_some_and(|e|dir.join(&e.name)==dest){
+                for old in entries.iter().filter(|e|e.automatic).skip(keep){
+                    fs::remove_file(dir.join(&old.name)).map_err(|_|FAILED)?;
+                }
             }
         }
         Ok(())
