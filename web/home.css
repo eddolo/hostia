@@ -52,3 +52,9 @@ header>div>span{margin-left:auto}
 .userBadge button{font-size:13px;padding:8px 11px}
 .shell .launchGrid button>div{min-width:0;overflow-wrap:anywhere}
 @media(max-width:620px){.userBadge{width:100%;justify-content:space-between}.shell.landing{margin-top:0}.inside{padding-top:14px}}
+
+.manage .deviceStart{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#edf8f4;border:1px solid #cfe7dd;border-radius:16px;padding:16px;margin:16px 0}
+.manage .deviceStart div{flex:1 1 240px}
+.manage .deviceStart p{margin:4px 0 0}
+.manage .deviceStart button{background:white;border:1px solid #aecfc4}
+.manage .pairSteps strong{overflow-wrap:anywhere}

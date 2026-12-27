@@ -40,14 +40,15 @@ export function Manage({changed,logout,name,overview,url,user,role,auth,onNetwor
  const history=React.useRef<History>(new Map());
  const owner=role==="owner";
  const [deleting,ask]=useState<number|null>(null);
+ const [tvSetup,setTvSetup]=useState(false);
  const [path,choose]=useState(""),[ready,advance]=useState(false);
  const [sending,transfer]=useState("");
  const [page,select]=useState("Home"),[lib,set]=useState<Library>(),[busy,wait]=useState(false);
  const [error,fail]=useState(""),[notice,tell]=useState(""),[ip,address]=useState("");
  const locked=owner&&lib?.locked;
  const wizard=page==="Connect"&&!locked;
- const count=lib?.users.filter(u=>u.enabled).length??0;
- const step=lib?.network?4:!path?1:!ready||!count?2:3;
+ const count=lib?.users.filter(u=>u.enabled&&(!tvSetup||u.role==="viewer")).length??0;
+ const step=lib?.network?(tvSetup&&lib.network.pairing&&!count?2:4):!path?1:!ready||!count?2:3;
  const tab=locked&&["Connect","Network","Internet"].includes(page)?"Security":!wizard?page:step===4?"Network":step===3?path:step===2?"People":"Connect";
  async function request(path:string,init:RequestInit={}){
    const r=await fetch(url+"/api/"+path,{...init,headers:{...auth(),...init.headers},signal:path==="cinema/folder"?init.signal:init.signal?AbortSignal.any([init.signal,AbortSignal.timeout(10000)]):AbortSignal.timeout(30000)});
@@ -105,9 +106,9 @@ export function Manage({changed,logout,name,overview,url,user,role,auth,onNetwor
    cinemaQueue.current.then(()=>request("cinema/progress")).then(r=>r.json()).then(rows=>{if(alive)countFilms(rows.length)}).catch(()=>{});
    return ()=>{alive=false}
  },[page]);
- function go(t:string){
+ function go(t:string,tv=false){
    if(busy)return;
-   ask(null);choose("");advance(false);expand(false);select(t);run(load);
+   setTvSetup(tv);ask(null);choose(tv?"Network":"");advance(false);expand(false);select(t);run(load);
    window.scrollTo(0,0)
  }
  const home=page==="Home",admin=owner&&(controls.includes(page)||page==="Control Centre");
@@ -125,6 +126,11 @@ export function Manage({changed,logout,name,overview,url,user,role,auth,onNetwor
  </div>
  {home&&!menu&&<>
  <div className="homeIntro"><h2>Welcome, {user}</h2><p>{role==="viewer"?"Browse what’s shared with you.":"Choose an app to get started."}</p></div>
+ {owner&&url.startsWith("http:")&&lib&&!locked&&<div className="deviceStart">
+   <div><b>{lib.network?"Connect another device":"Connect a device"}</b><p>{lib.network?"Review access before inviting anyone.":"Sharing is off. You can keep using this hub privately."}</p></div>
+   <button disabled={busy} onClick={()=>go("Connect",true)}>Set up TV</button>
+   <button disabled={busy} onClick={()=>go("Connect")}>Phone or browser</button>
+ </div>}
  <div className="launchGrid">{apps.map(({title,icon:Icon,caption,color})=><button key={title} className={color} aria-label={title} disabled={busy} onClick={()=>go(title)}>
  <span><Icon size={27}/></span><div>{title}<p>{caption}</p></div><ChevronRight size={16}/></button>)}</div>
  {unfinished>0&&<button className="continueRow" disabled={busy} onClick={()=>go("Cinema")}><PlayCircle size={20}/>Continue watching · {unfinished} in progress<ChevronRight size={16}/></button>}
@@ -141,7 +147,7 @@ export function Manage({changed,logout,name,overview,url,user,role,auth,onNetwor
  {owner&&lib&&page==="Control Centre"&&<details className="firstSteps" open={!lib.files.length&&!lib.users.length}>
  <summary>Get started with Hostia</summary>
  <p>Try Hostia with test data. Keep originals and a separate backup. Sharing starts off.</p>
- <div>{[["Drive","01","Store a private file"],["Security","02","Protect your account"],["Backups","03","Make a backup"],["Connect","04","Invite someone"]].map(([t,n,title])=><button key={t} type="button" disabled={busy||!!locked&&t==="Connect"} onClick={()=>{ask(null);choose("");advance(false);select(t);run(load)}}><small>{n}</small>{title}</button>)}</div>
+ <div>{[["Drive","01","Store a private file"],["Security","02","Protect your account"],["Backups","03","Make a backup"],["Connect","04","Invite someone"]].map(([t,n,title])=><button key={t} type="button" disabled={busy||!!locked&&t==="Connect"} onClick={()=>{go(t)}}><small>{n}</small>{title}</button>)}</div>
  </details>}
  {!home&&["Files","People","Network","Internet","Connect"].includes(page)&&<button className="reload" aria-label="Refresh list" disabled={busy} onClick={()=>run(load,"Updated")}><RefreshCw size={16}/></button>}
  {error&&<p role="alert">{error}</p>}{(busy||notice)&&<p role="status">{busy?"Working…":notice}</p>}
@@ -151,7 +157,7 @@ export function Manage({changed,logout,name,overview,url,user,role,auth,onNetwor
  {tab==="Security"&&<Factor request={request} user={user}/>}
  {owner&&tab==="Security"&&<Security request={request} reload={load}/>}
  {wizard&&<div className="wizard">
-   <div className="wizardTop"><b>Connection setup</b><span>Step {step} of 4</span></div>
+   <div className="wizardTop"><b>{tvSetup?"TV setup":"Connection setup"}</b><span>Step {step} of 4</span></div>
    <ol>{["Route","Accounts","Sharing","Guests"].map((name,i)=><li key={name} aria-current={step===i+1?"step":undefined} className={step>=i+1?"filled":""}>{name}</li>)}</ol>
    {step===1&&<>
     <h3>Where is your guest?</h3>
@@ -161,9 +167,10 @@ export function Manage({changed,logout,name,overview,url,user,role,auth,onNetwor
     </div>
    </>}
    {step===2&&<>
-     <h3>Prepare a guest account</h3>
-     <p>{count?count+" enabled. Choose the person when you create their invitation.":"Add a Viewer or Member below. Use a separate account for each person."} Keep the owner password private.</p>
-     <div className="group"><button onClick={()=>choose("")}>Change route</button><button className="primary" disabled={!count} onClick={()=>advance(true)}>Continue to sharing</button></div>
+     <h3>{tvSetup?"Choose a Viewer for the TV":"Prepare a guest account"}</h3>
+     {tvSetup&&<p>Use a dedicated Viewer without two-step login for approval from this dashboard. Save the password privately. You won’t type it on the TV. For a two-step account, sign in manually instead.</p>}
+     <p>{count?count+" enabled. Select the account when granting access.":"Add an account below. Use a separate account for each person."} Keep the owner password private.</p>
+     <div className="group"><button onClick={()=>{setTvSetup(false);choose("");advance(false)}}>{lib.network?"Show sharing":tvSetup?"Other connections":"Change route"}</button><button className="primary" disabled={!count} onClick={()=>advance(true)}>Continue to sharing</button></div>
    </>}
    {step===3&&<>
      <h3>{path==="Network"?"Set up local sharing":"Set up direct sharing"}</h3>
@@ -172,7 +179,12 @@ export function Manage({changed,logout,name,overview,url,user,role,auth,onNetwor
    </>}
    {step===4&&<>
      <h3>{lib.network?.guest?"Direct":"Local"} listener running</h3>
-     <p>{lib.network?.pairing?"Compare the full fingerprint with your guest over a trusted channel. Then create their invitation in Browser pairing below. Check Guest activity after they sign in.":"Password-only sharing is active. Stop sharing to start again with browser pairing and guest activity."}</p>
+     {tvSetup&&lib.network?.pairing?<div className="pairSteps">
+      <h3>Open Hostia Cinema on the TV</h3>
+      <p>Enter <strong>{lib.network.url.replace(/^https:\/\//,"")}</strong> on the TV. Compare the entire fingerprint below before continuing.</p>
+      <p>Choose <strong>Request access</strong>. Match all six digits with the request at the top of this dashboard, choose a Viewer and access duration, then select <strong>Approve TV</strong>. Deny unexpected requests.</p>
+      <p>Empty library? Open Cinema → More and share a media folder with that Viewer.</p>
+     </div>:<p>{lib.network?.pairing?"Compare the full fingerprint with your guest over a trusted channel. Then create their invitation in Browser pairing below. Check Guest activity after they sign in.":"Password-only sharing is active. Stop sharing to start again with browser pairing and guest activity."}</p>}
      <p>Stopping sharing disconnects all guests and clears approvals.</p>
    </>}
  </div>}
@@ -212,7 +224,7 @@ export function Manage({changed,logout,name,overview,url,user,role,auth,onNetwor
  <form className="new" onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);save("accounts",{...Object.fromEntries(f),enabled:true},"Account created",e.currentTarget)}}>
  <label>Username<input name="user" maxLength={32} required autoComplete="off"/></label>
  <label>Password<input type="password" name="password" minLength={12} maxLength={128} placeholder="12+ characters" required autoComplete="new-password"/></label>
- <label>Role<select name="role"><option value="viewer">Viewer</option><option value="member">Member</option></select></label>
+ <label>Role<select name="role"><option value="viewer">Viewer</option>{!(wizard&&tvSetup)&&<option value="member">Member</option>}</select></label>
  <button className="primary">Add user</button></form>
  {url.startsWith("http:")&&!!lib.users.length&&<Passwords owner={false} user={user} request={request} changed={changed} people={lib.users}/>}
  <p>Changing access signs that user out and clears their browser approvals and pending codes.</p>

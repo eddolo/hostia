@@ -2,7 +2,7 @@
 
 ## 1.2.0 in development
 
-The local owner can use Control Centre → Hub check for sharing advice, guest session counts, storage limits and backup status. Troubleshooting opens the relevant offline help topic. Published downloads remain on 1.1.0.
+The local owner can start TV or phone setup directly from Home without enabling sharing automatically. The local owner can use Control Centre → Hub check for sharing advice, guest session counts, storage limits and backup status. Troubleshooting opens the relevant offline help topic. Published downloads remain on 1.1.0.
 
 ## 1.1.0
 

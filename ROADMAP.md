@@ -1,4 +1,8 @@
-# Hostia 1.2 and beyond
+# Hostia 2.0 · Built-in apps working together
+
+1.2 through 1.5 are checkpoints. Finish with a verified 2.0 upgrade from 1.1, consistent navigation and permissions across devices, clear recovery paths and a documented release for each supported platform. Record test evidence, performance measurements, hardware gaps and the result of checking published downloads and update feeds.
+
+## Scope
 
 Hostia focuses on built-in apps. There is no third-party app platform or promise of personal support. Every feature should explain its own setup, limitations and recovery steps in the app and the standalone guide. Troubleshooting must work without an AI account or internet access.
 
