@@ -144,6 +144,7 @@ final class Screen extends FrameLayout implements SurfaceHolder.Callback {
     private boolean completed;
     final WatchParty party;
     int position(){return ready&&!closed?(pending.busy()?pending.target():current()):0;}
+    boolean wantsPlayback(){return ready&&playing&&!closed;}
     boolean running(){return ready&&playing&&held==0&&!timeline&&!closed&&!buffering&&!stream.waiting();}
     private int current(){
         if(!closed&&ready&&!pending.busy()&&!stream.waiting()){
@@ -271,6 +272,8 @@ final class Screen extends FrameLayout implements SurfaceHolder.Callback {
             duration=Math.max(0,m.getDuration());if(duration>0)film.duration=duration;stream.tune(duration);bar.setMax(Math.max(1,duration));ready=true;fit();
             if(from>0&&from<duration&&Library.resumeAt(from,duration)>0)seek(from);
             playing=!waitingForParty&&!menuPause;syncPlayback();show();post(tick);postDelayed(checkpoint,10000);
+            Runnable callback=onReady;onReady=null;
+            if(callback!=null)callback.run();
         });
         media.setOnSeekCompleteListener(m->{
             if(!closed&&pending.busy())afterSeek();
@@ -368,6 +371,7 @@ final class Screen extends FrameLayout implements SurfaceHolder.Callback {
         if(controls.getVisibility()==VISIBLE)show();
     }
     boolean waitingForParty;
+    Runnable onReady;
     private boolean menuPause;
     boolean pauseForMenu(){
         if(closed)return false;
@@ -465,7 +469,9 @@ final class Screen extends FrameLayout implements SurfaceHolder.Callback {
         if(error&&ready&&Library.resumeAt(lastPosition,duration)>0)position=lastPosition;
         closed=true;releaseKey();clearThumb();party.close();removeCallbacks(hide);removeCallbacks(tick);removeCallbacks(checkpoint);
         removeCallbacks(startup);removeCallbacks(seekTimeout);setKeepScreenOn(false);
-        progress.finish(position,duration,completed);
+        // An invite can be cancelled while its decoder is ready but before
+        // membership is confirmed. The guest has not watched from zero.
+        progress.finish(waitingForParty?-1:position,duration,completed&&!waitingForParty);
         ready=false;
         stream.close();
         media.release();

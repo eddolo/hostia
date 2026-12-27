@@ -1,5 +1,12 @@
 # Release history
 
+## 2.0.5 · TV 0.9.2 preview
+
+- Open More → Watch party on TV to pick a film or enter a ten-digit invite. The hub checks access and finds the film. The host chooses when to start.
+- Press Down during a party for live chat, reactions and a private phone QR. The host can manage guest playback controls and calls.
+- Remove from Continue watching now sits beside Resume in TV Details. Confirm Remove to clear the saved time for your account. Back cancels.
+- TV and web Cinema show progress for compatible playback. Back leaves an active conversion running. The starting session or local owner can stop the copy for everyone waiting. The original stays unchanged.
+
 ## TV 0.9.1 preview
 
 - The selected top tab keeps the remote highlight after OK. Down enters the page and Up from the first movie row returns to the active tab.

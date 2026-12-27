@@ -19,7 +19,7 @@ type Hub=SharingState&{pairing:boolean,service:string,version:string,address:str
 // HTTPS pages always use their own guest origin, including provider hostnames.
 const remote=location.protocol==="https:";
 const url=remote?location.origin:"http://127.0.0.1:47831";
-const dashboardVersion="2.0.4";
+const dashboardVersion="2.0.5";
 const duration=(s:number)=>[Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(n=>String(n).padStart(2,"0")).join(":");
 
 import {Forgot} from "./Passwords";

@@ -151,6 +151,119 @@ def check_header_navigation():
     move(down,play)
     print('D-pad header activation, adjacent tabs, Movies grid and return to Home Play passed',flush=True)
 
+def check_party(owner, items):
+    # Observe the real application's invite and chat using a second signed-in
+    # synthetic participant. No one gets access by presenting a code alone.
+    film=next(f for f in items if f['name']=='Alpine.mp4')
+    ref=dict(source='disk',id=film['id'])
+    cache=library.parent/'store'/'cinema-cache'
+    tap('Details')
+    tap('Watch party')
+    expect('Start watch party')
+    tap('Change video')
+    tap('Harbour')
+    expect('Start watch party')
+    assert not cache.exists() or not list(cache.iterdir()),'Picker started a conversion'
+    tap('Change video')
+    tap('Alpine')
+    tap('Start watch party')
+    tree,_=expect('Play together')
+    code=next(n.get('text').replace(' ','') for n in tree.iter('node') if re.fullmatch(r'\d{5} \d{5}',n.get('text','')))
+    def party(action,**kwargs):
+        return api('party',dict(action=action,code=code,**kwargs),owner)
+    assert party('resolve')['movie']==ref
+    playback=api('cinema',ref,owner)
+    assert not party('join')['playing']
+    # Keep the second participant active while Android resolves focus or an IME.
+    import threading
+    def heartbeat(room):
+        while True:
+            time.sleep(5)
+            try:api('party',dict(action='poll',code=room),owner)
+            except (OSError,AssertionError):return
+    threading.Thread(target=heartbeat,args=(code,),daemon=True).start()
+    print('TV host chose a different title, created a paused invite and second client joined',flush=True)
+    # Exercise actual remote focus while the party polls.
+    key(20)
+    if expect('Chat')[1].get('focused')!='true':
+        key(20)
+    assert expect('Chat')[1].get('focused')=='true'
+    key(23)
+    expect('Party chat')
+    party('chat',text='Ready to watch')
+    expect('owner   ·   Ready to watch')
+    assert expect('Message the party')[1].get('focused')=='true'
+    tap('Message the party')
+    adb('shell','input','text','Ready')
+    if 'mInputShown=true' in adb('shell','dumpsys','input_method'):key(4)
+    tap('Send')
+    expect('Party chat')
+    assert party('poll')['messages'][-1]['text']=='Ready'
+    tap('♥')
+    expect('Party chat')
+    assert party('poll')['messages'][-1]['text']=='♥'
+    key(4)
+    assert expect('Chat')[1].get('focused')=='true'
+    key(20)
+    assert expect('Connect phone')[1].get('focused')=='true'
+    key(23)
+    expect('New code')
+    tap('Done')
+    tap('Play together')
+    time.sleep(2)
+    assert party('poll')['playing']
+    key(20)
+    expect('Chat')
+    tap('End party')
+    print('Live incoming chat, TV message and reaction, phone QR screen, play and Down passed',flush=True)
+    key(85)
+    expect('Paused')
+    key(4)
+    key(4)
+    tree,remove=expect('Remove from Continue watching')
+    resume=next(n for n in tree.iter('node') if n.get('text')=='▶   Resume')
+    bounds=lambda n:list(map(int,re.findall(r'\d+',n.get('bounds'))))
+    assert abs(bounds(resume)[1]-bounds(remove)[1])<12
+    tap('Remove from Continue watching')
+    key(4)
+    expect('▶   Resume')
+    tap('Remove from Continue watching')
+    tap('Remove')
+    expect('▶   Play')
+    key(4)
+    tap('Harbour')
+    tap('Watch party')
+    tap('Party code')
+    code=api('party',dict(action='create',position=0),owner)['code']
+    threading.Thread(target=heartbeat,args=(code,),daemon=True).start()
+    adb('shell','input','text',code)
+    if 'mInputShown=true' in adb('shell','dumpsys','input_method'):key(4)
+    tap('Join party')
+    tree,_=expect('Leave party')
+    assert any(n.get('text')=='Alpine' for n in tree.iter('node'))
+    assert len(party('poll')['people'])==2
+    tap('Leave party')
+    party('leave')
+    api('cinema/stop/'+playback,{},owner)
+    print('Details removal + cancel and code-only join from another movie passed',flush=True)
+    key(19)
+    key(4)
+    key(4)
+    expect('Watch party')
+    key(4)
+    tap('Harbour')
+    tap('Watch party')
+    tap('Start watch party')
+    expect('Stop conversion')
+    key(22)
+    tree,stop=expect('Stop conversion')
+    assert stop.get('focused')=='true'
+    key(23)
+    expect('Start watch party')
+    assert not list(cache.glob('*.mp4')) and not list(cache.glob('*.partial'))
+    print('Party preparation cancelled on TV without publishing a partial video',flush=True)
+
+
 def test():
     owner=api('login',dict(user='owner',password='dummy-test-pass'))['token']
     info=api('library',token=owner)['network']
@@ -178,6 +291,9 @@ def test():
     api('tv/requests',dict(**req,action='approve',user='reader',hour=False),owner)
     expect('Music')
     print('Verified fingerprint, matching request and approval to Home in %.1fs'%(time.monotonic()-start),flush=True)
+    if os.getenv('HOSTIA_TV_PARTY'):
+        check_party(owner,items)
+        return
     if os.getenv('HOSTIA_TV_RECOVERY'):
         check_recovery(owner)
     check_header_navigation()
@@ -395,7 +511,12 @@ with tempfile.TemporaryDirectory() as tmp:
     def ff(*args):
         sp.run(['ffmpeg','-v','error','-n','-nostdin',*args],cwd=library,check=True,creationflags=flags)
     ff('-f','lavfi','-i','testsrc2=size=180x320:rate=15:duration=120','-c:v','libx264','-preset','ultrafast','Alpine.mp4')
-    ff('-f','lavfi','-i','testsrc2=size=320x180:rate=15:duration=120','-c:v','mpeg4','Harbour.avi')
+    if os.getenv('HOSTIA_TV_PARTY'):
+        ff('-f','lavfi','-i','testsrc2=size=960x540:rate=24:duration=5','-c:v','mpeg4','sample.avi')
+        ff('-stream_loop','119','-i','sample.avi','-c','copy','Harbour.avi')
+        (library/'sample.avi').unlink()
+    else:
+        ff('-f','lavfi','-i','testsrc2=size=320x180:rate=15:duration=120','-c:v','mpeg4','Harbour.avi')
     (library/'Alpine.en.srt').write_text('1\n00:00:00,000 --> 00:01:59,000\nPortrait sample cue\n')
     for name in ['First','Second']:
         ff('-f','lavfi','-i','anullsrc=r=44100:cl=stereo','-t','180','-metadata','artist=North',

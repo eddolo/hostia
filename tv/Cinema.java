@@ -543,7 +543,7 @@ public final class Cinema extends Activity {
         if(status!=null)status.removeCallbacks(tickAudio);
         browser.removeCallbacks(poll);
         at=0;lastInput=0;seriesFilter="";songVolume=1;
-        openParty=showingSettings=resumeVideo=false;
+        showingSettings=resumeVideo=false;
         Arrays.fill(shelfTop,0);Arrays.fill(shelfKey,"");Arrays.fill(shelfQuery,"");returnToShelf=false;albumMode=0;
         stopAudio();playlist.clear();lastFolder=folder=album=musicQuery=musicError="";offset=0;repeatSong=likedOnly=false;status=null;
         featured=null;backdrop=null;queue=null;retain="";cards=null;poster=null;
@@ -2277,6 +2277,11 @@ private Showcase lounge;
         button(r,"Watchlist",()->filter(2));
         button(r,"Refresh",this::refresh);
         r=row();
+        if(!library.all.isEmpty())button(r,"Watch party",()->{
+            Film choice=library.all.get(0);
+            for(Film f:library.all)if(f.key.equals(homeKey)){choice=f;break;}
+            selectPartyFilm(choice);
+        });
         if(!hub.tunnel)button(r,"Cast",this::cast);
         updates.attach(button(r,"Updates",()->updates.click()),true);
         button(r,"Help",this::help);button(r,"Sign out",this::logout);
@@ -2357,9 +2362,8 @@ private Showcase lounge;
             LinearLayout top=lineView();
             if(details){
                 nav(top,"←   Back",Cinema.this::grid);spacer(top);
-                if(selected.position>0)nav(top,"Remove from Continue watching",Cinema.this::removeFromContinue);
                 nav(top,"Playback settings",Cinema.this::settings);
-                nav(top,"Watch party",()->{openParty=true;play(selected.position);});
+                nav(top,"Watch party",Cinema.this::partyLobby);
             }else{
                 top.addView(driveMark(),new LinearLayout.LayoutParams(dp(28),dp(28)));
                 TextView word=text("  Hostia",wide<900?17:22,TEXT);word.setTypeface(Typeface.DEFAULT_BOLD);top.addView(word);
@@ -2391,13 +2395,17 @@ private Showcase lounge;
             playButton.setPadding(dp(21),dp(10),dp(21),dp(10));
             if(details){
                 Film f=selected;
-                if(f.position>0)button(actions,"Restart",()->play(0));
-                button(actions,f.saved?"★  Saved":"＋  Watchlist",()->{
+                if(f.position>0){
+                    button(actions,"Remove from Continue watching",()->confirmRemoval(f));
+                    button(actions,"Restart",()->play(0));
+                }
+                LinearLayout extras=lineView();
+                button(extras,f.saved?"★  Saved":"＋  Watchlist",()->{
                     Hub h=hub;
                     run("Updating watchlist…",()->h.api("cinema/watchlist",f.json().put("saved",!f.saved)),v->{f.saved=!f.saved;details();},Cinema.this::details);
                 });
-                if(queue.step(f,-1)!=null)button(actions,"Previous",()->jump(-1));
-                if(queue.step(f,1)!=null)button(actions,"Next",()->jump(1));
+                if(queue.step(f,-1)!=null)button(extras,"Previous",()->jump(-1));
+                if(queue.step(f,1)!=null)button(extras,"Next",()->jump(1));
             }else{
                 contentEntry=playButton;
                 button(actions,"Details",()->chooseFilm(current,false));
@@ -2470,7 +2478,7 @@ private Showcase lounge;
                 }
                 loadAround(initial);
                 if(!detail)select(sections.get(name).get(pos));
-                for(int i=0;i<((ViewGroup)playButton.getParent()).getChildCount();i++){
+                if(!detail)for(int i=0;i<((ViewGroup)playButton.getParent()).getChildCount();i++){
                     ((ViewGroup)playButton.getParent()).getChildAt(i).setOnKeyListener((v,k,e)->{
                         if(k==KeyEvent.KEYCODE_DPAD_UP&&!detail){
                             if(e.getAction()==KeyEvent.ACTION_DOWN)activeTab.requestFocus();
@@ -2949,7 +2957,8 @@ private Showcase lounge;
     private FrameLayout removal;
     private Runnable cancelRemoval;
     private void confirmRemoval(Film film){
-        if(page!=GRID||film==null||film.position<=0||hub==null||removal!=null)return;
+        boolean browsing=page==GRID;
+        if((!browsing&&(page!=DETAIL||film!=selected))||film==null||film.position<=0||hub==null||removal!=null)return;
         int id=revision;
         View origin=getCurrentFocus();
         FrameLayout root=(FrameLayout)findViewById(android.R.id.content);
@@ -2979,7 +2988,7 @@ private Showcase lounge;
         overlay.setOnClickListener(v->cancelRemoval.run());
         button(controls,"Cancel",cancelRemoval);
         TextView confirm=button(controls,"Remove",()->{
-            if(page==GRID&&revision==id&&removal==overlay)removeFromContinue(film,true);
+            if(revision==id&&removal==overlay)removeFromContinue(film,browsing);
         });
         int width=Math.min(590,getResources().getConfiguration().screenWidthDp-52);
         overlay.addView(box,new FrameLayout.LayoutParams(dp(width),-2,Gravity.CENTER));
@@ -2987,9 +2996,6 @@ private Showcase lounge;
         libraryView.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
         libraryView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         confirm.setFocusableInTouchMode(true);confirm.requestFocus();
-    }
-    private void removeFromContinue(){
-        if(page==DETAIL)removeFromContinue(selected,false);
     }
     private void removeFromContinue(Film film,boolean browsing){
         if(film==null||film.position<=0||hub==null)return;
@@ -3115,6 +3121,9 @@ private Showcase lounge;
         player.subtitles(selected.tracks.get(0),null);
     }
     private LinearLayout options(String title){
+        partyBack=null;
+        if(player!=null)player.party.onChange=null;
+        menu.setLayoutParams(new FrameLayout.LayoutParams(-1,-1));
         menu.removeAllViews();
         LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);
         list.setPadding(dp(30),dp(14),dp(30),dp(16));
@@ -3207,6 +3216,9 @@ private Showcase lounge;
     private void closeMenu(){
         if(menu==null)return;
         if(player!=null){
+            partyBack=null;
+            player.party.onChange=null;
+            player.onReady=null;
             player.removeView(menu);
             player.waitingForParty=false;
             if(resumeVideo&&!paused&&player.party.state==null)player.resumeMenu();
@@ -3220,57 +3232,288 @@ private Showcase lounge;
         field.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(digits?10:240)});
         list.addView(field,new LinearLayout.LayoutParams(-1,dp(45)));return field;
     }
-    private void partyMenu(){
+    private static final int PARTY_LOBBY=22,PARTY_PICKER=23;
+    private Runnable partyBack;
+    private void selectPartyFilm(Film f){
+        selected=f;retain=f.key;resetQueue();partyLobby();
+    }
+    private LinearLayout partyColumn(LinearLayout row,float weight,int bg){
+        LinearLayout col=new LinearLayout(this);col.setOrientation(LinearLayout.VERTICAL);
+        col.setBackground(box(bg));col.setPadding(dp(18),dp(14),dp(18),dp(12));
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-1,weight);
+        lp.setMarginEnd(dp(12));row.addView(col,lp);return col;
+    }
+    private TextView heading(LinearLayout col,String value,int size){
+        TextView label=text(value,size,TEXT);label.setTypeface(Typeface.DEFAULT_BOLD);
+        label.setMaxLines(2);label.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        col.addView(label);return label;
+    }
+    private LinearLayout partyRow(LinearLayout parent){
+        LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);parent.addView(row);return row;
+    }
+    private void partyLobby(){
+        layout(PARTY_LOBBY,"Watch party");
+        Film f=selected;
+        LinearLayout cols=row();
+        LinearLayout host=partyColumn(cols,1.16f,0xff102b2e);
+        host.addView(text("HOST   /   UP TO SIX PEOPLE",13,MINT));
+        ImageView art=new ImageView(this);
+        art.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        if(covers.get(f.key)==null)art.setBackground(new Scenery(f.name));
+        else art.setImageBitmap(covers.get(f.key));
+        host.addView(art,new LinearLayout.LayoutParams(-1,dp(Math.min(138,getResources().getConfiguration().screenHeightDp/5))));
+        heading(host,f.name,21);
+        host.addView(text(f.format+(f.position>0?"   ·   Resume at "+Screen.time(f.position):"   ·   From the beginning"),14,MUTED));
+        LinearLayout actions=partyRow(host);
+        TextView start=button(actions,"Start watch party",()->play(f.position,""));
+        button(actions,"Change video",this::partyPicker);
+        host.addView(text("Get a private invite code. You choose when to press Play.",14,MUTED));
+        LinearLayout guest=partyColumn(cols,1,0xff111f2b);
+        guest.addView(text("JOIN A FRIEND",13,MINT));
+        heading(guest,"Have an invite?",22);
+        guest.addView(text("Enter the host’s ten digits. We’ll find the film on this hub.",15,MUTED));
+        EditText code=partyField(guest,"Party code",true);
+        TextView join=button(guest,"Join party",()->resolveInvite(code));
+        fields(join,code);
+        guest.addView(text("Everyone needs their own connection and access to the film. Use your phone for voice or chat.",14,MUTED));
+        button(row(),"Back to details",this::details);
+        selectFirst(start);
+    }
+    private void resolveInvite(EditText input){
+        String code=input.getText().toString().trim();
+        if(!code.matches("[0-9]{10}")){warn("Enter the ten digits from your host.");input.requestFocus();return;}
+        Hub h=hub;
+        run("Finding the invited video…",()->{
+            try{
+                return new JSONObject(h.api("party",new JSONObject().put("action","resolve").put("code",code))).getJSONObject("movie");
+            }catch(Hub.Rejected error){
+                // Earlier hubs can join only with the same movie already open.
+                if(error.expired)throw error;
+                throw new Hub.Rejected("Check the code and video access. On older hubs, play the same film and join from Down → Watch party.");
+            }
+        },movie->{
+            for(Film f:library.all)if(f.id==movie.optLong("id")&&f.source.equals(movie.optString("source"))){
+                selected=f;retain=f.key;resetQueue();play(0,code);return;
+            }
+            partyLobby();warn("Refresh Cinema and check that the owner has shared this film with you.");
+        },this::partyLobby);
+    }
+    private void partyPicker(){
+        layout(PARTY_PICKER,"Choose a video");
+        LinearLayout search=row();
+        EditText find=partyField(search,"Search videos or folders",false);
+        find.setLayoutParams(new LinearLayout.LayoutParams(0,dp(46),1));
+        button(search,"Cancel",this::partyLobby);
+        GridView movies=new GridView(this);
+        movies.setNumColumns(getResources().getConfiguration().screenWidthDp<860?2:3);
+        movies.setHorizontalSpacing(dp(9));movies.setVerticalSpacing(dp(9));
+        movies.setSelector(box(MINT));movies.setPadding(dp(4),dp(4),dp(4),dp(4));
+        List<Film> films=new ArrayList<>(library.all);
+        BaseAdapter adapter=new BaseAdapter(){
+            public int getCount(){return films.size();}
+            public Film getItem(int at){return films.get(at);}
+            public long getItemId(int at){return at;}
+            public View getView(int at,View old,ViewGroup owner){
+                Film f=getItem(at);
+                LinearLayout tile=new LinearLayout(Cinema.this);
+                tile.setPadding(dp(4),dp(4),dp(4),dp(4));
+                LinearLayout body=partyColumn(tile,1,f==selected?0xff17453d:PANEL);
+                body.setLayoutParams(new LinearLayout.LayoutParams(-1,dp(106)));
+                heading(body,f.name,16);
+                TextView folder=text((f==selected?"✓   ":"")+f.format+"   ·   "+f.folder,13,MINT);
+                folder.setSingleLine(true);folder.setEllipsize(android.text.TextUtils.TruncateAt.END);body.addView(folder);
+                return tile;
+            }
+        };
+        movies.setAdapter(adapter);
+        movies.setOnItemClickListener((parent,view,pos,id)->selectPartyFilm(films.get(pos)));
+        find.addTextChangedListener(new android.text.TextWatcher(){
+            public void beforeTextChanged(CharSequence s,int a,int b,int c){}
+            public void onTextChanged(CharSequence s,int a,int b,int c){}
+            public void afterTextChanged(android.text.Editable s){
+                String q=s.toString().trim().toLowerCase(Locale.ROOT);films.clear();
+                for(Film f:library.all)if((f.name+" "+f.folder).toLowerCase(Locale.ROOT).contains(q))films.add(f);
+                adapter.notifyDataSetChanged();movies.setSelection(0);
+                if(films.isEmpty())warn("No videos found. Try another name.");else message.setVisibility(View.GONE);
+            }
+        });
+        find.setOnEditorActionListener((v,action,event)->{movies.requestFocus();return false;});
+        panel.addView(movies,new LinearLayout.LayoutParams(-1,dp(Math.max(164,getResources().getConfiguration().screenHeightDp-180))));
+        movies.requestFocus();movies.setSelection(Math.max(0,films.indexOf(selected)));
+    }
+    private void openPartyWhenReady(String invite){
+        Screen screen=player;
+        screen.waitingForParty=true;
+        openOverlay();resumeVideo=false;
+        LinearLayout wait=options("Watch party");
+        heading(wait,selected.name,24);
+        wait.addView(text(invite.isEmpty()?"Getting your invite ready…":"Joining your friends…",18,MINT));
+        partyBack=()->screen.finish(false);
+        selectFirst(button(wait,"Cancel",partyBack));
+        screen.onReady=()->{
+            if(player!=screen||menu==null)return;
+            screen.party.send(invite.isEmpty()?"create":"join",invite,"",()->{
+                if(player==screen&&menu!=null){screen.waitingForParty=false;partyMenu();}
+            },()->{if(player==screen&&menu!=null)partyMenu();});
+        };
+    }
+    private void partyLabel(TextView view,String label){
+        // Polling must not interrupt the keyboard or trigger a new accessibility
+        // announcement every second when nothing changed.
+        if(!label.contentEquals(view.getText()))view.setText(label);
+    }
+    private void partyMenu(){partyMenu("");}
+    private void partyMenu(String returnTo){
         if(menu==null||player==null)return;
         WatchParty party=player.party;
         JSONObject room=party.state;
-        LinearLayout list=options(room==null?"Hostia Together":"Together    /    "+party.formatted());
-        LinearLayout actions=new LinearLayout(this);list.addView(actions);
+        LinearLayout list=options("Watch party");
         if(room==null){
-            TextView create=button(actions,"Start watch party",()->party.send("create","","",this::partyMenu));
-            list.addView(text("To join, open the same video and enter the host’s ten digits.",15,MUTED));
+            heading(list,selected.name,22);
+            TextView create=button(list,"Start watch party",()->party.send("create","","",this::partyMenu));
+            list.addView(text("To join from playback, open the same video and enter the host’s ten digits.",15,MUTED));
             EditText code=partyField(list,"Party code",true);
             fields(button(list,"Join party",()->party.send("join",code.getText().toString(),"",this::partyMenu)),code);
+            button(list,"Return to video",this::closeMenu);
             selectFirst(create);return;
         }
-        TextView back=button(actions,"Watch",this::closeMenu);
-        button(actions,"Connect phone",()->party.send("pair","","",()->{
-            if(menu==null||player==null)return;
-            LinearLayout qr=options("Scan with your phone   ·   Private pass   ·   90 seconds");
-            try{
-                int size=dp(Math.max(140,Math.min(290,getResources().getConfiguration().screenHeightDp-145)));
-                ImageView image=new ImageView(this);image.setImageBitmap(party.qr(size));qr.addView(image,new LinearLayout.LayoutParams(size,size));
-                qr.addView(text("Check the hub address before connecting. Use headphones for calls.",14,MUTED));
-            }catch(Exception e){qr.addView(text("Request another QR code.",15,TEXT));}
-            selectFirst(button(qr,"Done",this::partyMenu));
-        }));
-        button(actions,party.hidden?"Show chat":"Cinema mode",()->{party.hidden=!party.hidden;party.hideNotice();closeMenu();});
-        button(actions,party.host()?"End party":"Leave",()->party.send("leave","","",this::closeMenu));
-        LinearLayout reactions=new LinearLayout(this);list.addView(reactions);
-        for(String emoji:new String[]{"♥","😂","👏","😮"})button(reactions,emoji,()->party.send("chat",emoji,"",this::closeMenu));
-        button(reactions,"Chat",()->{
-            LinearLayout chat=options("Party chat");
-            EditText input=partyField(chat,"Message the party",false);
-            fields(button(chat,"Send",()->party.send("chat",input.getText().toString(),"",this::closeMenu)),input);
-            JSONArray messages=room.optJSONArray("messages");
-            for(int i=messages.length()-1;i>=0;i--){
-                JSONObject m=messages.optJSONObject(i);
-                chat.addView(text(m.optString("user")+"    "+m.optString("text"),15,TEXT));
-            }
-            input.requestFocus();
+        LinearLayout columns=partyRow(list);
+        LinearLayout controls=partyColumn(columns,1.1f,0xff112b2d);
+        controls.addView(text("INVITE CODE",13,MINT));
+        TextView code=heading(controls,party.formatted(),33);code.setLetterSpacing(.12f);
+        controls.addView(text("Share privately. Friends on this hub open More → Watch party, enter these digits and choose Join party.",15,TEXT));
+        heading(controls,selected.name,18);
+        TextView people=text("",15,MINT);controls.addView(people);
+        TextView phone=text("",14,MUTED);controls.addView(phone);
+        LinearLayout tools=partyColumn(columns,1,0xff101e29);
+        tools.addView(text("TOGETHER",13,MINT));
+        TextView watch=button(tools,"Watch",()->{
+            boolean start=party.host()&&!player.running();
+            closeMenu();if(start)player.resumeMenu();
         });
-        if(party.host())button(list,room.optBoolean("shared")?"Only host controls":"Allow guest controls",()->party.send("share","","",this::partyMenu));
-        if(room.optBoolean("linked"))button(list,"Disconnect phone",()->party.send("unpair","","",this::partyMenu));
+        TextView chat=button(tools,"Chat",this::partyChat);
+        TextView phoneButton=button(tools,"Connect phone",this::partyPhone);
+        TextView peopleButton=button(tools,"People and controls",this::partyPeople);
+        button(tools,"Playback settings",this::queueMenu);
+        button(tools,party.host()?"End party":"Leave party",()->party.send("leave","","",this::closeMenu));
+        list.addView(text("Press ↓ while watching to open your party. Back closes this panel.",14,MUTED));
+        party.onChange=()->{
+            JSONObject state=party.state;
+            if(state==null){closeMenu();return;}
+            JSONArray members=state.optJSONArray("people");
+            List<String> names=new ArrayList<>();
+            for(int i=0;i<members.length();i++){
+                JSONObject p=members.optJSONObject(i);
+                names.add(p.optString("user")+(p.optString("id").equals(state.optString("host"))?" (host)":""));
+            }
+            Collections.sort(names);
+            partyLabel(people,names.size()+" of 6 connected   ·   "+android.text.TextUtils.join(", ",names));
+            partyLabel(phone,state.optBoolean("linked")?"Your phone is connected":"Connect your phone to type or talk.");
+            partyLabel(watch,party.host()&&!player.running()?"Play together":"Watch");
+        };
+        party.onChange.run();
+        selectFirst(returnTo.equals("chat")?chat:returnTo.equals("phone")?phoneButton:returnTo.equals("people")?peopleButton:watch);
+    }
+    private void partyPhone(){
+        WatchParty party=player.party;
+        View origin=menu.getChildAt(0);
+        party.send("pair","","",()->{
+            if(menu==null||menu.getChildAt(0)!=origin||player==null||player.party!=party)return;
+            LinearLayout qr=options("Connect your phone");
+            partyBack=()->partyMenu("phone");
+            LinearLayout row=partyRow(qr);
+            try{
+                int size=dp(Math.max(140,Math.min(290,getResources().getConfiguration().screenHeightDp-135)));
+                ImageView image=new ImageView(this);image.setImageBitmap(party.qr(size));row.addView(image,new LinearLayout.LayoutParams(size,size));
+            }catch(Exception e){row.addView(text("Request another QR code.",15,TEXT));}
+            LinearLayout guide=partyColumn(row,1,0xff112b2d);
+            heading(guide,"Chat or talk from your phone",20);
+            guide.addView(text("Scan this private QR code with your own phone. Check the hub address before connecting. Use headphones for calls.",15,TEXT));
+            guide.addView(text("To invite a friend, share the ten digits instead.",15,MUTED));
+            TextView status=text("",16,MINT);guide.addView(status);
+            long start=SystemClock.elapsedRealtime();
+            party.onChange=()->{
+                if(party.state==null){closeMenu();return;}
+                long remaining=90-(SystemClock.elapsedRealtime()-start)/1000;
+                partyLabel(status,party.state.optBoolean("linked")?"Phone connected":remaining>0?"Scan within "+((remaining+4)/5*5)+" seconds":"Code expired. Choose New code.");
+            };
+            party.onChange.run();
+            LinearLayout actions=partyRow(guide);
+            selectFirst(button(actions,"Done",partyBack));
+            button(actions,"New code",this::partyPhone);
+        });
+    }
+    private void partyChat(){
+        if(player==null||menu==null||player.party.state==null)return;
+        WatchParty party=player.party;
+        LinearLayout chat=options("Party chat");
+        partyBack=()->partyMenu("chat");
+        menu.setLayoutParams(new FrameLayout.LayoutParams(dp(Math.min(456,getResources().getConfiguration().screenWidthDp*2/3)),-1,Gravity.END));
+        LinearLayout quick=partyRow(chat);
+        for(String reaction:new String[]{"♥","😂","👏","😮"})button(quick,reaction,()->party.send("chat",reaction,"",null));
+        EditText input=partyField(chat,"Message the party",false);
+        LinearLayout actions=partyRow(chat);
+        TextView send=button(actions,"Send",()->{
+            String draft=input.getText().toString();
+            if(draft.trim().isEmpty()){input.requestFocus();return;}
+            party.send("chat",draft,"",()->{
+                if(input.isAttachedToWindow()&&draft.equals(input.getText().toString()))input.setText("");
+            });
+        });
+        fields(send,input);
+        button(actions,"Use phone",this::partyPhone);
+        button(actions,"Watch",this::closeMenu);
+        TextView log=text("",15,TEXT);
+        log.setLineSpacing(dp(6),1);
+        log.setFocusable(true);log.setPadding(dp(10),dp(8),dp(10),dp(8));
+        log.setOnFocusChangeListener((v,on)->v.setBackground(box(on?0xff205250:PANEL)));
+        log.setBackground(box(PANEL));
+        log.setVerticalScrollBarEnabled(true);
+        log.setMovementMethod(android.text.method.ScrollingMovementMethod.getInstance());
+        chat.addView(log,new LinearLayout.LayoutParams(-1,dp(Math.max(110,getResources().getConfiguration().screenHeightDp-245))));
+        final long[] latest={-1};
+        party.onChange=()->{
+            if(party.state==null){closeMenu();return;}
+            JSONArray history=party.state.optJSONArray("messages");
+            long id=history.length()==0?0:history.optJSONObject(history.length()-1).optLong("id");
+            if(latest[0]==id)return;
+            latest[0]=id;
+            StringBuilder lines=new StringBuilder();
+            for(int i=history.length()-1;i>=0;i--){
+                JSONObject m=history.optJSONObject(i);
+                if(lines.length()>0)lines.append("\n\n");
+                lines.append(m.optString("user")).append("   ·   ").append(m.optString("text"));
+            }
+            int offset=log.getScrollY(),height=log.getLayout()==null?0:log.getLayout().getHeight();
+            log.setText(lines.length()==0?"Send a message or choose a reaction. Replies will appear here.":lines.toString());
+            if(offset>0)log.post(()->{if(log.getLayout()!=null)log.scrollTo(0,Math.max(0,offset+log.getLayout().getHeight()-height));});
+        };
+        party.onChange.run();
+        selectFirst(input);
+    }
+    private void partyPeople(){
+        if(menu==null||player==null||player.party.state==null)return;
+        WatchParty party=player.party;
+        JSONObject room=party.state;
+        LinearLayout list=options("People and controls");
+        partyBack=()->partyMenu("people");
+        TextView back=button(list,"Back to party",partyBack);
+        button(list,party.hidden?"Show chat during playback":"Hide chat during playback",()->{
+            party.hidden=!party.hidden;party.hideNotice();partyPeople();
+        });
+        if(party.host())button(list,room.optBoolean("shared")?"Only host controls":"Allow guest controls",()->party.send("share","","",this::partyPeople));
+        if(room.optBoolean("linked"))button(list,"Disconnect phone",()->party.send("unpair","","",this::partyPeople));
         JSONArray members=room.optJSONArray("people");
         for(int i=0;i<members.length();i++){
             JSONObject p=members.optJSONObject(i);String id=p.optString("id");
-            LinearLayout row=new LinearLayout(this);list.addView(row);
+            LinearLayout row=partyRow(list);
             row.addView(text((p.optBoolean("voice")?"●  ":"")+p.optString("user")+(id.equals(room.optString("host"))?" · Host   ":"   "),16,MINT));
             if(party.host()&&!id.equals(room.optString("me"))){
-                button(row,p.optBoolean("quiet")?"Allow call":"Mute",()->party.send("mute","",id,this::partyMenu));
-                button(row,"Remove",()->party.send("remove","",id,this::partyMenu));
+                button(row,p.optBoolean("quiet")?"Allow call":"Mute",()->party.send("mute","",id,this::partyPeople));
+                button(row,"Remove",()->party.send("remove","",id,this::partyPeople));
             }
         }
+        party.onChange=()->{if(party.state==null)closeMenu();};
         selectFirst(back);
     }
     private void audioMenu(){
@@ -3287,10 +3530,13 @@ private Showcase lounge;
             selectFirst(back);
         }catch(RuntimeException e){closeMenu();}
     }
-    private void queueMenu(){
+    private void openOverlay(){
         resumeVideo=player.party.state==null&&player.pauseForMenu();
         menu=new ScrollView(this);menu.setBackgroundColor(0xf0071820);
         player.addView(menu,new FrameLayout.LayoutParams(-1,-1));
+    }
+    private void queueMenu(){
+        if(menu==null)openOverlay();
         LinearLayout list=options("Playback    /    "+PlayQueue.MODES[mode()]);
         TextView focus=null;
         for(int delta:new int[]{-1,1}){
@@ -3316,50 +3562,77 @@ private Showcase lounge;
         selectFirst(focus==null?picture:focus);
     }
     private static final int PREPARE=12;
-    private void prepare(Film f,int pos,boolean together){
-        layout(PREPARE,"Preparing compatible playback");
+    private Runnable preparationBack;
+    private void prepare(Film f,int pos,String together){
+        boolean party=together!=null;
+        layout(PREPARE,party?"Watch party":"Preparing compatible playback");
+        preparationBack=party?this::partyLobby:this::details;
         line(f.name,20,MINT);
-        line("Your hub is preparing this video. The first play may take several minutes. You can return to Cinema while it finishes.",16,TEXT);
+        line(!party?"The hub is preparing a compatible copy.":together.isEmpty()?
+            "Preparing the film before we create your invite. You choose when to start playback.":
+            "Preparing the film before joining. The host must keep the party open.",16,TEXT);
         ProgressBar meter=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
         meter.setMax(100);meter.setIndeterminate(true);
         meter.setProgressTintList(android.content.res.ColorStateList.valueOf(MINT));
         meter.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(MINT));
         panel.addView(meter,new LinearLayout.LayoutParams(-1,dp(23)));
         TextView state=text("Checking the hub…",18,MINT);panel.addView(state);
-        button(row(),"Back to details",this::details).requestFocus();
-        checkPrepared(hub,f,pos,together,revision,meter,state,SystemClock.elapsedRealtime());
+        LinearLayout controls=row();
+        selectFirst(button(controls,party?"Back to party":"Back to details",preparationBack));
+        TextView stop=button(controls,"Stop conversion",()->{});
+        stop.setVisibility(View.GONE);
+        TextView tip=text("Back leaves this job running on the hub.",15,MUTED);panel.addView(tip);
+        checkPrepared(hub,f,pos,together,revision,meter,state,SystemClock.elapsedRealtime(),stop,tip,true);
     }
-    private void checkPrepared(Hub h,Film f,int pos,boolean together,int id,ProgressBar meter,TextView state,long started){
+    private void cancelConversion(Hub h,Film f,String token,int id){
+        if(id!=revision||page!=PREPARE||h!=hub)return;
+        Runnable restore=preparationBack;
+        run("Stopping conversion…",()->h.api("cinema/compatible/cancel",f.json().put("cancelToken",token)),reply->{
+            restore.run();
+            Toast.makeText(this,"Conversion stopped. Original kept.",Toast.LENGTH_SHORT).show();
+        },restore,null,null);
+    }
+    private void checkPrepared(Hub h,Film f,int pos,String together,int id,ProgressBar meter,TextView state,long started,TextView stop,TextView tip,boolean first){
         if(id!=revision||paused||page!=PREPARE||h!=hub)return;
         tasks.execute(()->{
             try{
-                JSONObject result=new JSONObject(h.api("cinema/compatible",f.json()));
+                JSONObject result=new JSONObject(h.api("cinema/compatible",f.json().put("start",first)));
                 String key=result.getString("key");long size=result.getLong("size");
                 if(!key.isEmpty()&&(!key.matches("[0-9a-f]{64}")||size<=0))throw new java.io.IOException();
                 runOnUiThread(()->{
-                    if(id!=revision||paused||h!=hub)return;
+                    if(id!=revision||paused||h!=hub){
+                        if(!key.isEmpty())tasks.execute(()->stopPreview(h,key));
+                        return;
+                    }
                     if(key.isEmpty()){
                         int percent=result.optInt("percent",-1);
                         boolean waiting=result.optBoolean("waiting",false);
+                        String cancel=result.optString("cancelToken");
+                        boolean canStop=!waiting&&cancel.matches("[a-f0-9]{64}");
+                        stop.setVisibility(canStop?View.VISIBLE:View.GONE);
+                        if(canStop)stop.setOnClickListener(v->cancelConversion(h,f,cancel,id));
+                        tip.setText(waiting?"Another film is converting. Back stops waiting.":canStop?
+                            "Back leaves it running. Stop conversion cancels this copy for everyone waiting. The original stays safe.":
+                            "Back leaves it running. Stopping requires hub 2.0.5 and the device that started the job or the local owner.");
                         meter.setIndeterminate(waiting||percent<0);
                         if(!meter.isIndeterminate())meter.setProgress(percent,true);
                         long seconds=(SystemClock.elapsedRealtime()-started)/1000;
                         state.setText((waiting?"Waiting for the hub":percent<0?"Preparing video":percent>=99?"Finishing video   ·   99%":"Converting   ·   "+percent+"%")
                             +String.format(Locale.ROOT,"     ·     %d:%02d elapsed",seconds/60,seconds%60));
-                        browser.postDelayed(()->checkPrepared(h,f,pos,together,id,meter,state,started),1500);
+                        browser.postDelayed(()->checkPrepared(h,f,pos,together,id,meter,state,started,stop,tip,false),1500);
                     }
                     else openScreen(h,f,key,size,pos,together,true);
                 });
             }catch(Exception e){runOnUiThread(()->{
-                if(id==revision){details();warn(e instanceof Hub.Rejected?e.getMessage():"Could not reach the hub. Try again.");}
+                if(id==revision){preparationBack.run();warn(e instanceof Hub.Rejected?e.getMessage():"Could not reach the hub. Try again.");}
             });}
         });
     }
-    private boolean openParty;
     private boolean preferCopy(){return flag("preferCopy");}
-    private void play(int pos){
+    private void play(int pos){play(pos,null);}
+    // null plays solo. An empty invite creates a room, ten digits join one.
+    private void play(int pos,String together){
         pauseAudio();
-        boolean together=openParty;openParty=false;
         Hub h=hub;Film film=selected;
         if(film.compatible&&film.source.equals("disk")&&(preferCopy()||film.format.matches("AVI|FLV|WMV|MPG|MPEG"))){prepare(film,pos,together);return;}
         run("Opening video…",()->openKey(h,film),key->{
@@ -3370,11 +3643,12 @@ private Showcase lounge;
             openScreen(h,film,key,film.size,pos,together,false);
         },this::details,this::details,key->new Thread(()->stopPreview(h,key),"Cancel video").start());
     }
-    private void openScreen(Hub h,Film film,String key,long size,int pos,boolean together,boolean compatible){
+    private void openScreen(Hub h,Film film,String key,long size,int pos,String together,boolean compatible){
             page=PLAYER;revision++;
             player=new Screen(this,h,film,key,size,pos,tasks,(error,completed)->{
                 boolean canConvert=player!=null&&player.canConvert();
                 player=null;
+                partyBack=null;
                 menu=null;
                 if(error!=null&&canConvert&&!compatible&&!paused&&film.compatible&&film.source.equals("disk")){
                     prepare(film,film.position>0?film.position:pos,together);return;
@@ -3383,7 +3657,7 @@ private Showcase lounge;
                 else{details();if(error!=null)warn(error);}
             });
             player.aspect(aspect());setContentView(player);loadCaptions();
-            if(together){player.waitingForParty=true;queueMenu();resumeVideo=true;partyMenu();}
+            if(together!=null)openPartyWhenReady(together);
     }
     public void onBackPressed(){
         if(cancelRemoval!=null){cancelRemoval.run();return;}
@@ -3391,8 +3665,13 @@ private Showcase lounge;
         if(page==CONNECT&&adding){profiles();return;}
         if(page==WAIT){if(cancelWait!=null)cancelWait.run();return;}
         if(page==VERIFY||page==LOGIN){connect();return;}
-        if(page==PREPARE){details();return;}
-        if(menu!=null){closeMenu();return;}
+        if(page==PARTY_PICKER){partyLobby();return;}
+        if(page==PARTY_LOBBY){details();return;}
+        if(page==PREPARE){preparationBack.run();return;}
+        if(menu!=null){
+            if(partyBack!=null)partyBack.run();else closeMenu();
+            return;
+        }
         if(page==NEXT||(page==DETAIL&&selected!=null&&showingSettings)){details();return;}
         if(page==MUSIC){if(status==null)music();else if(returnToShelf&&musicDesk!=null){returnToShelf=false;musicDesk.browse(albumMode);}else grid();return;}
         if(page==CAST){endCast();return;}
@@ -3443,7 +3722,9 @@ private Showcase lounge;
         if(player!=null&&(key==KeyEvent.KEYCODE_DPAD_DOWN||key==KeyEvent.KEYCODE_MEDIA_NEXT||key==KeyEvent.KEYCODE_MEDIA_PREVIOUS)){
             if(e.getAction()==KeyEvent.ACTION_DOWN&&e.getRepeatCount()==0){
                 player.endScan(true);
-                if(key==KeyEvent.KEYCODE_DPAD_DOWN)queueMenu();else jump(key==KeyEvent.KEYCODE_MEDIA_NEXT?1:-1);
+                if(key==KeyEvent.KEYCODE_DPAD_DOWN){
+                    if(player.party.state!=null){openOverlay();partyMenu();}else queueMenu();
+                }else jump(key==KeyEvent.KEYCODE_MEDIA_NEXT?1:-1);
             }
             return true;
         }
@@ -3471,7 +3752,7 @@ private Showcase lounge;
         }
     };
     public void onUserInteraction(){super.onUserInteraction();lastInput=SystemClock.elapsedRealtime();}
-    protected void onPause(){if(lounge!=null)lounge.endTrailer();if(lounge!=null&&preview!=null)preview.close();if(page==PREPARE)details();browser.removeCallbacks(activityPulse);paused=true;pauseAudio();if(page==NEXT)details();if(page==CAST)endCast();if(pending!=null)cancelPhone();browser.removeCallbacks(poll);if(player!=null)player.finish(false);super.onPause();}
+    protected void onPause(){if(lounge!=null)lounge.endTrailer();if(lounge!=null&&preview!=null)preview.close();if(page==PREPARE)preparationBack.run();browser.removeCallbacks(activityPulse);paused=true;pauseAudio();if(page==NEXT)details();if(page==CAST)endCast();if(pending!=null)cancelPhone();browser.removeCallbacks(poll);if(player!=null)player.finish(false);super.onPause();}
     protected void onResume(){super.onResume();paused=false;browser.postDelayed(activityPulse,10000);if(updates!=null)updates.resume();schedulePoll();if(lounge!=null)browser.postDelayed(lounge.fetchArt,300);browser.postDelayed(fillPosters,300);}
     public void onTrimMemory(int level){
         super.onTrimMemory(level);

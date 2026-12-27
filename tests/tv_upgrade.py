@@ -9,6 +9,11 @@ Both that port and 127.0.0.1:47832 must be free. Requires the Android SDK
 The script uses the synthetic reader account and generated media only. It
 leaves the updated app on the read-only AVD for inspection. Close that AVD
 to discard its session. No emulator is started, shut down or wiped here.
+
+Optional --soak requires the extended isolated binary from tests/tv_fixture.py
+and space for a synthetic 90-minute MP4. Allow approximately 100 minutes. It
+plays in real time, checks the rendered clock via timed subtitles and reads
+the same Viewer's saved position from a separate local session.
 """
 import argparse
 import hashlib
@@ -30,6 +35,7 @@ from xml.etree import ElementTree as ET
 PKG = "local.hostia.tv"
 FLAGS = getattr(sp, "CREATE_NO_WINDOW", 0)
 STAGE = "preflight"
+SOAK_SECONDS = 90 * 60
 
 
 def require(condition, reason):
@@ -148,6 +154,115 @@ def guard_avd(name, port):
     return tuple(pids)
 
 
+def soak_media(media):
+    # Encode one short silent segment, then remux it into a single continuous
+    # timeline. Hostia plays a real file larger than the TV's entire cache.
+    segment = media.parent / "seed.mp4"
+    call("ffmpeg", "-v", "error", "-n", "-nostdin", "-f", "lavfi", "-i",
+         "testsrc2=size=320x180:rate=15:duration=15", "-an", "-c:v", "libx264",
+         "-preset", "veryfast", "-crf", "30", "-bf", "0", "-g", "30",
+         "-pix_fmt", "yuv420p", "-video_track_timescale", "90000", segment, cwd=media)
+    copies = SOAK_SECONDS // 15
+    require(shutil.disk_usage(media).free > segment.stat().st_size * copies + 128*1024*1024,
+            "insufficient temporary storage for long playback")
+    call("ffmpeg", "-v", "error", "-n", "-nostdin", "-stream_loop", str(copies-1),
+         "-i", segment, "-map", "0:v:0", "-c:v", "copy", "-t", str(SOAK_SECONDS),
+         "-movflags", "+faststart", "Alpine.mp4", cwd=media, timeout=120)
+    require((media/"Alpine.mp4").stat().st_size > 16*1024*1024, "soak title fits in cache")
+
+    def stamp(s):
+        return f"{s//3600:02}:{s//60%60:02}:{s%60:02}"
+
+    # Screen.updateSubtitles reads the decoder position. Distinct clock cues
+    # remain observable via UI Automator with the transport overlay hidden.
+    with (media/"Alpine.srt").open("x", encoding="utf-8") as out:
+        for s in range(0, SOAK_SECONDS, 10):
+            out.write(f"{s//10+1}\n{stamp(s)},000 --> {stamp(s+10)},000\nSOAK {stamp(s)}\n\n")
+
+
+def soak_playback(hub, reader, avd, device, previous, shell, tap, ui, expect):
+    step("Starting 90-minute playback after upgrade, without seeking")
+    guard_listeners(hub)
+    require(avd(), "AVD changed before long playback")
+    shell("input", "keyevent", "4")  # Return from Music.
+    tap("Home")
+    expect("Alpine")
+    film, = [f for f in api("cinema/media", token=reader)["items"] if f["name"] == "Alpine.mp4"]
+    key = "disk" + str(film["id"])
+    require(not api("cinema/progress", token=reader), "unexpected initial history")
+    tap("▶   Play")
+    # Do not send any further keys. UI snapshots are passive and the spectator
+    # only reads history. No pause, seek, keepalive or synthetic checkpoints.
+    start = time.monotonic()
+    last = count = cue = 0
+    renewed = cleared = False
+    next_sample = 15
+    deadline = SOAK_SECONDS + 90
+    while time.monotonic()-start < deadline:
+        elapsed = time.monotonic()-start
+        require(hub.poll() is None, "isolated fixture exited during soak")
+        if not renewed and elapsed >= 45*60:
+            # Only local reader sessions expire after one hour. The trusted
+            # TV must survive the hour boundary on its original session.
+            guard_listeners(hub)
+            reader = login("reader")
+            renewed = True
+            print("Renewed local spectator only", flush=True)
+        rows = api("cinema/progress", token=reader)
+        if rows:
+            require(len(rows)==1 and rows[0]["key"]==key, "other title in Viewer history")
+            row = rows[0]
+            require(abs(row["length"]-SOAK_SECONDS) < .25, "wrong playback duration")
+            seconds = row["seconds"]
+            require(not cleared and last <= seconds < row["length"]-120, "checkpoint moved back or reappeared")
+            require(-5 <= elapsed-seconds <= 45, f"checkpoint {seconds:.1f}s at wall {elapsed:.1f}s")
+            if seconds > last:
+                count += 1
+                last = seconds
+        elif last:
+            # Library.resumeAt intentionally removes a long title from
+            # Continue watching during its final two minutes.
+            require(last >= SOAK_SECONDS-150, f"history cleared too early at {last:.1f}s")
+            if not cleared:
+                print(f"History cleared after {last:.1f}s, {count} distinct checkpoints", flush=True)
+                cleared = True
+                next_sample = elapsed
+        else:
+            require(elapsed < 45, "no Viewer checkpoints during playback")
+
+        if elapsed >= next_sample:
+            guard_listeners(hub)
+            require(avd(), "AVD changed during long playback")
+            texts = [n.get("text", "") for n in ui().iter("node") if n.get("package")==PKG]
+            elapsed = time.monotonic()-start
+            clocks = [re.fullmatch(r"SOAK (\d{2}):(\d{2}):(\d{2})", t) for t in texts]
+            clocks = [sum(v*w for v,w in zip(map(int,m.groups()),(3600,60,1))) for m in clocks if m]
+            if not clocks and "▶   Play" in texts:
+                require("Alpine" in texts and "＋  Watchlist" in texts, "did not reach title details")
+                require(not any(t.startswith(("Playback ", "Connection interrupted", "The TV ",
+                                               "Secure connection", "Video unavailable", "Video range",
+                                               "The hub is busy")) for t in texts), "playback error on return")
+                require(cleared and cue >= SOAK_SECONDS-20 and elapsed >= SOAK_SECONDS-5,
+                        f"premature end at wall {elapsed:.1f}s, last cue {cue}s, last save {last:.1f}s")
+                require(not api("cinema/progress", token=reader), "finished title still in history")
+                row = device()
+                require(row["id"] == previous and row["remembered"], "TV session changed during playback")
+                print(f"PASS natural end at {elapsed:.1f}s, final cue {cue}s, last save {last:.1f}s, "
+                      f"{count} distinct checkpoints, same TV", flush=True)
+                return
+            require(len(clocks)==1, f"missing timed TV cue at wall {elapsed:.1f}s")
+            shown = clocks[0]
+            require(cue <= shown and -5 <= elapsed-shown <= 55, f"TV cue {shown}s at wall {elapsed:.1f}s")
+            require(cleared or not last or abs(shown-last) <= 30, "TV cue and saved progress disagree")
+            cue = shown
+            print(f"TV clock cue {cue}s, wall {elapsed:.1f}s, saved {last:.1f}s, samples {count}", flush=True)
+            # Watch the last minute closely, including the last two cue
+            # intervals, so a cleared history alone can never pass the test.
+            next_sample = elapsed + (1 if cue >= SOAK_SECONDS-50 else 15 if cleared else 300)
+        time.sleep(min(15, max(.5, next_sample-(time.monotonic()-start))))
+    raise RuntimeError(f"no natural end, final cue {cue}s, last save {last:.1f}s")
+
+
 def run(args, tmp):
     require(os.name == "nt" and re.fullmatch(r"emulator-[0-9]{4,5}", args.serial),
             "Windows emulator serial required")
@@ -210,6 +325,8 @@ def run(args, tmp):
 
     step("Checking isolated fixture and both APKs")
     guard_fixture(exe)
+    if args.soak:
+        require(b"HOSTIA_TEST_TV_SOAK" in exe.read_bytes(), "rebuild with tests/tv_fixture.py for --soak")
     old, current = tmp/"published.apk", tmp/"candidate.apk"
     shutil.copyfile(args.published.resolve(strict=True), old)
     shutil.copyfile(args.candidate.resolve(strict=True), current)
@@ -230,8 +347,11 @@ def run(args, tmp):
     require(not adb("reverse","--list"), "existing reverse mapping")
     media = tmp/"media"
     (media/"Music"/"Records").mkdir(parents=True)
-    call("ffmpeg","-v","error","-n","-nostdin","-f","lavfi","-i","testsrc2=size=320x180:rate=15:duration=10",
-         "-c:v","libx264","-preset","ultrafast","Alpine.mp4",cwd=media)
+    if args.soak:
+        soak_media(media)
+    else:
+        call("ffmpeg","-v","error","-n","-nostdin","-f","lavfi","-i","testsrc2=size=320x180:rate=15:duration=10",
+             "-c:v","libx264","-preset","ultrafast","Alpine.mp4",cwd=media)
     call("ffmpeg","-v","error","-n","-nostdin","-f","lavfi","-i","anullsrc=r=44100:cl=stereo",
          "-t","20","-metadata","artist=North","-metadata","album=Journey","-c:a","libmp3lame",
          "Music/Records/First.mp3",cwd=media)
@@ -247,6 +367,8 @@ def run(args, tmp):
     env = {k:v for k,v in os.environ.items() if not k.upper().startswith("HOSTIA_")}
     env.update(HOSTIA_TEST_TV="1",HOSTIA_TEST_TV_STORE=str(tmp/"store"),HOSTIA_MEDIA_DIR=str(media),
                HOSTIA_MEDIA_GUEST="reader",LOCALAPPDATA=str(tmp),XDG_DATA_HOME=str(tmp))
+    if args.soak:
+        env["HOSTIA_TEST_TV_SOAK"] = "1"
     guard_fixture(exe)
     hub = sp.Popen([exe,"--ignored","--exact","network::browser_fixture","--nocapture"],cwd=tmp,env=env,
                    creationflags=FLAGS,stdin=sp.DEVNULL,stdout=sp.PIPE,stderr=sp.STDOUT)
@@ -309,6 +431,8 @@ def run(args, tmp):
         row = device()
         require(row["id"]==previous and row["remembered"] and not api("tv/requests",token=owner)["rows"],
                 "pairing or session changed")
+        if args.soak:
+            soak_playback(hub, reader, avd, device, previous, shell, tap, ui, expect)
         if args.stress:
             step("Checking 2,049 videos and folder navigation on the upgraded app")
             def press(key, count=1):
@@ -385,7 +509,9 @@ def run(args, tmp):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--stress", action="store_true", help="Also test two viewers and 2,049 videos across 128 subfolders")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--stress", action="store_true", help="Also test two viewers and 2,049 videos across 128 subfolders")
+    mode.add_argument("--soak", action="store_true", help="Play a real-time 90-minute synthetic film after upgrading")
     parser.add_argument("--serial", required=True, help="emulator-N, matching its explicit -port N")
     parser.add_argument("--avd", required=True, help="exact disposable AVD name")
     parser.add_argument("--fixture", type=Path, required=True, help="isolated hostia_hub-<hash>.exe test binary")

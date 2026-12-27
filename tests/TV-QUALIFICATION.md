@@ -5,6 +5,18 @@ two disposable Viewer accounts with different libraries. Use the supplied remote
 Record the APK hash, hub version, device model, OS build, date, network and any
 failures. Remove credentials, addresses, pairing codes and personal data from evidence.
 
+## 0.9.2 preview
+
+Signed TV code 29, SHA-256
+`b905d0b13edf7f88bbc26ee84563d0132d60ae9c74a3fd986eb085fa2a4e32dc`.
+
+- The Android 9 emulator and a second synthetic viewer opened the lobby, switched films without starting a conversion, joined a paused room, exchanged messages and a reaction, displayed the companion QR, started playback and reopened controls with Down. Live chat retained the text field during an incoming message and Back returned to Chat. Entering a code from a different movie selected the invited title on hub 2.0.5.
+- The emulator cancelled and confirmed removal beside Resume in Details. It also selected Stop conversion via Right and OK during party preparation and returned to the lobby without a finished copy or partial file. Run `tests/tv_emulator.py` with `HOSTIA_TV_PARTY=1` on a blank test emulator with this signed APK and the isolated TV fixture.
+- The Windows compatibility test exercised both native FFmpeg and the Chocolatey launcher. The initiating viewer and local owner could stop a conversion, another session could not. Original and unrelated cached files survived cancellation and re-encoding. Stopping a disposable test hub also stopped its encoder.
+- The new web cancellation test passed at 320 and 1,280 pixels. Guide, Help and Pages passed 30 checks across five viewport sizes.
+- Additional 0.9.1 evidence from the Android 9 emulator covers synthetic Cast JPEG frames, remote events, grant revocation and stop. These tests do not measure physical audio sync. An initial interruption check saw new video ranges but zero demand retries. The longer check now requires playback beyond the maximum cache and multiple fresh ranges.
+- The physical checklist below remains open. The phone QR screen test confirms display only. Test scanning on a separate phone, chat and calls, including room expiry, using disposable accounts.
+
 ## 0.9.1 preview
 
 Signed APK version code 28, SHA-256

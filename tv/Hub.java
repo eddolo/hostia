@@ -168,7 +168,16 @@ final class Hub {
             if(status==204){reusable=path.startsWith("cast/view/");return new byte[0];}
             if(status!=200){
                 if(status==404&&path.equals("cinema/playlists"))return new byte[]{'[',']'};
+                if(path.equals("party")){
+                    if(status==400)throw new Rejected("Check the invite code and access to this video on the same hub.");
+                    if(status==410)throw new Rejected("This party has ended. Ask for a new invite.");
+                    if(status==409)throw new Rejected("Leave your current party before joining another.");
+                    if(status==429)throw new Rejected("The room may be full. Wait a moment and try again.");
+                }
+                if(path.equals("cinema/compatible/cancel")&&status!=401)
+                    throw new Rejected("Could not stop this job. Check its status with the hub owner.");
                 if(path.equals("cinema/compatible")){
+                    if(status==410)throw new Rejected("Conversion stopped. Press Play to start again.");
                     if(status==409)throw new Rejected("Enable Compatible playback on the hub in Cinema → More → Manage video folder.");
                     if(status==422)throw new Rejected("Preparation failed. Check FFmpeg and disk space on the hub.");
                     if(status==404)throw new Rejected("Update the hub to 0.41 or later and check folder access.");

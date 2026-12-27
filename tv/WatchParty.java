@@ -19,6 +19,7 @@ final class WatchParty {
     final TextView notice,speaker;
     JSONObject state;
     boolean hidden,closed,busy;
+    Runnable onChange;
     int failures,epoch;
     long lastMessage;
     WatchParty(Screen screen,Hub h){
@@ -46,13 +47,17 @@ final class WatchParty {
     }
     private final Runnable tick=()->send(host()?"sync":"poll","","",null);
     void send(String action,String text,String to,Runnable done){
+        send(action,text,to,done,null);
+    }
+    void send(String action,String text,String to,Runnable done,Runnable failure){
         if(closed)return;
         boolean poll=action.equals("sync")||action.equals("poll");
         if(!poll&&busy)return;
         if(!poll)busy=true;
         String key=action.equals("join")?text:code();
         int generation=epoch,position=screen.position();
-        boolean running=screen.running();
+        // A guest's seek can briefly buffer. Preserve their playback intent.
+        boolean running=action.equals("control")?screen.wantsPlayback():screen.running();
         long rev=state==null?0:state.optLong("revision");
         network.execute(()->{
             try{
@@ -86,15 +91,17 @@ final class WatchParty {
                         lastMessage=m.optLong("id");
                     }
                     if(first||poll){main.removeCallbacks(tick);main.postDelayed(tick,850);}
+                    if(onChange!=null)onChange.run();
                     if(done!=null)done.run();
                 });
             }catch(Exception e){main.post(()->{
                 if(closed||epoch!=generation)return;
                 if(!poll){
                     busy=false;
-                    Toast.makeText(screen.getContext(),"Check the party code, permissions and hub 0.38. Open the same video.",Toast.LENGTH_LONG).show();
+                    if(failure!=null)failure.run();
+                    Toast.makeText(screen.getContext(),e instanceof Hub.Rejected?e.getMessage():"Could not reach the party. Check your connection and try again.",Toast.LENGTH_LONG).show();
                 }else if(++failures<3)main.postDelayed(tick,1000);
-                else{reset();show("Party disconnected");}
+                else{reset();if(onChange!=null)onChange.run();show("Party disconnected");}
             });}
         });
     }
@@ -110,7 +117,7 @@ final class WatchParty {
         main.removeCallbacksAndMessages(null);screen.duck(false);epoch++;state=null;busy=false;lastMessage=0;hideNotice();
     }
     void close(){
-        closed=true;main.removeCallbacksAndMessages(null);
+        closed=true;onChange=null;main.removeCallbacksAndMessages(null);
         network.shutdownNow();
     }
 }

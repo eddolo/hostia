@@ -2,7 +2,7 @@ use super::*;
 use axum::{body::Body, extract::Path, response::{IntoResponse, Response}};
 use futures_util::stream::try_unfold;
 
-#[derive(Clone,Deserialize)]
+#[derive(Clone,Deserialize,Serialize)]
 #[serde(rename_all="lowercase")]
 enum Source {Drive, Files, Disk}
 // Keep legacy Files=0 and Drive=1 keys stable in existing databases.
@@ -11,13 +11,19 @@ impl Source {
     fn from_code(n:i64)->Result<Self,Failure>{match n{0=>Ok(Self::Files),1=>Ok(Self::Drive),2=>Ok(Self::Disk),_=>Err(INTERNAL)}}
     fn prefix(n:i64)->&'static str{match n{1=>"drive",2=>"disk",_=>"files"}}
 }
-#[derive(Clone,Deserialize)]
+#[derive(Clone,Deserialize,Serialize)]
 pub struct Movie {source:Source,id:i64}
 #[derive(Clone)]
 pub struct Playback {compatible:bool,pub(super) key:String,movie:Movie}
 pub(super) fn party_movie(db:&Connection,p:&Principal,v:&Playback)->Result<(i64,i64),Failure>{
     if !metadata(db,p,&v.movie)?.0.starts_with("video/"){return Err(MISSING)}
     Ok((v.movie.source.code(),v.movie.id))
+}
+// Room codes do not confer file access or mint a playback key.
+pub(super) fn resolve_party_movie(db:&Connection,p:&Principal,(source,id):(i64,i64))->Result<Movie,Failure>{
+    let movie=Movie{source:Source::from_code(source)?,id};
+    if !metadata(db,p,&movie)?.0.starts_with("video/"){return Err(MISSING)}
+    Ok(movie)
 }
 
 const MISSING:Failure=(StatusCode::NOT_FOUND,"Video unavailable. Refresh Cinema.");
@@ -188,22 +194,63 @@ pub async fn open(State(h):State<Shared>,headers:HeaderMap,Json(movie):Json<Movi
     Ok(Json(key))
 }
 #[derive(Serialize)]
-pub struct Prepared {size:i64,key:String,waiting:bool,percent:Option<u8>}
-pub async fn compatible(State(h):State<Shared>,headers:HeaderMap,Json(movie):Json<Movie>)->Result<Json<Prepared>,Failure>{
+pub struct Prepared {
+    size:i64,key:String,waiting:bool,percent:Option<u8>,
+    #[serde(rename="cancelToken",skip_serializing_if="Option::is_none")]
+    cancel_token:Option<String>,
+}
+#[derive(Deserialize)]
+pub struct Prepare {
+    #[serde(flatten)] movie:Movie,
+    #[serde(default)] start:bool,
+}
+#[derive(Deserialize)]
+pub struct Cancel {
+    #[serde(flatten)] movie:Movie,
+    #[serde(rename="cancelToken")] cancel_token:String,
+}
+pub async fn cancel_compatible(State(h):State<Shared>,headers:HeaderMap,Json(request):Json<Cancel>)->Result<StatusCode,Failure>{
+    let p=principal(&h,&headers)?;
+    if !matches!(request.movie.source,Source::Disk){return Err(MISSING)}
+    let session=pairing::digest(token(&headers));
+    tokio::task::spawn_blocking(move||media::compat::cancel(&p,request.movie.id,session,&request.cancel_token)).await.map_err(|_|INTERNAL)??;
+    Ok(StatusCode::NO_CONTENT)
+}
+pub async fn compatible(State(h):State<Shared>,headers:HeaderMap,Json(request):Json<Prepare>)->Result<Json<Prepared>,Failure>{
+    let Prepare{movie,start}=request;
     if !matches!(movie.source,Source::Disk){return Err(MISSING)}
     let p=principal(&h,&headers)?;
     let id=movie.id;
-    let size=tokio::task::spawn_blocking(move||media::compat::prepare(p,id)).await.map_err(|_|INTERNAL)??;
-    let Some(size)=size else{
-        let (waiting,percent)=media::compat::progress(id);
-        return Ok(Json(Prepared{size:0,key:String::new(),waiting,percent}))
+    let session=pairing::digest(token(&headers));
+    let state=tokio::task::spawn_blocking(move||media::compat::prepare(p,id,session,start)).await.map_err(|_|INTERNAL)??;
+    let size=match state{
+        media::compat::Preparation::Ready(bytes)=>bytes,
+        media::compat::Preparation::Pending{waiting,percent,cancel_token}=>{
+            return Ok(Json(Prepared{size:0,key:String::new(),waiting,percent,cancel_token}))
+        }
     };
     let p=principal(&h,&headers)?;
     media::video(&p,id)?;
     let key=pairing::random(32);
     let mut sessions=h.sessions.lock().map_err(|_|INTERNAL)?;
     sessions.get_mut(token(&headers)).ok_or(FORBIDDEN)?.playback=Some(Playback{compatible:true,key:key.clone(),movie});
-    Ok(Json(Prepared{size,key,waiting:false,percent:Some(100)}))
+    Ok(Json(Prepared{size,key,waiting:false,percent:Some(100),cancel_token:None}))
+}
+#[test]
+fn compatible_cancellation_contract(){
+    use serde_json::{from_value,json,to_value};
+    let legacy=json!({"source":"disk","id":42});
+    assert!(!from_value::<Prepare>(legacy.clone()).unwrap().start);
+    assert!(from_value::<Cancel>(legacy).is_err());
+    let first=json!({"source":"disk","id":42,"start":true});
+    assert_eq!(from_value::<Movie>(first.clone()).unwrap().id,42);
+    assert!(from_value::<Prepare>(first).unwrap().start);
+    let mut reply=Prepared{size:0,key:String::new(),waiting:true,percent:None,cancel_token:None};
+    assert!(to_value(&reply).unwrap().get("cancelToken").is_none());
+    let t=pairing::random(32);
+    reply.waiting=false;reply.cancel_token=Some(t.clone());
+    let body=json!({"source":"disk","id":42,"cancelToken":to_value(&reply).unwrap()["cancelToken"]});
+    assert_eq!(from_value::<Cancel>(body).unwrap().cancel_token,t);
 }
 pub async fn stop(State(h):State<Shared>,headers:HeaderMap,Path(key):Path<String>)->Result<StatusCode,Failure>{
     principal(&h,&headers)?;

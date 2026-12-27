@@ -198,4 +198,13 @@
 .theater .filmstrip{grid-auto-flow:row;grid-template-columns:repeat(auto-fill,minmax(min(232px,100%),1fr));gap:20px 14px;overflow:visible;scroll-snap-type:none}
 @media(max-width:540px){.theater .filmstrip{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 8px}}
 
-.theater .converting{padding:16px;color:#d6fff1}.theater .converting progress{display:block;width:100%;margin-top:10px;accent-color:#87f1cc}
+.theater .screening video[hidden]{display:none}
+.theater .converting{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin:20px auto;padding:clamp(18px,4vw,40px);background:#10252b;border:1px solid #294247;border-radius:16px;max-width:720px;overflow-wrap:anywhere}
+.theater .converting h3,.theater .converting p{margin:0}
+.theater .converting h3{font-size:clamp(22px,3vw,32px);color:#fff}
+.theater .converting p[role=status]{color:#a4f5db}
+.theater .converting progress{display:block;width:100%;height:9px;margin:0;accent-color:#87f1cc}
+.theater .conversionActions{display:flex;align-items:center;flex-wrap:wrap;gap:12px 18px;padding-top:16px;border-top:1px solid #345057}
+.theater .conversionActions span{flex:1 1 220px;font-size:14px;color:#ccdbdf}
+.theater .conversionActions button{min-height:44px;background:#48272b;border:1px solid #bc7778;color:#ffe0df}
+.theater .conversionActions button:hover{background:#693339;color:white}

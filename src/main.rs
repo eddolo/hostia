@@ -481,6 +481,7 @@ fn router(h:Shared,lan:Option<(String,internet::Gate,String)>)->Router{
         .route("/api/cinema/clear",post(cinema::clear))
         .route("/api/cinema/preview",post(cinema::preview))
         .route("/api/cinema/compatible",post(cinema::compatible))
+        .route("/api/cinema/compatible/cancel",post(cinema::cancel_compatible))
         .route("/api/cinema",post(cinema::open))
         .route("/api/cinema/stop/{key}",post(cinema::stop))
         .route("/api/cinema/{key}",get(cinema::stream))

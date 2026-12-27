@@ -3,10 +3,10 @@
 python tools/verify-release.py
 python tools/verify-release.py --guide dist/Hostia-Guide.html --packages PATH
 python tools/verify-release.py --packages PATH --pages docs
-python tools/verify-release.py --packages PATH --tv-packages TV_PATH --pages docs
 
-PATH holds both sets of downloads, flat or in hub/ and mac/ subdirectories.
-For a TV-only update TV_PATH contains the signed APK, .sha256 and TV guide.
+PATH holds the combined hub, TV and Mac downloads, flat or in hub/ and mac/
+subdirectories. TV 0.9.2 ships with Hub 2.0.5 and the same standalone guide.
+The separate --tv-packages mode applies only to the legacy 2.0.4 release.
 Use --pages after generating the update feed. APK verification requires Java
 and Android SDK build-tools 35.0.1, or an explicit --build-tools directory.
 """
@@ -82,7 +82,14 @@ def sources(v, tv):
     check(f'const dashboardVersion="{v}"' in text("web/app.tsx"), "Dashboard version")
     check(f"Hostia {v}" in text("android/Home.java"), "Android footer")
     check(re.search(r"(?m)^\s*image:\s*hostia-hub:" + re.escape(v) + r"\s*$", text("compose.yaml")), "Compose image")
-    ids = [manifest("android", "local.hostia.hub", v, 203), manifest("tv", "local.hostia.tv", tv, 25 if tv == RETAINED_TV[1] else 26)]
+    previous_host = 203 if v == "2.0.4" else 204
+    previous_tv = {RETAINED_TV[1]: 25, "0.9.0": 26, "0.9.1": 27}.get(tv, 28)
+    ids = [manifest("android", "local.hostia.hub", v, previous_host),
+           manifest("tv", "local.hostia.tv", tv, previous_tv)]
+    if v == "2.0.5":
+        check(ids[0][2] == "205", "Android hub 2.0.5 must use versionCode 205")
+    if tv == "0.9.2":
+        check(ids[1][2] == "29", "TV preview 0.9.2 must use versionCode 29")
     if tv == "0.9.1":
         check(ids[1][2] == "28", "TV preview 0.9.1 must use versionCode 28")
     if tv == RETAINED_TV[1]:
@@ -210,7 +217,7 @@ def packages(directory, tools, ids, guide, v, tv, tv_packages=None):
     # TV has an independent rollout. Verify the original signed hub downloads
     # with their original guide and checksums, then verify the newer TV set.
     if tv_packages:
-        check(v == "2.0.4", "Review the baseline before a new hub rollout")
+        check(v == "2.0.4", "Use --packages alone for combined hub and TV releases")
     hub, mac, extras, sums = layout(v, RETAINED_TV[1] if tv_packages else tv)
     h, m = (directory / "hub", directory / "mac") if (directory / "hub").is_dir() else (directory, directory)
     paths = {name: h / name for name in [*hub.values(), *extras]}
@@ -305,8 +312,8 @@ def page_links(directory, v, tv):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--version", default="2.0.4")
-    parser.add_argument("--tv", default="0.9.1")
+    parser.add_argument("--version", default="2.0.5")
+    parser.add_argument("--tv", default="0.9.2")
     parser.add_argument("--guide", type=Path, help="Optional build output to check against reviewed source and downloads")
     parser.add_argument("--packages", type=Path, help="Directory containing the downloaded or staged package set")
     parser.add_argument("--tv-packages", type=Path, help="Standalone TV release alongside the original 2.0.4 --packages")

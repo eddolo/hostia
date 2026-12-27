@@ -1,7 +1,54 @@
 //! Only indexed, owner-linked files enter the local decoder. Never pass a client path or URL.
 use super::*;
-use std::process::{Command,Stdio};
-static JOB:Mutex<Option<(i64,Option<u8>)>>=Mutex::new(None);
+use std::process::{Child,Command,Stdio};
+
+// One decoder runs at a time. Keep its authority separate from the playback
+// key, and bind it to the session that started this conversion, not a username.
+pub enum Preparation {
+    Ready(i64),
+    Pending { waiting:bool, percent:Option<u8>, cancel_token:Option<String> },
+}
+struct Job {
+    id:i64,
+    origin:[u8;32],
+    token:String,
+    percent:Option<u8>,
+    stopping:Option<mpsc::Sender<bool>>,
+}
+struct Jobs {
+    active:Option<Job>,
+    failed:Option<(i64,Instant)>,
+    cancelled:VecDeque<(i64,Instant)>,
+}
+static JOBS:Mutex<Jobs>=Mutex::new(Jobs::new());
+const STALE:Failure=(StatusCode::CONFLICT,"This conversion is no longer running.");
+const CANCELLED:Failure=(StatusCode::GONE,"Conversion cancelled. Press Play to prepare it again.");
+impl Jobs {
+    const fn new()->Self{Self{active:None,failed:None,cancelled:VecDeque::new()}}
+    // Old clients periodically re-POST the original movie to poll. Give them
+    // time to observe the cancellation instead of starting the same job again.
+    fn check_start(&mut self,id:i64,start:bool)->Result<(),Failure>{
+        self.cancelled.retain(|&(other,when)|when.elapsed()<Duration::from_secs(6)&&!(start&&other==id));
+        if self.cancelled.iter().any(|&(other,_)|other==id){return Err(CANCELLED)}
+        Ok(())
+    }
+    fn request_stop(&mut self,id:i64,session:[u8;32],owner:bool,token:&str)->Result<mpsc::Receiver<bool>,Failure>{
+        let job=self.active.as_mut().filter(|j|j.id==id&&j.stopping.is_none()).ok_or(STALE)?;
+        if !owner&&session!=job.origin{return Err(FORBIDDEN)}
+        if token!=job.token{return Err(STALE)}
+        let (done,wait)=mpsc::channel();
+        job.stopping=Some(done);
+        Ok(wait)
+    }
+}
+impl Job {
+    fn status(&self,id:i64,session:[u8;32],owner:bool)->Result<Preparation,Failure>{
+        if self.id!=id{return Ok(Preparation::Pending{waiting:true,percent:None,cancel_token:None})}
+        if self.stopping.is_some(){return Err(CANCELLED)}
+        let cancel_token=(owner||self.origin==session).then(||self.token.clone());
+        Ok(Preparation::Pending{waiting:false,percent:self.percent,cancel_token})
+    }
+}
 
 // Read only timing fields. Never forward decoder diagnostics or input metadata.
 #[derive(Default)]
@@ -35,19 +82,12 @@ fn monitor(input:std::process::ChildStderr,id:i64) {
         let old=meter.percent;
         if let Ok(line)=std::str::from_utf8(&bytes){meter.line(line.trim_end());}
         if meter.percent!=old {
-            if let Ok(mut slot)=JOB.lock(){
-                if let Some((active,percent))=slot.as_mut(){
-                    if *active==id{*percent=meter.percent;}
+            if let Ok(mut jobs)=JOBS.lock(){
+                if let Some(job)=jobs.active.as_mut(){
+                    if job.id==id{job.percent=meter.percent;}
                 }
             }
         }
-    }
-}
-pub fn progress(id:i64)->(bool,Option<u8>){
-    match JOB.lock().ok().and_then(|v|*v){
-        Some((active,percent)) if active==id=>(false,percent),
-        Some(_)=>(true,None),
-        None=>(false,None)
     }
 }
 #[test]
@@ -60,7 +100,6 @@ fn conversion_meter(){
     m.line("out_time_us=100");assert_eq!(m.percent,Some(50));
     m.line("out_time_us=110000000");assert_eq!(m.percent,Some(99));
 }
-static FAILED:Mutex<Option<(i64,Instant)>>=Mutex::new(None);
 const OFF:Failure=(StatusCode::CONFLICT,"Turn on Compatible playback in Cinema → Manage video folder on the hub.");
 const ERROR:Failure=(StatusCode::UNPROCESSABLE_ENTITY,"Preparation failed. Check FFmpeg with fd input, codecs and disk space on the hub.");
 const LIMIT:u64=4*1024*1024*1024;
@@ -95,7 +134,7 @@ pub async fn configure(State(h):State<Shared>,headers:HeaderMap,Json(input):Json
     owner(&h,&headers)?;
     let l=LIBRARY.get().ok_or(UNAVAILABLE)?;
     let path=l.storage.join("cinema.compat");
-    let _guard=JOB.lock().map_err(|_|INTERNAL)?;
+    let mut jobs=JOBS.lock().map_err(|_|INTERNAL)?;
     if input.enabled{
         folder()?;
         if !enabled(){File::create_new(path).map_err(|_|ERROR)?;}
@@ -105,7 +144,7 @@ pub async fn configure(State(h):State<Shared>,headers:HeaderMap,Json(input):Json
             if p.extension().is_some_and(|x|x=="mp4"){fs::remove_file(p).map_err(|_|ERROR)?;}
         }
     }
-    *FAILED.lock().map_err(|_|INTERNAL)?=None;
+    jobs.failed=None;
     Ok(StatusCode::NO_CONTENT)
 }
 fn input(p:&Principal,id:i64)->Result<File,Failure>{
@@ -128,20 +167,75 @@ pub fn read(p:&Principal,id:i64,pos:i64,len:usize)->Result<Vec<u8>,Failure>{
     f.seek(SeekFrom::Start(pos as u64)).and_then(|_|f.read_exact(&mut data)).map_err(|_|UNAVAILABLE)?;
     Ok(data)
 }
+// Only the worker owns the child handle. Kill and reap on every early exit,
+// then join the meter before releasing the slot for another conversion.
+struct Decoder {
+    child:Child,
+    reader:Option<std::thread::JoinHandle<()>>,
+    #[cfg(windows)]
+    job:Option<std::os::windows::io::OwnedHandle>,
+}
+#[cfg(windows)]
+impl Decoder {
+    fn start_in_job(&mut self)->Result<(),Failure>{
+        use std::os::windows::io::{AsRawHandle,FromRawHandle,OwnedHandle};
+        use windows_sys::Win32::System::JobObjects::*;
+        // A package-manager shim may spawn the real encoder and keep its stderr
+        // open. Bind the suspended child before any descendants can be created.
+        // Stable Rust 1.91 exposes the process handle but not its main thread.
+        #[link(name="ntdll")]
+        unsafe extern "system" {
+            fn NtResumeProcess(process:windows_sys::Win32::Foundation::HANDLE)->i32;
+        }
+        let mut limits=JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
+        limits.BasicLimitInformation.LimitFlags=JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+        unsafe{
+            let raw=CreateJobObjectW(std::ptr::null(),std::ptr::null());
+            if raw.is_null(){return Err(ERROR)}
+            let job=OwnedHandle::from_raw_handle(raw);
+            let process=self.child.as_raw_handle();
+            if SetInformationJobObject(raw,JobObjectExtendedLimitInformation,
+                    (&limits as *const JOBOBJECT_EXTENDED_LIMIT_INFORMATION).cast(),size_of_val(&limits) as u32)==0
+                ||AssignProcessToJobObject(raw,process)==0{return Err(ERROR)}
+            self.job=Some(job);
+            if NtResumeProcess(process)<0{return Err(ERROR)}
+        }
+        Ok(())
+    }
+}
+impl Drop for Decoder {
+    fn drop(&mut self){
+        #[cfg(windows)]
+        drop(self.job.take());
+        if !matches!(self.child.try_wait(),Ok(Some(_))){
+            let _=self.child.kill();
+            let _=self.child.wait();
+        }
+        if let Some(reader)=self.reader.take(){let _=reader.join();}
+    }
+}
+fn check_running(id:i64)->Result<(),Failure>{
+    let jobs=JOBS.lock().map_err(|_|INTERNAL)?;
+    if jobs.active.as_ref().is_some_and(|j|j.id==id&&j.stopping.is_none()){Ok(())}else{Err(CANCELLED)}
+}
 fn convert(p:&Principal,id:i64,temp:&Path)->Result<(),Failure>{
+    check_running(id)?;
     let dir=folder()?;
     let mut used=0u64;
     for (_,bytes,path) in files(&dir)?.into_iter().rev(){
         if path.extension().is_some_and(|s|s=="partial")||used.saturating_add(bytes)>LIMIT{
+            check_running(id)?;
             fs::remove_file(path).map_err(|_|ERROR)?;
         }else{used+=bytes}
     }
     let mut cmd=Command::new("ffmpeg");
     #[cfg(windows)]{
         use std::os::windows::process::CommandExt;
-        cmd.creation_flags(0x08000000);
+        use windows_sys::Win32::System::Threading::{CREATE_NO_WINDOW,CREATE_SUSPENDED};
+        cmd.creation_flags(CREATE_NO_WINDOW|CREATE_SUSPENDED);
     }
-    let mut child=cmd.current_dir(&dir).stdin(Stdio::from(input(p,id)?)).stdout(Stdio::null()).stderr(Stdio::piped())
+    check_running(id)?;
+    let child=cmd.current_dir(&dir).stdin(Stdio::from(input(p,id)?)).stdout(Stdio::null()).stderr(Stdio::piped())
         .args(["-nostdin","-hide_banner","-loglevel","info","-nostats","-progress","pipe:2","-n","-protocol_whitelist","fd",
             "-format_whitelist","avi,matroska,webm,mov,mp4,m4a,3gp,3g2,mj2,mpeg,mpegts,flv,asf,ogg",
             "-threads","3","-i","fd:","-map","0:V:0","-map","0:a:0?","-map","0:a:1?","-map","0:a:2?","-map","0:a:3?",
@@ -149,40 +243,128 @@ fn convert(p:&Principal,id:i64,temp:&Path)->Result<(),Failure>{
             "-c:v","libx264","-preset","veryfast","-threads","4","-crf","19","-pix_fmt","yuv420p",
             "-maxrate","6M","-bufsize","12M","-c:a","aac","-ac","2","-ar","48000","-b:a","160k",
             "-movflags","+faststart","-f","mp4"]).arg(temp).spawn().map_err(|_|ERROR)?;
-    let pipe=child.stderr.take().ok_or(ERROR)?;
-    let reader=std::thread::spawn(move||monitor(pipe,id));
+    let mut decoder=Decoder{child,reader:None,#[cfg(windows)] job:None};
+    #[cfg(windows)]
+    decoder.start_in_job()?;
+    let pipe=decoder.child.stderr.take().ok_or(ERROR)?;
+    decoder.reader=Some(std::thread::Builder::new().spawn(move||monitor(pipe,id)).map_err(|_|ERROR)?);
     let start=Instant::now();
     loop{
+        check_running(id)?;
         if start.elapsed()>Duration::from_secs(7200)||!enabled()||entry(p,id,false).is_err()||
            fs::metadata(temp).is_ok_and(|m|m.len()>LIMIT){
-            let _=child.kill();let _=child.wait();return Err(ERROR)
+            return Err(ERROR)
         }
-        match child.try_wait(){
-            Ok(Some(code)) if code.success()=>break,
-            Ok(None)=>std::thread::sleep(Duration::from_millis(500)),
+        match decoder.child.try_wait(){
+            Ok(Some(code)) if code.success()=>return Ok(()),
+            Ok(None)=>std::thread::sleep(Duration::from_millis(200)),
             _=>return Err(ERROR)
         }
     }
-    let _=reader.join();
-    let _guard=JOB.lock().map_err(|_|INTERNAL)?;
+}
+fn publish(p:&Principal,id:i64,temp:&Path)->Result<(),Failure>{
     input(p,id)?;
     if !checked(temp).is_some_and(|(_,_,n)|n>0&&n<=LIMIT as i64){return Err(ERROR)}
     fs::rename(temp,output(id)?).map_err(|_|ERROR)
 }
-pub fn prepare(p:Principal,id:i64)->Result<Option<i64>,Failure>{
-    let mut job=JOB.lock().map_err(|_|INTERNAL)?;
+fn finish(jobs:&mut Jobs,temp:&Path,publish:impl FnOnce()->Result<(),Failure>){
+    let Some(job)=jobs.active.take() else{return};
+    if let Some(done)=job.stopping{
+        let clean=match fs::remove_file(temp){
+            Ok(())=>true,
+            Err(error)=>error.kind()==std::io::ErrorKind::NotFound,
+        };
+        jobs.cancelled.push_back((job.id,Instant::now()));
+        // A cancelled job is not a decoder failure. An explicit Play can retry immediately.
+        let _=done.send(clean);
+    }else if publish().is_err(){
+        let _=fs::remove_file(temp);
+        jobs.failed=Some((job.id,Instant::now()));
+    }
+}
+pub fn cancel(p:&Principal,id:i64,session:[u8;32],token:&str)->Result<(),Failure>{
+    // Check the current library grant even if the caller still has an old handle.
+    entry(p,id,false)?;
+    let wait=JOBS.lock().map_err(|_|INTERNAL)?.request_stop(id,session,!p.remote&&p.role=="owner",token)?;
+    // Never hold the state mutex while waiting for the worker to release its files.
+    match wait.recv_timeout(Duration::from_secs(5)){
+        Ok(true)=>Ok(()),
+        Ok(false)=>Err((StatusCode::INTERNAL_SERVER_ERROR,"Conversion stopped but the partial file could not be removed.")),
+        Err(_)=>Err((StatusCode::SERVICE_UNAVAILABLE,"Could not confirm that the conversion stopped.")),
+    }
+}
+pub fn prepare(p:Principal,id:i64,session:[u8;32],start:bool)->Result<Preparation,Failure>{
+    let mut jobs=JOBS.lock().map_err(|_|INTERNAL)?;
     input(&p,id)?;
-    if let Ok(bytes)=size(&p,id){return Ok(Some(bytes))}
-    if job.is_some(){return Ok(None)}
-    if FAILED.lock().map_err(|_|INTERNAL)?.is_some_and(|(i,t)|i==id&&t.elapsed()<Duration::from_secs(60)){return Err(ERROR)}
+    if let Ok(bytes)=size(&p,id){return Ok(Preparation::Ready(bytes))}
+    jobs.check_start(id,start)?;
+    let owner=!p.remote&&p.role=="owner";
+    if let Some(job)=&jobs.active{return job.status(id,session,owner)}
+    if jobs.failed.is_some_and(|(i,t)|i==id&&t.elapsed()<Duration::from_secs(60)){return Err(ERROR)}
     let temp=folder()?.join(format!("{id}.partial"));
-    *job=Some((id,None));
-    std::thread::spawn(move||{
-        if convert(&p,id,&temp).is_err(){
-            let _=fs::remove_file(temp);
-            if let Ok(mut last)=FAILED.lock(){*last=Some((id,Instant::now()))}
+    let job=Job{id,origin:session,token:pairing::random(32),percent:None,stopping:None};
+    let status=job.status(id,session,owner)?;
+    // The worker first takes JOBS, so it cannot run before its own slot is set.
+    std::thread::Builder::new().spawn(move||{
+        let result=convert(&p,id,&temp);
+        // Publishing and accepting a cancellation are mutually exclusive.
+        if let Ok(mut jobs)=JOBS.lock(){
+            finish(&mut jobs,&temp,||result.and_then(|_|publish(&p,id,&temp)));
         }
-        if let Ok(mut job)=JOB.lock(){*job=None}
-    });
-    Ok(None)
+    }).map_err(|_|ERROR)?;
+    jobs.active=Some(job);
+    Ok(status)
+}
+
+#[cfg(test)]
+mod cancellation {
+    use super::*;
+    fn job()->Job{
+        Job{id:7,origin:[1;32],token:pairing::random(32),percent:Some(62),stopping:None}
+    }
+    #[test]
+    fn only_origin_or_local_owner_can_stop_the_matching_job(){
+        let mut jobs=Jobs::new();
+        let active=job();
+        let token=active.token.clone();
+        assert!(matches!(active.status(7,[1;32],false),Ok(Preparation::Pending{cancel_token:Some(ref t),..}) if t==&token));
+        assert!(matches!(active.status(7,[2;32],true),Ok(Preparation::Pending{cancel_token:Some(ref t),..}) if t==&token));
+        assert!(matches!(active.status(7,[2;32],false),Ok(Preparation::Pending{cancel_token:None,percent:Some(62),..})));
+        assert!(matches!(active.status(8,[1;32],true),Ok(Preparation::Pending{waiting:true,cancel_token:None,percent:None})));
+        jobs.active=Some(active);
+        assert!(matches!(jobs.request_stop(7,[2;32],false,&token),Err(FORBIDDEN)));
+        assert!(matches!(jobs.request_stop(8,[1;32],true,&token),Err(STALE)));
+        assert!(matches!(jobs.request_stop(7,[1;32],false,""),Err(STALE)));
+        let _wait=jobs.request_stop(7,[2;32],true,&token).unwrap();
+        assert!(matches!(jobs.request_stop(7,[1;32],false,&token),Err(STALE)));
+        assert!(matches!(jobs.active.as_ref().unwrap().status(7,[1;32],false),Err(CANCELLED)));
+    }
+    #[test]
+    fn stop_prevents_publish_cleans_partial_and_suppresses_late_polls(){
+        let dir=std::env::temp_dir().join(format!("hostia-cancel-{}",pairing::random(16)));
+        fs::create_dir(&dir).unwrap();
+        let temp=dir.join("7.partial");
+        let other=dir.join("8.mp4");
+        fs::write(&temp,b"temporary").unwrap();
+        fs::write(&other,b"cached").unwrap();
+        let mut jobs=Jobs::new();
+        let active=job();
+        let token=active.token.clone();
+        jobs.active=Some(active);
+        let wait=jobs.request_stop(7,[1;32],false,&token).unwrap();
+        finish(&mut jobs,&temp,||panic!("A cancelled job must not publish"));
+        assert!(wait.try_recv().unwrap());
+        assert!(!temp.exists()&&jobs.failed.is_none());
+        assert_eq!(fs::read(&other).unwrap(),b"cached");
+        assert_eq!(jobs.check_start(7,false),Err(CANCELLED));
+        assert_eq!(jobs.check_start(8,false),Ok(()));
+        assert_eq!(jobs.check_start(7,true),Ok(()));
+        jobs.active=Some(job());
+        assert!(matches!(jobs.request_stop(7,[1;32],false,&token),Err(STALE)));
+        let fresh=jobs.active.as_ref().unwrap().token.clone();
+        finish(&mut jobs,&temp,||Ok(()));
+        assert!(matches!(jobs.request_stop(7,[1;32],true,&fresh),Err(STALE)));
+        fs::remove_file(other).unwrap();
+        fs::remove_dir(dir).unwrap();
+    }
 }

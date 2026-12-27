@@ -3,7 +3,7 @@ import {Music, song} from "./Music";
 import {Together} from "./Together";
 import {Cast} from "./Cast";
 import React,{useEffect,useState,useRef} from "react";
-import {Ellipsis,Folder,X,Play,RefreshCw,ArrowLeft,Search,SkipForward} from "lucide-react";
+import {Ellipsis,Folder,X,Play,RefreshCw,ArrowLeft,Search,SkipForward,Square} from "lucide-react";
 import {fmt,type Props} from "./Drive";
 import "./cinema.css";
 import {Bookmark,BookmarkCheck} from "lucide-react";
@@ -25,6 +25,23 @@ function movie(f:Item,folder:string,location:string,manage:boolean,files:Item[])
 }
 
 const coverPath=(f:Movie)=>"cinema/cover/"+f.source+"/"+f.id;
+type Conversion={state:"waiting"|"preparing"|"stopping"|"stopped"|"uncertain",percent?:number,stop?:()=>void};
+function Preparation({job,title}:{job:Conversion,title:string}){
+ const active=job.state==="preparing"||job.state==="waiting";
+ const message={
+   waiting:"Waiting for another conversion to finish",preparing:"Preparing compatible playback",
+   stopping:"Stopping conversion…",stopped:"Conversion stopped. The original file is unchanged.",
+   uncertain:"Couldn’t confirm the stop. The video may have finished converting. Check the hub before trying again."
+ }[job.state];
+ return <section className="converting" aria-label="Compatible playback">
+   <h3>{title}</h3>
+   <p role={job.state==="uncertain"?"alert":"status"}>{message}{job.percent!=null&&" · "+job.percent+"%"}</p>
+   {active&&<progress aria-label="Video preparation" value={job.percent} max={100}/>}
+   {active&&<p>{job.state==="waiting"?"Back to details stops waiting for this video.":"Back to details leaves the hub working on this video."}</p>}
+   {job.stop&&<div className="conversionActions"><button type="button" onClick={job.stop}><Square size={15}/>Stop conversion</button>
+     <span>Stops preparation for everyone waiting for this video. Your original stays unchanged.</span></div>}
+ </section>
+}
 function Screening({auto,describe,queue,report,item,save,request,url,history,close,next}:Pick<Options,"request"|"url"|"history"|"queue">&{auto:boolean,describe:(v:string)=>void,report:(v:string)=>void,save:(b?:Blob)=>void,item:Movie,close:()=>void,next?:()=>void}){
  const ref=useRef<HTMLVideoElement>(null);
  const [party,inParty]=useState(false);
@@ -60,36 +77,58 @@ function Screening({auto,describe,queue,report,item,save,request,url,history,clo
    }).catch(()=>{last.current=-1;report("Could not sync playback. Check your connection and pause again.")})
  }
  const [error,fail]=useState(""),[ready,set]=useState(false);
- const [conversion,progress]=useState<{waiting?:boolean,percent?:number|null}|null>(null);
+ const [conversion,progress]=useState<Conversion|null>(null);
  useEffect(()=>{if(ref.current)ref.current.playbackRate=party?1:speed},[speed,party,ready]);
  const [compat,fallback]=useState(!!item.compatible&&item.source==="disk"&&/\.(avi|flv|wmv|mpg|mpeg)$/i.test(item.name));
  const [start]=useState(history.get(item.key)?.seconds||0);
  useEffect(()=>{
    const video=ref.current!;
-   let disposed=false,key="";
-   const release=()=>{const old=key;if(old)queue.current=queue.current.then(async()=>{await request("cinema/stop/"+old,{method:"POST"})}).catch(()=>{})};
+   let disposed=false,key="",stopping=false,token="",timer:number|undefined;
+   const release=()=>{const old=key;key="";if(old)queue.current=queue.current.then(async()=>{await request("cinema/stop/"+old,{method:"POST"})}).catch(()=>{})};
    const flush=()=>{remember(video);checkpoint(video)};
    window.addEventListener("pagehide",flush);
-   async function prepare(){
-     const body={method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:item.id,source:item.source})};
+   const movie={id:item.id,source:item.source};
+   const post=(body:object)=>({method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+   async function stop(cancelToken:string){
+     if(disposed||stopping||key||!cancelToken||token!==cancelToken)return;
+     stopping=true;window.clearTimeout(timer);
+     progress({state:"stopping"});
+     try{
+       const response=await request("cinema/compatible/cancel",post({...movie,cancelToken}));
+       if(!disposed)progress({state:response.status===204?"stopped":"uncertain"});
+     }catch{if(!disposed)progress({state:"uncertain"})}
+   }
+   async function prepare(first:boolean){
      if(compat){
-       fail("");progress({});
-       while(!disposed){
-         const result=await (await request("cinema/compatible",body)).json();
-         if(result.key){key=result.key;break}
-         if(!disposed)progress(result);
-         await new Promise(resolve=>setTimeout(resolve,2500))
+       // Only a deliberate Play may restart a stopped job. Polls must never start it again.
+       const result=await (await request("cinema/compatible",post(first?{...movie,start:true}:movie))).json();
+       if(!result.key){
+         if(disposed||stopping)return;
+         const {cancelToken,waiting,percent}=result;
+         token=!waiting&&typeof cancelToken==="string"&&/^[0-9a-f]{64}$/.test(cancelToken)?cancelToken:"";
+         progress({state:waiting?"waiting":"preparing",percent:!waiting&&Number.isFinite(percent)?percent:undefined,
+            stop:token?()=>stop(cancelToken):undefined});
+         timer=window.setTimeout(()=>prepare(false).catch(failed),2500);
+         return
        }
-     }else key=await (await request("cinema",body)).json();
-     if(disposed){release();return}
+       key=result.key
+     }else key=await (await request("cinema",post(movie))).json();
+     // Let an outstanding response finish so a lost race cannot leak a playback key.
+     if(disposed||stopping){release();return}
      progress(null);fail("");keyRef.current=key;
      video.src=url+"/api/cinema/"+key;
      video.focus({preventScroll:true});
      video.scrollIntoView({block:"nearest"});
      video.play().catch(()=>{}); // Browsers can require a second tap on Play.
    }
-   prepare().catch(e=>{if(!disposed)fail(compat?e.message:"Could not open this video. Check your connection and refresh Cinema.")});
-   return ()=>{disposed=true;window.removeEventListener("pagehide",flush);flush();keyRef.current="";video.pause();video.removeAttribute("src");video.load();release()}
+   function failed(e:unknown){
+     if(disposed||stopping)return;
+     token="";progress(null);
+     fail(compat&&e instanceof Error?e.message:"Could not open this video. Check your connection and refresh Cinema.")
+   }
+   if(compat){fail("");progress({state:"preparing"})}
+   prepare(true).catch(failed);
+   return ()=>{disposed=true;window.clearTimeout(timer);window.removeEventListener("pagehide",flush);flush();keyRef.current="";video.pause();video.removeAttribute("src");video.load();release()}
  },[item.key,compat]);
  function remember(v:HTMLVideoElement){
    if(!keyRef.current||!Number.isFinite(v.duration)||!v.duration||v.seeking||v.readyState<1)return;
@@ -98,8 +137,8 @@ function Screening({auto,describe,queue,report,item,save,request,url,history,clo
      history.set(item.key,{seconds:v.currentTime,length:v.duration})
  }
  return <div className="screening">
-   <div className="cineBar"><button onClick={close}><ArrowLeft size={16}/>Details</button>
-   {!party&&<div className="cineBar transport">
+   <div className="cineBar"><button onClick={close}><ArrowLeft size={16}/>{conversion?"Back to details":"Details"}</button>
+   {!party&&!conversion&&<div className="cineBar transport">
     <button disabled={!ready} onClick={()=>{const v=ref.current!;v.currentTime=Math.max(0,v.currentTime-10)}}>−10 s</button>
     <button disabled={!ready} onClick={()=>{const v=ref.current!;v.currentTime=Math.min(v.duration,v.currentTime+10)}}>+10 s</button>
     <select aria-label="Playback speed" value={speed} onChange={e=>pace(Number(e.target.value))}>
@@ -108,14 +147,15 @@ function Screening({auto,describe,queue,report,item,save,request,url,history,clo
    </div>}
    {next&&<button onClick={next}>{item.ep?"Next episode":"Next video"}<SkipForward size={16}/></button>}</div>
    {count!==undefined&&<div className="upNext"><span role="status">Next episode in {count} seconds</span><button ref={cancel} onClick={()=>down(undefined)}>Cancel autoplay</button></div>}
-   <video onKeyDownCapture={e=>{if(!party&&ready&&["ArrowLeft","ArrowRight"].includes(e.key)){e.preventDefault();e.stopPropagation();const v=e.currentTarget;v.currentTime=Math.max(0,Math.min(v.duration,v.currentTime+(e.key==="ArrowLeft"?-10:10)))}}} onPlay={()=>down(undefined)} crossOrigin="anonymous" ref={ref} aria-label={item.title} controls playsInline preload="metadata"
-    onLoadedMetadata={e=>{const v=e.currentTarget;if(start&&start<v.duration)v.currentTime=start;set(true)}}
+   {conversion&&<Preparation job={conversion} title={item.title}/>}
+   <video hidden={!!conversion} onKeyDownCapture={e=>{if(!party&&ready&&["ArrowLeft","ArrowRight"].includes(e.key)){e.preventDefault();e.stopPropagation();const v=e.currentTarget;v.currentTime=Math.max(0,Math.min(v.duration,v.currentTime+(e.key==="ArrowLeft"?-10:10)))}}} onPlay={()=>down(undefined)} crossOrigin="anonymous" ref={ref} aria-label={item.title} controls playsInline preload="metadata"
+    onLoadedMetadata={e=>{const v=e.currentTarget;if(start&&start<v.duration)v.currentTime=start;set(true);if(compat)v.focus({preventScroll:true})}}
     onPause={e=>{remember(e.currentTarget);checkpoint(e.currentTarget)}}
     onSeeked={e=>{remember(e.currentTarget);checkpoint(e.currentTarget)}}
     onTimeUpdate={e=>{remember(e.currentTarget);if(Date.now()-tick.current>=10000)checkpoint(e.currentTarget)}}
     onEnded={e=>{history.delete(item.key);checkpoint(e.currentTarget);if(!party&&auto&&item.ep&&next&&!editing)down(5)}}
     onError={e=>{if(!compat&&item.source==="disk"&&[3,4].includes(e.currentTarget.error?.code||0)){set(false);fallback(true)}else fail("Playback interrupted. Check access and connection or try another format.")}}/>
-   {ready&&<Together video={ref} request={request} onRoom={inParty}/>}
+   {!conversion&&<>{ready&&<Together video={ref} request={request} onRoom={inParty}/>}
    <Subtitles request={request} video={ref} files={item.subs} videoId={item.id} source={item.source}/>
    <h3>{item.title}</h3><p>{item.folder} · {fmt(item.size)}</p>
    {item.description&&!editing&&<p className="synopsis">{item.description}</p>}
@@ -123,10 +163,8 @@ function Screening({auto,describe,queue,report,item,save,request,url,history,clo
    {editing&&<div className="editNote"><label>Description · visible to everyone with access<textarea maxLength={500} value={draft} onChange={e=>write(e.target.value)}/></label>
     <div className="cineBar"><button disabled={pending} onClick={commit}>Save description</button><button disabled={pending} onClick={()=>edit(false)}>Cancel</button></div></div>}
    {item.manage&&<Cover video={ref} existing={!!item.cover} path={coverPath(item)} title={item.title} request={request} onSave={save}/>}
-   {error?<p role="alert">{error}</p>:conversion?<div role="status" className="converting">
-    {conversion.waiting?"Waiting for the hub to finish another conversion":"Preparing compatible playback"} {conversion.percent!=null?conversion.percent+"%":""}
-    <progress aria-label="Video preparation" value={conversion.percent??undefined} max={100}/>
-   </div>:!ready?<p role="status">Opening video…</p>:start>0&&<button onClick={()=>{ref.current!.currentTime=0;history.delete(item.key)}}>Start over</button>}
+   {error?<p role="alert">{error}</p>:!ready?<p role="status">Opening video…</p>:start>0&&<button onClick={()=>{ref.current!.currentTime=0;history.delete(item.key)}}>Start over</button>}
+   </>}
  </div>
 }
 
