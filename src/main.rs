@@ -17,6 +17,7 @@ mod backups;
 mod storage;
 mod drive;
 mod cinema;
+mod playlists;
 mod media;
 #[cfg(any(test,target_os="android"))]
 mod phone_import;
@@ -429,6 +430,7 @@ fn router(h:Shared,lan:Option<(String,internet::Gate,String)>)->Router{
         .route("/api/cinema/subtitle/{id}",get(media::subtitle))
         .route("/api/cinema/autoplay",get(cinema::autoplay).post(cinema::set_autoplay))
         .route("/api/cinema/description/{source}/{id}",post(cinema::describe))
+        .route("/api/cinema/playlists",get(playlists::list).post(playlists::save).layer(DefaultBodyLimit::max(16384)))
         .route("/api/cinema/watchlist",get(cinema::watchlist).post(cinema::save_title))
         .route("/api/cinema/progress",get(cinema::history).post(cinema::remember))
         .route("/api/cinema/clear",post(cinema::clear))

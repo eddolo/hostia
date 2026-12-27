@@ -126,6 +126,7 @@ final class Hub {
             if(status==404&&path.equals("tv/request"))return new byte[0];
             if(status==204){reusable=path.startsWith("cast/view/");return new byte[0];}
             if(status!=200){
+                if(status==404&&path.equals("cinema/playlists"))return new byte[]{'[',']'};
                 if(path.equals("cinema/compatible")){
                     if(status==409)throw new Rejected("Enable Compatible playback on the hub in Cinema → More → Manage video folder.");
                     if(status==422)throw new Rejected("Preparation failed. Check FFmpeg and disk space on the hub.");

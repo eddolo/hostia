@@ -178,6 +178,23 @@ with tempfile.TemporaryDirectory() as tmp:
         assert (album/'tagged.mp3').read_bytes()==tagged
         assert track['folder']=='Music/Album' and not any(f['name'] in ['ignored.mp4','unshared.mp3','outside.mp4'] for f in tracks)
         song=api('cinema',alex,dict(source='disk',id=track['id']))
+        lists='cinema/playlists'
+        ids=[track['id'],next(f['id'] for f in tracks if f['name']=='tagged.mp3')]
+        create=dict(action='create',name='  Road trip ',tracks=ids)
+        for change in [dict(name=' '),dict(name='a'*65),dict(tracks=ids*2),dict(tracks=[movie['id']]),dict(tracks=[-1])]:
+            api(lists,alex,dict(create,**change),400)
+        api(lists,alex,create,204)
+        saved,=api(lists,alex)
+        assert saved['tracks']==ids and saved['name']=='Road trip' and saved['missing']==0
+        assert api(lists,owner)==[]
+        update=dict(saved,action='update',tracks=ids[::-1],name='Drive')
+        api(lists,owner,update,409)
+        api(lists,alex,update,204)
+        api(lists,alex,update,409)
+        changed,=api(lists,alex)
+        assert changed['tracks']==ids[::-1] and changed['revision']==2
+        api(lists,owner,dict(changed,action='delete'),409)
+        api(lists,owner,create,204)
         before=api('resources',owner)
         assert api('cinema/'+song,status=206)==b'ab'
         after=api('resources',owner)
@@ -189,9 +206,18 @@ with tempfile.TemporaryDirectory() as tmp:
         api(endpoint,owner,dict(action='disconnect',revision=0),409)
         assert not catalog(alex)['configured']
         assert catalog(jo)['configured']
+        hidden,=api(lists,alex)
+        assert hidden['tracks']==[] and hidden['missing']==2
+        api(lists,alex,dict(hidden,action='update'),409)
+        api(lists,alex,create,400)
+        assert not api(lists,jo)
     with server('alex'):
         owner = login('owner')
         assert catalog(owner)['guest']=='jo'
+        persisted,=api(lists,owner)
+        assert persisted['tracks']==ids
+        api(lists,owner,dict(persisted,action='delete'),204)
+        assert not api(lists,owner)
         api(endpoint,owner,dict(action='share',revision=0),204)
         assert not catalog(login('jo'))['configured']
         api(endpoint,owner,dict(action='disconnect',revision=1),204)

@@ -89,3 +89,14 @@
 .cinema.theater .jukebox button.musicBack{margin:8px;color:var(--accent)}
 @media(max-width:1000px){.jukebox .studio .recordBin{max-height:none}}
 @media(max-width:520px){.musicTiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}}
+
+.jukebox .listEdit{margin:auto;width:min(360px,92vw);max-height:80dvh;background:#131c20;border:1px solid #435556;color:white;border-radius:16px;padding:20px;overflow:auto;overflow-wrap:anywhere}
+.jukebox .listEdit::backdrop{background:#020909bc}
+.jukebox .listEdit form{margin:12px 0;border-top:1px solid #445;padding-top:14px}
+.jukebox .listEdit input{width:100%;background:#0b1216;color:white;border:1px solid #52605f;border-radius:9px;padding:10px}
+.cinema.theater .jukebox .listEdit button{width:100%;margin-top:4px}
+.cinema.theater .jukebox .listEdit form button{background:var(--accent);color:#09201a;justify-content:center}
+.jukebox .listActions{display:flex;flex-wrap:wrap;align-items:center;padding:4px 2%}
+
+@media(min-width:1001px){.cinema.theater .jukebox button.closeQueue{display:none}}
+@media(max-width:1000px){.jukebox .studio.queueOpen .recordQueue{max-height:calc(100dvh - 145px);overflow-y:auto}}

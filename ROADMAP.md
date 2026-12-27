@@ -26,6 +26,9 @@ Hostia focuses on built-in apps. There is no third-party app platform or promise
 - The same Windows socket error occurred in a separate parallel pairing test at TV request creation. A serial run of the package suite passed. Investigate before claiming network resilience.
 - Early Music work, Chromium headless shell at 1280 and 390 px. The Music-only browser test selected folder 39 of 42, returned to the focused tile, distinguished two same-title albums by artist and filtered by genre. Playback continued while browsing. Seeking, queue order, repeat and stop passed with silent samples.
 
+- Personal Music playlists passed on the isolated Windows package at 1280 and 390 px, including create, add, reorder, playback, remove, rename and delete. The phone queue obscured playlist tiles after Stop in the first run. After the fix both widths passed. Linked-folder tests covered restart, lost access, account separation and conflicting edits. The TLS pairing fixture verified a paired viewer could read and save its lists, then got HTTP 403 after revocation.
+- Android 35 build tools compiled and dexed the TV client. MusicLibraryTest ran on JDK 17 with the Android JSON library and checked duplicate names, list order, missing tracks, large track IDs and likes. Physical TV navigation and audio playback still need testing.
+
 ## Later milestones
 
 - **1.3** Improve Cinema and Music metadata, subtitles, playlists, Cast controls and playback on real TVs.

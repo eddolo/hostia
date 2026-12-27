@@ -226,9 +226,14 @@ def approval_flow():
     for source in ('files','drive'):
         call('cinema',dict(source=source,id=1),g['token'],403,remote=True)
     call('cinema/media',token=g['token'],remote=True)
+    assert call('cinema/playlists',token=g['token'],remote=True)[0]==[]
+    call('cinema/playlists',dict(action='create',name='TV mix',tracks=[]),g['token'],204,remote=True)
+    mix,=call('cinema/playlists',token=g['token'],remote=True)[0]
+    assert mix['name']=='TV mix' and call('cinema/playlists',token=admin)[0]==[]
     call('tv/delegate',dict(id=row['id'],allow=True),admin,403)
     call('revoke',dict(id=row['id']),admin,204)
     assert not call('status',token=g['token'],remote=True)[0]['profile']
+    call('cinema/playlists',token=g['token'],remote=True,status=403)
     t=issue('reader')
     auth,cookie=login('reader',t['code'])
     cookie=cookie.split(';')[0]

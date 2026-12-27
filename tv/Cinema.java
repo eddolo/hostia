@@ -782,8 +782,8 @@ public final class Cinema extends Activity {
     private android.media.MediaPlayer radio;
     private Hub.Stream audioStream;
     private Dialog browserDialog;
-    private final String[] shelfKey={"","","",""},shelfQuery={"","","",""};
-    private final int[] shelfTop=new int[4];
+    private final String[] shelfKey={"","","","",""},shelfQuery={"","","","",""};
+    private final int[] shelfTop=new int[5];
     private int albumMode;
     private boolean returnToShelf;
     private String audioKey="",musicQuery="",album="";
@@ -1013,6 +1013,7 @@ public final class Cinema extends Activity {
             return t.genre.isEmpty()?"Unknown genre":t.genre;
         }
         String categoryName(String key,int mode){
+            if(mode==4)return library.playlistNames.getOrDefault(key,"Unavailable playlist");
             if(mode==0)return clean(key);
             return mode==2?key.split("\n",2)[0]:key;
         }
@@ -1027,7 +1028,7 @@ public final class Cinema extends Activity {
             String parent=path.substring(0,cut);
             return parent.startsWith("Music/")?parent.substring(6):parent;
         }
-        final String[] modes={"Folders","Artists","Albums","Genres"};
+        final String[] modes={"Folders","Artists","Albums","Genres","Playlists"};
         void browse(int mode){
             if(browserDialog!=null)browserDialog.dismiss();
             Dialog d=new Dialog(Cinema.this,android.R.style.Theme_Material_NoActionBar_Fullscreen);
@@ -1042,7 +1043,9 @@ public final class Cinema extends Activity {
             }
             control(head,"Close","Close",94,d::dismiss);
             Map<String,Integer> counts=new HashMap<>();
-            for(Film t:library.songs){
+            if(mode==4){
+                for(String key:library.playlists.keySet())counts.put(key,library.playlists.get(key).size());
+            }else for(Film t:library.songs){
                 String key=category(t,mode);
                 counts.put(key,counts.getOrDefault(key,0)+1);
             }
@@ -1081,9 +1084,9 @@ public final class Cinema extends Activity {
             Runnable reload=()->{
                 visible.clear();
                 String q=shelfQuery[mode].toLowerCase(Locale.ROOT);
-                for(String key:keys)if(key.replace('_',' ').toLowerCase(Locale.ROOT).contains(q))visible.add(key);
+                for(String key:keys)if((mode==4?categoryName(key,mode):key).replace('_',' ').toLowerCase(Locale.ROOT).contains(q))visible.add(key);
                 find.setText(q.isEmpty()?"Search library":shelfQuery[mode]);
-                counter.setText(visible.isEmpty()?"No matches. Clear the search or choose another category.":visible.size()+" results");
+                counter.setText(mode==4&&keys.isEmpty()?"Create playlists in Music on your PC or phone, then refresh.":visible.isEmpty()?"No matches. Clear the search or choose another category.":visible.size()+" results");
                 String anchor=shelfKey[mode];
                 adapter.notifyDataSetChanged();
                 if(visible.isEmpty()){find.requestFocus();return;}
@@ -1095,7 +1098,7 @@ public final class Cinema extends Activity {
                 public void onItemSelected(AdapterView<?> a,View v,int i,long id){
                     if(i<0||i>=visible.size())return;
                     String key=visible.get(i);shelfKey[mode]=key;shelfTop[mode]=v==null?0:v.getTop();
-                    counter.setText(mode==0?key.replaceFirst("^Music/",""):key.replace("\n","  ·  "));
+                    counter.setText(mode==4?categoryName(key,mode):mode==0?key.replaceFirst("^Music/",""):key.replace("\n","  ·  "));
                 }
             });
             tiles.setOnItemClickListener((a,v,i,id)->{
@@ -1185,9 +1188,10 @@ public final class Cinema extends Activity {
         }
 
         void build(){
-            for(Film t:library.songs){
-
-                if((!likedOnly||t.saved)&&(album.isEmpty()||album.equals(category(t,albumMode)))&&
+            boolean savedList=albumMode==4&&!album.isEmpty();
+            List<Film> source=savedList?library.playlists.getOrDefault(album,Collections.emptyList()):library.songs;
+            for(Film t:source){
+                if((!likedOnly||t.saved)&&(album.isEmpty()||savedList||album.equals(category(t,albumMode)))&&
                     (t.name+" "+t.folder+" "+t.artist+" "+t.record+" "+t.genre).toLowerCase(Locale.ROOT).contains(musicQuery.toLowerCase(Locale.ROOT)))list.add(t);
             }
             panel.setBackgroundColor(base);

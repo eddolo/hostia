@@ -24,6 +24,8 @@ final class Library {
         }
         JSONObject json()throws Exception{return new JSONObject().put("source",source).put("id",id);}
     }
+    final Map<String,String> playlistNames=new HashMap<>();
+    final Map<String,List<Film>> playlists=new HashMap<>();
     final List<Film> all=new ArrayList<>(),songs=new ArrayList<>();
     void add(JSONArray files,String src,String group)throws Exception{
         Map<String,List<Captions.Track>> byName=new HashMap<>();
@@ -72,6 +74,19 @@ final class Library {
         HashMap<String,Film> byKey=new HashMap<>();
         for(Film f:all)byKey.put(f.key,f);
         for(Film f:songs)byKey.put(f.key,f);
+        JSONArray lists=new JSONArray(hub.api("cinema/playlists",null));
+        for(int i=0;i<lists.length();i++){
+            JSONObject item=lists.getJSONObject(i);
+            String key=item.getString("id");
+            playlistNames.put(key,item.getString("name"));
+            List<Film> order=new ArrayList<>();
+            JSONArray tracks=item.getJSONArray("tracks");
+            for(int j=0;j<tracks.length();j++){
+                Film t=byKey.get("disk"+tracks.getLong(j));
+                if(t!=null)order.add(t);
+            }
+            playlists.put(key,order);
+        }
         songs.sort((a,b)->a.name.compareToIgnoreCase(b.name));
         JSONArray saved=new JSONArray(hub.api("cinema/watchlist",null));
         for(int i=0;i<saved.length();i++){
