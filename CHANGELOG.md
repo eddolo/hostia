@@ -1,5 +1,9 @@
 # Release history
 
+## 2.0.4
+
+- The dashboard badge and footer now show the same full version before and after sign-in. While disconnected, they show the dashboard build. TV remains at 0.2.2.
+
 ## 2.0.3 · TV 0.2.2
 
 - Temporary link supports Cloudflare Quick Tunnels and ngrok, an address-only QR, one-use Viewer pairing codes, pause and stop. Access ends within one hour. Windows x64 owners can install the verified Cloudflare helper from Internet.

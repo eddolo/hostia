@@ -25,6 +25,11 @@ from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parents[1]
 SIGNER = "81d9bae2d245d7b64f207168c5b720da032b383b1ec9a430f245fdf47308b013"
+# Hub 2.0.4 ships the unchanged TV release from 2.0.3. An APK rebuilt
+# under the same version code would never reach existing TV installations.
+RETAINED_TV = ("local.hostia.tv", "0.2.2", "26")
+RETAINED_APK_SHA256 = "6aba229c1abe5522e09b32123b401396d5d33817bdeb5b8c269d49df271e6c92"
+RETAINED_GUIDE_SHA256 = "1c18ee7cf6fbc26164835f489f25e7e74b9ee4e982db4701acbdb5bee6f4fc8c"
 DOWNLOAD = "https://github.com/eddolo/hostia/releases/download/"
 SITE = "https://eddolo.github.io/hostia/"
 
@@ -75,7 +80,9 @@ def sources(v, tv):
     check(f'const dashboardVersion="{v}"' in text("web/app.tsx"), "Dashboard version")
     check(f"Hostia {v}" in text("android/Home.java"), "Android footer")
     check(re.search(r"(?m)^\s*image:\s*hostia-hub:" + re.escape(v) + r"\s*$", text("compose.yaml")), "Compose image")
-    ids = [manifest("android", "local.hostia.hub", v, 202), manifest("tv", "local.hostia.tv", tv, 25)]
+    ids = [manifest("android", "local.hostia.hub", v, 203), manifest("tv", "local.hostia.tv", tv, 25)]
+    if tv == RETAINED_TV[1]:
+        check(ids[1] == RETAINED_TV, "Retained TV 0.2.2 must use versionCode 26")
     check(SIGNER in text("tools/MOBILE-BUILD.md"), "Android signing identity documentation")
     for name in ("README.md", "guide/content.html"):
         body = text(name)
@@ -118,6 +125,8 @@ def checksum(path, entries):
 def android(path, tools, identity, guide, tv=False):
     if tv:
         check(path.stat().st_size <= 8388608, "TV APK exceeds updater limit")
+        if identity == RETAINED_TV:
+            check(digest(path) == RETAINED_APK_SHA256, "TV 0.2.2 must match the original signed APK")
     def output(*args):
         return subprocess.check_output(args, encoding="utf-8", errors="replace", timeout=90)
     signer = output("java", "-XX:-UsePerfData", "-jar", tools / "lib/apksigner.jar", "verify", "--print-certs", path)
@@ -127,7 +136,12 @@ def android(path, tools, identity, guide, tv=False):
     pkg = re.search(r"package: name='([^']+)' versionCode='(\d+)' versionName='([^']+)'", badging)
     check(pkg and pkg.group(1, 3, 2) == identity, f"Package or version mismatch for {path.name}")
     with zipfile.ZipFile(path) as z:
-        check(z.read("assets/Hostia-Guide.html") == guide, f"{path.name} guide")
+        embedded = z.read("assets/Hostia-Guide.html")
+        if tv and identity == RETAINED_TV:
+            check(hashlib.sha256(embedded).hexdigest() == RETAINED_GUIDE_SHA256,
+                  f"{path.name} must include the original 2.0.3 guide")
+        else:
+            check(embedded == guide, f"{path.name} guide")
         check(z.getinfo("classes.dex").file_size > 0 and z.getinfo("assets/LICENSE").file_size > 0, path.name)
         library = "libconscrypt_jni.so" if tv else "libhostia.so"
         for abi in ["x86_64", "arm64-v8a", "armeabi-v7a"] + (["x86"] if tv else []):
@@ -233,7 +247,8 @@ def pages(directory, v, tv, files, tv_hash, identity, tools):
     if not tv_hash:
         with zipfile.ZipFile(directory / "tv.apk") as z:
             embedded = z.read("assets/Hostia-Guide.html")
-        guide_check(embedded, v)
+        if identity != RETAINED_TV:
+            guide_check(embedded, v)
         android(directory / "tv.apk", tools, identity, embedded, tv=True)
     guide = (directory / "guide.html").read_text(encoding="utf-8")
     check(DOWNLOAD + f"v{v}/" + extras[0] in links(guide, SITE), "Hosted guide download")
@@ -264,7 +279,7 @@ def page_links(directory, v, tv):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--version", default="2.0.3")
+    parser.add_argument("--version", default="2.0.4")
     parser.add_argument("--tv", default="0.2.2")
     parser.add_argument("--guide", type=Path, help="Optional build output to check against reviewed source and downloads")
     parser.add_argument("--packages", type=Path, help="Directory containing the downloaded or staged package set")

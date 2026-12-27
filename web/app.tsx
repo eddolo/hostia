@@ -19,7 +19,7 @@ type Hub=SharingState&{pairing:boolean,service:string,version:string,address:str
 // HTTPS pages always use their own guest origin, including provider hostnames.
 const remote=location.protocol==="https:";
 const url=remote?location.origin:"http://127.0.0.1:47831";
-const dashboardVersion="2.0.3";
+const dashboardVersion="2.0.4";
 const duration=(s:number)=>[Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(n=>String(n).padStart(2,"0")).join(":");
 
 import {Forgot} from "./Passwords";
@@ -184,8 +184,9 @@ function App(){
    setTimeout(()=>setCopied(""),2500);
  }
  const profile=hub?.profile;
+ const displayedVersion="v"+(hub?.version??dashboardVersion);
  const first=hub&&!hub.configured&&step===1;
- return <><header><div><b><HostiaMark/> Hostia <small className="alpha">2.0</small></b>
+ return <><header><div><b><HostiaMark/> Hostia <small className="alpha">{displayedVersion}</small></b>
  <Sharing hub={hub} url={url} remote={remote} offline={!!offline} session={session} refresh={()=>poll(true)}/><Hubs/><Help/></div></header>
  <main className={profile?"inside":""}>
  {profile&&receipt.startsWith("Signed in once.")&&<p role="status">{receipt}</p>}{(!profile||offline)&&<section><div><small>{hub?.configured?"ACCOUNT":"LOCAL SETUP"}</small>
@@ -229,7 +230,7 @@ function App(){
 </footer></>:null} platform={hub.platform} version={hub.version} arch={hub.arch} installed={hub.installed} user={profile.user} url={url} role={profile.role} auth={headers} guestActivity={hub.guestActivity} sharingOn={hub.sharing} sharingId={hub.sharingId} sharingPaused={hub.paused} onNetwork={()=>void poll(true)}/>
  {remote&&hub.pairing&&<p>{hub.tunnel?"This browser stays paired until the owner revokes access or the temporary link stops.":"This browser stays paired after sign-out. Ask the owner to revoke access on a shared device."}</p>}
 </>}
- <section className="meta"><span>Hostia {hub?"v"+hub.version:""}</span>{(!profile||profile.role==="owner")&&"Checks every 3 seconds"}</section>
+ <section className="meta"><span>Hostia {displayedVersion}</span>{(!profile||profile.role==="owner")&&"Checks every 3 seconds"}</section>
  </main></>
 }
 const tv=remote?location.hash.match(/^#tv=([a-f0-9]{32})$/)?.[1]:undefined;
