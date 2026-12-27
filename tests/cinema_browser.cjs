@@ -107,6 +107,7 @@ async function run(){
   if(!process.argv.includes('--music-only')){
   if(width===1280){
    await require('./cast_static.cjs')(p,btn);
+   if(process.argv.includes('--cast-only')){assert.deepEqual(errors,[]);return}
    await p.goto('about:blank');
    await enter();
   }

@@ -113,11 +113,13 @@ pub async fn send(State(h):State<Shared>,headers:HeaderMap,Path(code):Path<Strin
     })
 }
 pub async fn receive(State(h):State<Shared>,headers:HeaderMap,Path(code):Path<String>,method:Method)->Result<Response,Failure>{
-    access(&h,&headers,true,|rooms|{
+    let mut remote=None;
+    let mut response=access(&h,&headers,true,|rooms|{
         let room=rooms.0.get_mut(&code).ok_or(GONE)?;
         if room.tv!=token(&headers){return Err(FORBIDDEN)}
         if method==Method::POST{rooms.0.remove(&code);return Ok(StatusCode::NO_CONTENT.into_response())}
         room.seen=Instant::now();
+        if room.control.is_none(){remote=Some(room.remote.as_ref().map_or("off",MirrorRemote::status));}
         Ok(match room.frame.take(){
             None=>StatusCode::NO_CONTENT.into_response(),
             Some((at,data))=>{
@@ -140,7 +142,11 @@ pub async fn receive(State(h):State<Shared>,headers:HeaderMap,Path(code):Path<St
                 ([(header::CONTENT_TYPE,"image/jpeg"),(header::CACHE_CONTROL,"no-store")],data).into_response()
             }
         })
-    })
+    })?;
+    if let Some(status)=remote{
+        response.headers_mut().insert("x-hostia-remote",axum::http::HeaderValue::from_static(status));
+    }
+    Ok(response)
 }
 
 // Local companion only receives a short allowlist of player commands. It has

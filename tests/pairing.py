@@ -3,7 +3,7 @@ import socket, hashlib, http.client, json, ssl, sys
 from urllib.parse import urlsplit
 url, pin, local = sys.argv[1:]
 assert urlsplit(url).hostname == '127.0.0.1' and local.startswith('127.0.0.1:')
-def call(path,data=None,token=None,status=200,remote=False,cookie=None,audio=False):
+def call(path,data=None,token=None,status=200,remote=False,cookie=None,audio=False,controls=None):
     if remote:
         c=http.client.HTTPSConnection(urlsplit(url).netloc,context=ssl._create_unverified_context(),timeout=10)
         c.connect()
@@ -19,6 +19,7 @@ def call(path,data=None,token=None,status=200,remote=False,cookie=None,audio=Fal
     c.request('GET' if data is None else 'POST','/api/'+path,None if data is None else data if isinstance(data,bytes) else json.dumps(data),headers)
     r=c.getresponse()
     b=r.read()
+    if controls:assert r.getheader("X-Hostia-Remote")==controls
     assert r.status==status,(path,r.status,b[:120])
     c.close()
     return (b if r.getheader('Content-Type') in ('image/jpeg','application/octet-stream') else json.loads(b) if b and status==200 else None,r.getheader('Set-Cookie'))
@@ -132,6 +133,8 @@ def enabled_frame(state):
     res=c.getresponse()
     assert res.status==204 and res.getheader("x-hostia-remote")==state
     c.close()
+    assert call("cast/view/"+ready,token=viewer,remote=True,controls=state)[0]==frame
+    call("cast/view/"+ready,token=viewer,remote=True,status=204,controls=state)
 enabled_frame("waiting")
 assert companion("a"*64,True)==[]
 enabled_frame("connected")

@@ -41,6 +41,8 @@ Hostia focuses on built-in apps. There is no third-party app platform or promise
 
 - [Fresh profile benchmarks and atomic setup](CHECKS-2.0.md). The post-change plain and encrypted 1.1 upgrades, account recovery, saved owner profiles and offline Help passed on Windows. One initial upgrade rehearsal failed to bind the test port immediately after the wrong-phrase fixture. Added a bounded exclusive bind check to the Windows test before relaunch. The cause of the transient conflict is unconfirmed.
 
+- Cast on the Windows development package passed the paired HTTPS receiver test for waiting, connected and pointer status with and without new pictures. Android API 35 compilation and Java status and timing fixtures passed. The isolated Chromium sender passed still-frame reuse, delayed timers, tab switching and stop with simulated capture. Physical remote input and sound still need a device check.
+
 ## Later milestones
 
 - **1.3** Improve Cinema and Music metadata, subtitles, playlists, Cast controls and playback on real TVs.

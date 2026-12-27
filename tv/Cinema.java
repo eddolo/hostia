@@ -498,6 +498,24 @@ public final class Cinema extends Activity {
     private RemoteBrowser remoteBrowser;
     private String receiver;
     private boolean mirroring;
+    private CastControls controls=CastControls.LEGACY;
+    private long nextNotice;
+    private void castNotice(String message){
+        long now=SystemClock.elapsedRealtime();
+        if(now<nextNotice)return;
+        nextNotice=now+3000;
+        Toast.makeText(this,message,Toast.LENGTH_LONG).show();
+    }
+    private void playbackMenu(){
+        boolean enabled=controls.enabled;
+        String[] labels=enabled?new String[]{"Play / Pause","Back 10 seconds","Forward 10 seconds","Mute / Unmute","Scroll up","Scroll down","Audio sync","End Cast"}:new String[]{"Audio sync","End Cast"};
+        String[] actions={"play","previous10","next10","mute","up","down"};
+        pointerMenu=new AlertDialog.Builder(this).setTitle(controls.message).setItems(labels,(d,i)->{
+            if(i==labels.length-1)endCast();
+            else if(i==labels.length-2)audioOptions();
+            else mirrorSend(actions[i],"");
+        }).show();
+    }
     private boolean pointer,heldPointer;
     private int cursorX=640,cursorY=360;
     private long moveTime,scrollTime;
@@ -514,11 +532,12 @@ public final class Cinema extends Activity {
     }
     private void mirrorSend(String action,String text){
         if(receiver==null||!mirroring)return;
+        if(!controls.enabled){castNotice(controls.message);return;}
         Hub source=hub;String endpoint=receiver.replace("cast/view/","cast/input/");
         int id=revision,x=cursorX,y=cursorY;
         tasks.execute(()->{
             try{source.api(endpoint,new JSONObject().put("action",action).put("x",x).put("y",y).put("text",text));}
-            catch(Exception ex){if(!action.equals("move"))runOnUiThread(()->{if(revision==id)Toast.makeText(this,"Check Cast Remote on the PC. Enable controls and connect the extension on the shared page.",Toast.LENGTH_LONG).show();});}
+            catch(Exception ex){if(!action.equals("move"))runOnUiThread(()->{if(revision==id&&mirroring)castNotice(controls.enabled?"Command failed. Check the shared tab on the PC.":controls.message);});}
         });
     }
     private void pointerOptions(){
@@ -578,7 +597,7 @@ public final class Cinema extends Activity {
         case KeyEvent.KEYCODE_DPAD_UP:action="up";break;
         case KeyEvent.KEYCODE_DPAD_DOWN:action="down";break;
         case KeyEvent.KEYCODE_MENU:
-            if(down&&repeat==0)pointerMenu=new AlertDialog.Builder(this).setTitle("Hostia Cast").setItems(new String[]{"Audio sync","Mute / Unmute","End Cast"},(d,i)->{if(i==0)audioOptions();else if(i==1)mirrorSend("mute","");else endCast();}).show();
+            if(down&&repeat==0)playbackMenu();
             return true;
         default:return false;
         }
@@ -595,6 +614,7 @@ public final class Cinema extends Activity {
     }
     private void cast(){
         pauseAudio();
+        controls=CastControls.LEGACY;nextNotice=0;
         layout(CAST,"Hostia Cast");
         int id=revision;
         Hub source=hub;
@@ -621,7 +641,9 @@ public final class Cinema extends Activity {
         if(revision!=id||paused)return;
         tasks.execute(()->{
             try{
-                byte[] data=source.fetch(path,null);
+                String[] status={null};
+                byte[] data=source.fetch(path,null,value->status[0]=value);
+                CastControls current=CastControls.read(status[0]);
                 boolean interactive=data.length>=4&&java.nio.ByteBuffer.wrap(data).getInt()==0x48544231;
                 boolean usePointer=data.length>=8&&java.nio.ByteBuffer.wrap(data).getInt()==0x48545031;
                 int pcm=data.length>=8&&(usePointer||java.nio.ByteBuffer.wrap(data).getInt()==0x48544131)?java.nio.ByteBuffer.wrap(data).getInt(4):-1;
@@ -647,7 +669,18 @@ public final class Cinema extends Activity {
                 runOnUiThread(()->{
                     if(revision!=id)return;
                     if(adjust==correction)for(byte[] audio:sounds)tabSound(audio);
-                    if(data.length>0&&!interactive){mirroring=true;pointerMode(usePointer);}
+                    if(!interactive&&(mirroring||data.length>0)){
+                        mirroring=true;
+                        if(controls!=current){
+                            boolean lost=controls==CastControls.CONNECTED||controls==CastControls.POINTER;
+                            controls=current;
+                            if(pointerMenu!=null){pointerMenu.dismiss();pointerMenu=null;}
+                            if((lost&&!current.enabled)||current==CastControls.EXPIRED||current==CastControls.CONNECTED)
+                                castNotice(current.message);
+                        }
+                        if(current!=CastControls.LEGACY||data.length>0)
+                            pointerMode(current==CastControls.LEGACY?usePointer:current==CastControls.POINTER);
+                    }
                     if(next!=null){
                         if(interactive){
                             if(remoteBrowser==null){

@@ -112,7 +112,8 @@ final class Hub {
         Rejected(String message){this(message,false);}
         Rejected(String message,boolean expired){super(message);this.expired=expired;}
     }
-    byte[] fetch(String path,JSONObject body)throws IOException{
+    byte[] fetch(String path,JSONObject body)throws IOException{return fetch(path,body,null);}
+    byte[] fetch(String path,JSONObject body,java.util.function.Consumer<String> remote)throws IOException{
         HttpsURLConnection c=connection(path);
         boolean reusable=false;
         if(path.startsWith("cast/view/")){c.setRequestProperty("X-Hostia-Audio","1");c.setRequestProperty("X-Hostia-Pointer","1");}
@@ -123,6 +124,7 @@ final class Hub {
                 try(OutputStream out=c.getOutputStream()){out.write(body.toString().getBytes("UTF-8"));}
             }
             int status=c.getResponseCode();
+            if(remote!=null&&(status==200||status==204))remote.accept(c.getHeaderField("X-Hostia-Remote"));
             if(status==404&&path.equals("tv/request"))return new byte[0];
             if(status==204){reusable=path.startsWith("cast/view/");return new byte[0];}
             if(status!=200){

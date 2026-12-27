@@ -159,10 +159,11 @@ jobs:
       - name: Test TV read-ahead, remote seeking and Cast timing
         run: |
           out="$RUNNER_TEMP/tv-tests"
-          javac -d "$out" tv/ReadAhead.java tv/SeekRamp.java tests/ReadAheadTest.java tests/SeekRampTest.java tv/CastTiming.java tests/CastTimingTest.java
+          javac -d "$out" tv/ReadAhead.java tv/SeekRamp.java tests/ReadAheadTest.java tests/SeekRampTest.java tv/CastTiming.java tests/CastTimingTest.java tv/CastControls.java tests/CastControlsTest.java
           java -ea -cp "$out" local.hostia.tv.ReadAheadTest
           java -ea -cp "$out" local.hostia.tv.SeekRampTest
           java -ea -cp "$out" local.hostia.tv.CastTimingTest
+          java -ea -cp "$out" local.hostia.tv.CastControlsTest
       - name: Test TV playlist and subtitle association
         run: |
           out="$RUNNER_TEMP/tv-library"
