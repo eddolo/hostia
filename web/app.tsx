@@ -16,9 +16,10 @@ import "./app.css";
 import "./alpha.css";
 
 type Hub=SharingState&{pairing:boolean,service:string,version:string,address:string,pid:number,platform:string,arch:string,installed?:boolean,uptime:number,profile:null|{user:string,name:string,role:string,storage:string}};
-const remote=location.protocol==="https:" && (/^\d+\.\d+\.\d+\.\d+$/.test(location.hostname)||location.hostname.startsWith("["));
+// HTTPS pages always use their own guest origin, including provider hostnames.
+const remote=location.protocol==="https:";
 const url=remote?location.origin:"http://127.0.0.1:47831";
-const dashboardVersion="2.0.0";
+const dashboardVersion="2.0.3";
 const duration=(s:number)=>[Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(n=>String(n).padStart(2,"0")).join(":");
 
 import {Forgot} from "./Passwords";
@@ -192,7 +193,7 @@ function App(){
  <div className="control"><Nearby/><span role="status">{receipt}</span><button type="button" disabled={checking} onClick={check}><RefreshCw size={15}/> {checking?"Checking…":"Check now"}</button></div></section>}
  {joining?<article className="waiting" role="status"><h2>Signing in as a viewer…</h2></article>:offline||!hub?<article className="waiting"><div><h2>{offline?"Hub unavailable":"Checking the hub…"}</h2><p>{offline||"Connecting to this PC."}</p></div></article>:
  !profile?<div className="setup"><article><div><span className="badge"><i/>Online</span>
- <h2>{hub.configured?"Welcome back":"Your own server"}</h2><p>{hub.configured?(remote?"Use a member or viewer account.":"Sign in to your hub."):"Start locally. You decide when to share and who can connect."}</p></div>
+ <h2>{hub.configured?"Welcome back":"Your own server"}</h2><p>{hub.configured?(remote?hub.tunnel?"Use a Viewer account for this temporary link.":"Use a member or viewer account.":"Sign in to your hub."):"Start locally. You decide when to share and who can connect."}</p></div>
  <div className="rack" aria-hidden="true"><div/><div/><div/></div></article>
  {forgot&&hub.configured&&!remote?<Forgot url={url} back={afterReset}/>:<form key={hub.configured?(invite.link?"invite":"login"):step} onSubmit={submit}>
  <small>{invite.link?"GUEST INVITATION":hub.configured?"HOSTIA HUB":"STEP "+step+" OF 2"}</small>
@@ -206,7 +207,7 @@ function App(){
  {hub.configured&&<label>Authenticator or recovery code (if enabled)<input name="factor" type="password" autoComplete="one-time-code" maxLength={32} placeholder="Leave blank if two-step login is off"/></label>}
  {remote&&hub.pairing&&!invite.link&&<>
  <label>Pairing code<input name="pairCode" autoComplete="off" spellCheck={false} placeholder="Leave blank if already paired" value={pairCode} onChange={e=>code(e.target.value)} maxLength={32}/></label>
- <p className="pairHelp">Verify the certificate fingerprint with the owner before signing in. New browsers need a one-time code from the owner. A paired browser still needs your password.</p>
+ <p className="pairHelp">{hub.tunnel?"Verify this exact HTTPS address with the owner. The tunnel provider can read traffic, including passwords and media. Use a unique Viewer password and a pairing code from the owner.":"Verify the certificate fingerprint with the owner before signing in. New browsers need a one-time code from the owner. A paired browser still needs your password."}</p>
  </>}
  {local&&<label className="stayLocal"><input type="checkbox" name="stay"/>Stay signed in on this PC
  <small>Owner only. Anyone using this profile can open the dashboard. Sign out to forget it.</small></label>}
@@ -225,8 +226,8 @@ function App(){
  <aside><label><Monitor/> Server process · {hub.platform}</label><strong>PID {hub.pid}</strong></aside></div>
  <footer><section><div><h3>Dashboard address</h3><code>{url}</code></div><button onClick={copy}><Copy size={15}/>{copied||"Copy address"}</button></section>
  {profile.storage&&<p>Database location<br/><code>{profile.storage}</code></p>}
-</footer></>:null} platform={hub.platform} version={hub.version} arch={hub.arch} installed={hub.installed} user={profile.user} url={url} role={profile.role} auth={headers} sharingId={hub.sharingId} sharingPaused={hub.paused} onNetwork={()=>void poll(true)}/>
- {remote&&hub.pairing&&<p>This browser stays paired after sign-out. Ask the owner to revoke access on a shared device.</p>}
+</footer></>:null} platform={hub.platform} version={hub.version} arch={hub.arch} installed={hub.installed} user={profile.user} url={url} role={profile.role} auth={headers} guestActivity={hub.guestActivity} sharingOn={hub.sharing} sharingId={hub.sharingId} sharingPaused={hub.paused} onNetwork={()=>void poll(true)}/>
+ {remote&&hub.pairing&&<p>{hub.tunnel?"This browser stays paired until the owner revokes access or the temporary link stops.":"This browser stays paired after sign-out. Ask the owner to revoke access on a shared device."}</p>}
 </>}
  <section className="meta"><span>Hostia {hub?"v"+hub.version:""}</span>{(!profile||profile.role==="owner")&&"Checks every 3 seconds"}</section>
  </main></>

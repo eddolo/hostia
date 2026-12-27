@@ -8,11 +8,14 @@ pub const WINDOW:Duration=Duration::from_secs(3600);
 pub enum Scope {
     Lan(Ipv4Addr,Ipv4Addr),
     Persistent{guest:IpAddr},
-    Direct{guest:IpAddr,start:Instant,wall:SystemTime}
+    Direct{guest:IpAddr,start:Instant,wall:SystemTime,vpn:bool}
 }
 impl Scope {
     pub fn direct(guest:IpAddr)->Self{
-        Self::Direct{guest,start:Instant::now(),wall:SystemTime::now()}
+        Self::Direct{guest,start:Instant::now(),wall:SystemTime::now(),vpn:false}
+    }
+    pub fn vpn(self)->bool{
+        matches!(self,Self::Direct{vpn:true,..})
     }
     pub fn guest(self)->Option<IpAddr>{
         match self {Self::Direct{guest,..}|Self::Persistent{guest}=>Some(guest),_=>None}
@@ -37,7 +40,9 @@ impl Scope {
 pub struct Gate(pub std::sync::Weak<Hub>,pub String);
 impl Gate {
     fn admitted(&self,n:&network::Network,ip:IpAddr)->bool{
-        !n.info.paused && n.info.fingerprint==self.1 && if n.info.guest.is_some(){
+        !n.info.paused && n.info.fingerprint==self.1 && if n.info.vpn {
+            n.scope.allows(ip)
+        }else if n.info.guest.is_some(){
             !n.scope.remaining().is_zero() && n.info.guests.iter().any(|g|g.ip==ip)
         }else{n.scope.allows(ip)}
     }
@@ -49,6 +54,10 @@ impl Gate {
         let h=self.0.upgrade().ok_or(io::ErrorKind::PermissionDenied)?;
         let guard=h.network.lock().map_err(|_|io::ErrorKind::PermissionDenied)?;
         let n=guard.as_ref().filter(|n|self.admitted(n,ip)).ok_or(io::ErrorKind::PermissionDenied)?;
+        // Check the OS route for the allowed peer before each new VPN TLS connection.
+        if n.info.vpn && !vpn_route_matches(n.info.bind,ip){
+            return Err(io::ErrorKind::PermissionDenied.into())
+        }
         // Subscribe under the admission lock. notify_waiters reaches existing
         // subscriptions even before the first poll, including during TLS setup.
         Ok(GuestStream{stream,interrupt:Box::pin(n.interrupt.clone().notified_owned())})
@@ -149,14 +158,16 @@ pub struct Destination {guest:IpAddr}
 
 // A UDP connect selects a source address using the OS routing table.
 // No datagram is written and the socket is dropped immediately.
+fn route_source(guest:IpAddr)->io::Result<IpAddr>{
+    let socket=std::net::UdpSocket::bind(if guest.is_ipv4(){"0.0.0.0:0"}else{"[::]:0"})?;
+    socket.connect((guest,PORT))?;
+    Ok(socket.local_addr()?.ip())
+}
 fn source(guest:IpAddr,local:&[IpAddr])->Result<IpAddr,Failure>{
     if !candidate(guest)||local.contains(&guest){
         return Err((StatusCode::BAD_REQUEST,"Enter the guest’s public IP on another network."))
     }
-    let fail=|_|(StatusCode::BAD_REQUEST,"No matching route. Check your connection, VPN and IP version or select an adapter manually.");
-    let socket=std::net::UdpSocket::bind(if guest.is_ipv4(){"0.0.0.0:0"}else{"[::]:0"}).map_err(fail)?;
-    socket.connect((guest,PORT)).map_err(fail)?;
-    let ip=socket.local_addr().map_err(fail)?.ip();
+    let ip=route_source(guest).map_err(|_|(StatusCode::BAD_REQUEST,"No matching route. Check your connection, VPN and IP version or select an adapter manually."))?;
     if !local.contains(&ip){return Err((StatusCode::BAD_REQUEST,"No supported source address. Refresh addresses or select an adapter manually."))}
     Ok(ip)
 }
@@ -178,10 +189,44 @@ fn available(ip:IpAddr,port:u16)->Result<(),Failure>{
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Plan{#[serde(default)] viewer:bool,ip:IpAddr,wan:Option<IpAddr>,guest:Option<IpAddr>,#[serde(default)] persistent:bool,start:bool}
+pub struct Plan{
+    viewer:Option<bool>,ip:IpAddr,wan:Option<IpAddr>,guest:Option<IpAddr>,
+    #[serde(default)] persistent:bool,start:bool,
+    #[serde(default)] vpn:bool,#[serde(default)] confirm_vpn:bool,
+}
+impl Plan{
+    fn scope(&self,guest:IpAddr)->Scope{
+        if self.vpn{Scope::Direct{guest,start:Instant::now(),wall:SystemTime::now(),vpn:true}}
+        else if self.persistent{Scope::Persistent{guest}}else{Scope::direct(guest)}
+    }
+    fn viewer_only(&self)->bool{self.viewer.unwrap_or(self.vpn)}
+}
 #[derive(Serialize)]
 pub struct Report{message:&'static str,public:IpAddr,forward:bool}
+fn vpn_pair(hub:IpAddr,guest:IpAddr)->bool{
+    matches!((hub,guest),(IpAddr::V4(a),IpAddr::V4(b)) if
+        a!=b && ((a.is_private() && b.is_private()) || (shared(a) && shared(b))))
+}
+pub fn vpn_route_matches(hub:IpAddr,guest:IpAddr)->bool{
+    vpn_pair(hub,guest) && route_source(guest).is_ok_and(|ip|ip==hub)
+}
+// The addresses alone cannot identify a VPN. Require both the owner's explicit
+// selection and an OS route from that address to this exact non-local peer.
+fn assess_vpn(plan:&Plan,local:&[IpAddr],route:impl FnOnce(IpAddr)->io::Result<IpAddr>)->Result<Report,Failure>{
+    if !plan.vpn||plan.wan.is_some()||plan.persistent{
+        return Err((StatusCode::BAD_REQUEST,"Private VPN uses a single guest for up to one hour without router forwarding."))
+    }
+    if plan.start&&!plan.confirm_vpn{return Err(FORBIDDEN)}
+    let guest=plan.guest.filter(|g|vpn_pair(plan.ip,*g)&&!local.contains(g))
+        .ok_or((StatusCode::BAD_REQUEST,"Choose two different VPN addresses. Use private IPv4 on both devices or 100.64–100.127 on both."))?;
+    if !local.contains(&plan.ip)||!route(guest).is_ok_and(|ip|ip==plan.ip){
+        return Err((StatusCode::BAD_REQUEST,"The route to this guest does not use the selected address. Connect both devices to the same VPN and check their VPN addresses."))
+    }
+    Ok(Report{message:"The route uses the selected address.",public:plan.ip,forward:false})
+}
 fn assess(plan:&Plan,local:&[IpAddr])->Result<Report,Failure>{
+    if plan.vpn{return assess_vpn(plan,local,route_source)}
+    if plan.confirm_vpn{return Err(FORBIDDEN)}
     let reject=|s|Err((StatusCode::BAD_REQUEST,s));
     if !local.contains(&plan.ip){return reject("This adapter changed. Refresh the address list.")}
     let forward=private(plan.ip);
@@ -208,8 +253,7 @@ pub async fn check(State(h):State<Shared>,headers:HeaderMap,Json(plan):Json<Plan
     if !plan.start{available(plan.ip,PORT)?;}
     if plan.start{
         let guest=plan.guest.ok_or(FORBIDDEN)?;
-        let scope=if plan.persistent{Scope::Persistent{guest}}else{Scope::direct(guest)};
-        network::listen(h,plan.ip,report.public,scope,PORT,true,plan.viewer).await?;
+        network::listen(h,plan.ip,report.public,plan.scope(guest),PORT,true,plan.viewer_only()).await?;
     }
     Ok(Json(report))
 }
@@ -217,6 +261,57 @@ pub async fn check(State(h):State<Shared>,headers:HeaderMap,Json(plan):Json<Plan
 mod tests{
     use super::*;
     fn ip(s:&str)->IpAddr{s.parse().unwrap()}
+    #[test]
+    fn vpn_requires_exact_route_and_confirmation(){
+        let mut p:Plan=serde_json::from_str(r#"{"ip":"100.64.0.8","guest":"100.127.1.8","vpn":true,"start":false}"#).unwrap();
+        let hub=p.ip;
+        let peer=p.guest.unwrap();
+        let nic=ip("10.8.0.1");
+        let local=[hub,nic];
+        // Simulate route selection only. No VPN, listener or external network.
+        let good=|dst:IpAddr|{assert_eq!(dst,peer);Ok(hub)};
+        let result=assess_vpn(&p,&local,good).unwrap();
+        assert_eq!(result.public,hub);
+        assert!(!result.forward && p.viewer_only());
+        assert!(assess_vpn(&p,&[nic],good).is_err());
+        assert!(assess_vpn(&p,&[hub,peer],good).is_err());
+        assert!(assess_vpn(&p,&local,|_|Ok(nic)).is_err());
+        assert!(assess_vpn(&p,&local,|_|Err(io::ErrorKind::NotConnected.into())).is_err());
+        p.start=true;
+        assert!(assess_vpn(&p,&local,good).is_err_and(|error|error==FORBIDDEN));
+        p.confirm_vpn=true;
+        assert!(assess_vpn(&p,&local,good).is_ok());
+        let scope=p.scope(peer);
+        assert!(scope.vpn() && scope.remaining()<=WINDOW && scope.allows(peer));
+        assert!(!scope.allows(ip("100.127.1.9")));
+        p.viewer=Some(false);
+        assert!(!p.viewer_only());
+        p.wan=Some(ip("1.1.1.1"));
+        assert!(assess_vpn(&p,&local,good).is_err());
+        p.wan=None;
+        p.persistent=true;
+        assert!(assess_vpn(&p,&local,good).is_err());
+        p.persistent=false;
+        p.guest=None;
+        assert!(assess_vpn(&p,&local,good).is_err());
+        p.guest=Some(peer);
+        p.vpn=false;
+        assert!(assess(&p,&local).is_err());
+        p.confirm_vpn=false;
+        assert!(assess(&p,&local).is_err());
+    }
+    #[test]
+    fn vpn_address_families(){
+        for (a,b) in [("10.8.0.1","172.16.0.5"),("192.168.7.1","10.90.5.7"),("100.64.0.1","100.127.255.254")]{
+            assert!(vpn_pair(ip(a),ip(b)));
+            assert!(!candidate(ip(a)) && !candidate(ip(b)));
+        }
+        for (a,b) in [("10.8.0.1","10.8.0.1"),("10.8.0.1","100.64.0.2"),("100.64.0.2","10.8.0.1"),
+            ("100.64.0.1","100.128.0.1"),("100.63.255.254","100.64.0.1"),("10.8.0.1","127.0.0.1"),
+            ("10.8.0.1","8.8.8.8"),("10.8.0.1","169.254.1.3"),("fd00::1","fd00::2"),("10.8.0.1","::ffff:10.8.0.2")]{
+            assert!(!vpn_pair(ip(a),ip(b)));
+        }
+    }
     #[test]
     fn port_and_guest_checks(){
         let ip=ip("127.0.0.1");
@@ -236,7 +331,7 @@ mod tests{
             assert!(!candidate(ip(s)),"{s}")
         }
         let local=[ip("192.168.0.8"),ip("2606:4700::1111")];
-        let mut p=Plan{viewer:false,ip:local[0],wan:None,guest:None,persistent:false,start:false};
+        let mut p=Plan{viewer:Some(false),ip:local[0],wan:None,guest:None,persistent:false,start:false,vpn:false,confirm_vpn:false};
         for wan in [None,Some(ip("100.70.1.1")),Some(ip("10.1.1.1"))] {p.wan=wan;assert!(assess(&p,&local).is_err())}
         p.wan=Some(ip("8.8.8.8"));assert!(assess(&p,&local).unwrap().forward);
         p.start=true;assert!(assess(&p,&local).is_err());
@@ -250,7 +345,7 @@ mod tests{
         assert!(!persistent.allows(local[1]));
         assert!(Scope::direct(guest).allows(guest));
         assert!(!Scope::direct(guest).allows(local[1]));
-        assert!(!Scope::Direct{guest,start:Instant::now(),wall:SystemTime::now()-WINDOW}.allows(guest));
+        assert!(!Scope::Direct{guest,start:Instant::now(),wall:SystemTime::now()-WINDOW,vpn:false}.allows(guest));
     }
 }
 
@@ -270,9 +365,11 @@ pub async fn change(State(h):State<Shared>,headers:HeaderMap,Json(input):Json<Ch
     let mut net=h.network.lock().map_err(|_|INTERNAL)?;
     let changed=(StatusCode::CONFLICT,"Direct access changed. Refresh the list.");
     let n=net.as_mut().filter(|n|n.info.fingerprint==input.fingerprint && n.info.guest.is_some() && !n.scope.remaining().is_zero()).ok_or(changed)?;
+    if n.info.tunnel.is_some(){return Err((StatusCode::CONFLICT,"Temporary tunnels only allow paired viewers."))}
     let guests=&mut n.info.guests;
     let index=guests.iter().position(|g|g.ip==input.ip);
     if input.action=="add"{
+        if n.info.vpn{return Err((StatusCode::CONFLICT,"Private VPN allows only the selected guest. Stop sharing before changing guests."))}
         if n.lease.is_some(){return Err((StatusCode::CONFLICT,"Stop direct access and restart without automatic forwarding first."))}
         if guests.len()>=8{return Err((StatusCode::CONFLICT,"Up to eight addresses are supported."))}
         if index.is_some(){return Err((StatusCode::CONFLICT,"That guest address is already allowed."))}

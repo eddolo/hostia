@@ -26,6 +26,14 @@ def call(path,data=None,token=None,status=200,remote=False,cookie=None,audio=Fal
 def login(user,code=None,cookie=None,expected=200,password='dummy-test-pass'):
     return call('login',dict(user=user,password=password,code=code),remote=True,cookie=cookie,status=expected)
 admin=call('login',dict(user='owner',password='dummy-test-pass'))[0]['token']
+def check_activity(status,recent,remembered=0):
+    activity=status['guestActivity']
+    assert activity==dict(rememberedDevices=remembered,recentSessions=recent),activity
+    assert all(type(count) is int for count in activity.values())
+empty=call('status',token=admin)[0]
+assert empty['sharing'] and not empty['paused']
+check_activity(empty,0)
+assert 'guestActivity' not in call('status',remote=True)[0]
 assert call("discovery",token=admin)[0]["seconds"]==0
 call("discovery",status=403)
 call("discovery",status=404,remote=True)
@@ -59,6 +67,8 @@ approval=dict(id=proof['id'],digits=digits,credentials=cred)
 call('tv/approve',dict(approval,digits='wrong'),status=400,remote=True)
 assert call('tv/approve',approval,status=204,remote=True)==(None,None)
 call('tv/approve',approval,status=410,remote=True)
+# Approval creates a session before the TV collects its credentials.
+check_activity(call('status',token=admin)[0],0)
 grant,tv_cookie=call('tv/poll',proof,remote=True)
 assert grant['user']=='reader' and tv_cookie.startswith('__Host-hostia-')
 viewer=grant['token']
@@ -69,13 +79,17 @@ def pause_home():
     stale=('0' if pin[0]!='0' else '1')+pin[1:]
     status=call('status',token=admin)[0]
     assert status['sharing'] and status['paused'] is False and status['sharingId']==pin
-    assert call('status')[0]['sharingId'] is None
+    anonymous=call('status')[0]
+    assert anonymous['sharingId'] is None and 'guestActivity' not in anonymous
     guest=call('status',token=viewer,remote=True)[0]
     assert guest['profile']['role']=='viewer' and guest['sharingId'] is None
+    assert 'guestActivity' not in guest
+    check_activity(call('status',token=admin)[0],1)
     call(endpoint,pause,viewer,404,remote=True)
     call(endpoint,pause,status=403)
     member=call('login',dict(user='writer',password='dummy-test-pass'))[0]['token']
-    assert call('status',token=member)[0]['sharingId'] is None
+    local_member=call('status',token=member)[0]
+    assert local_member['sharingId'] is None and 'guestActivity' not in local_member
     call(endpoint,pause,member,403)
     call('logout',{},member,204)
     call(endpoint,dict(pause,fingerprint=stale),admin,409)
@@ -100,6 +114,7 @@ def pause_home():
     call(endpoint,dict(resume,fingerprint=stale),admin,409)
     paused=call('status',token=admin)[0]
     assert paused['paused'] is True and paused['sharing'] and paused['sharingId']==pin
+    check_activity(paused,0)
     assert call('library',token=admin)[0]['network']['fingerprint']==pin
     blocked=http.client.HTTPSConnection(urlsplit(url).netloc,context=ssl._create_unverified_context(),timeout=5)
     try:blocked.connect()
@@ -112,6 +127,7 @@ def pause_home():
     assert call('discovery',token=admin)[0]['seconds']==0
     call('tv/poll',pending,status=410,remote=True)
     assert call('status',token=viewer,remote=True)[0]['profile']['user']=='reader'
+    check_activity(call('status',token=admin)[0],1)
     print('Home pause closed idle TLS, cleared discovery and QR, retained the viewer on resume')
 pause_home()
 # Automatic timers belong to the local owner. Guests can only signal their own activity.
@@ -268,9 +284,12 @@ def approval_flow():
     proof,c=pending()
     call('tv/requests',c,admin)
     call('tv/requests',c,admin,410)
+    check_activity(call('status',token=admin)[0],0)
     g,cookie=call('tv/poll',proof,remote=True)
     assert cookie is None and g['user']=='reader'
-    assert call('status',token=g['token'],remote=True)[0]['profile']['role']=='viewer'
+    tv=call('status',token=g['token'],remote=True)[0]
+    assert tv['profile']['role']=='viewer' and 'guestActivity' not in tv
+    check_activity(call('status',token=admin)[0],1)
     row=next(r for r in call('devices',token=admin)[0] if r['label']=='TV '+c['digits'])
     assert row['trusted']
     for endpoint in ('chat','sites','factor','files/1'):
@@ -285,8 +304,14 @@ def approval_flow():
     mix,=call('cinema/playlists',token=g['token'],remote=True)[0]
     assert mix['name']=='TV mix' and call('cinema/playlists',token=admin)[0]==[]
     call('tv/delegate',dict(id=row['id'],allow=True),admin,403)
+    call('trust-viewer',dict(id=row['id'],remember=True),admin,204)
+    call('status',token=g['token'],remote=True)
+    check_activity(call('status',token=admin)[0],1,remembered=1)
     call('revoke',dict(id=row['id']),admin,204)
     assert not call('status',token=g['token'],remote=True)[0]['profile']
+    active=call('status',token=admin)[0]
+    assert active['sharing'] and not active['paused']
+    check_activity(active,0)
     call('cinema/playlists',token=g['token'],remote=True,status=403)
     t=issue('reader')
     auth,cookie=login('reader',t['code'])
@@ -328,8 +353,11 @@ def instant_flow():
     t=create()
     auth,cookie=call(path,t,remote=True)
     assert 'HttpOnly' in cookie and 'SameSite=Strict' in cookie
+    # Remembered viewers include paired browsers as well as TV-only sessions.
+    call('trust-viewer',dict(id=t['id'],remember=True),admin,204)
     profile=call('status',token=auth['token'],remote=True)[0]['profile']
     assert profile['user']=='reader' and profile['role']=='viewer'
+    check_activity(call('status',token=admin)[0],1,remembered=1)
     call(path,t,remote=True,status=410)
     call('revoke',dict(id=t['id']),admin,204)
     assert not call('status',token=auth['token'],remote=True)[0]['profile']
@@ -353,6 +381,10 @@ assert rows[0]['paired'] and 'code' not in rows[0] and 'secret' not in rows[0]
 second=login('writer',cookie=cookie)[0]
 rows=call('devices',token=admin)[0]
 assert rows[0]['sessions']==2 and rows[0]['seen']<20
+# Refresh both timestamps together. Count sessions, even on one paired device.
+for device in (first,second):
+    call('status',token=device['token'],remote=True)
+check_activity(call('status',token=admin)[0],2)
 other,other_cookie=login('writer',issue()['code'])
 action=dict(id=ticket['id'])
 call('end-sessions',action,status=403)
@@ -363,6 +395,7 @@ assert row['paired'] and not row['sessions'] and row['seen'] is None
 for device in (first,second):
     call('library',token=device['token'],status=403,remote=True)
 call('library',token=other['token'],remote=True)
+check_activity(call('status',token=admin)[0],1)
 first=login('writer',cookie=cookie)[0]
 call('revoke',dict(id=ticket['id']),admin,204)
 for device in (first,second):
@@ -398,6 +431,7 @@ call('devices',token=admin,status=409)
 call('discovery',dict(name='Studio'),admin,409)
 off=call('status',token=admin)[0]
 assert not off['sharing'] and off['paused'] is False and off['sharingId'] is None
+check_activity(off,0)
 for value in (True,False):
     call('network/pause',dict(paused=value,fingerprint=pin),admin,409)
 print('Single use, cancellation, password, cookie scope, role change, revoke and sharing shutdown passed')

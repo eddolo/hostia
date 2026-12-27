@@ -4,7 +4,17 @@ Self-host a personal media library, files and backups on Windows, Linux, Docker 
 
 **[Mac preview downloads and setup](https://eddolo.github.io/hostia/#mac)** · macOS 15 or later on Apple silicon or Intel. Move Hostia to Applications and launch it. The menu bar controls the hub and opens the browser dashboard. This preview lacks Apple notarization and database encryption. Use test data. [Illustrated Mac guide](https://eddolo.github.io/hostia/guide.html#mac).
 
-**Personal edition · Hub 2.0.0 · TV 0.2.0 · Cast Remote 0.2.1**
+**Personal edition · Published hub 2.0.0 · TV 0.2.0 · Cast Remote 0.2.1**
+
+**In development · Hub 2.0.3 and TV 0.2.2** — Use **Control Centre → Internet → Temporary link** to share with paired Viewers for up to an hour without a public IP or router changes. A separate loopback guest service accepts traffic through a helper. Keep the owner dashboard private. The public address and QR contain no login details. Use a dedicated Viewer and a separate pairing code for each device.
+
+Cloudflare Quick Tunnels are for testing. The Windows x64 app offers installation of a pinned cloudflared build. Other supported desktop hosts need cloudflared on PATH. Alternatively use the ngrok agent with your configured account. Its assigned domain can be reused. The provider terminates HTTPS and can see passwords, session data, files and media. Use non-sensitive test data and unique credentials. Switching sharing modes disconnects guests and clears home approvals. Android hosts and hardened Windows hubs cannot launch these helpers. See the offline guide before enabling sharing.
+
+**Hub 2.0.2 and TV 0.2.1** — An owner can use Connect → Private VPN for one guest on an existing VPN for up to an hour. Both devices need a working private route. Switching from home sharing disconnects guests and clears saved home approvals. No VPN service is bundled.
+
+TV 0.2.1 fits more covers on Home and Movies, illustrates missing artwork and skips black opening frames. Open Details to remove a resume point. In Music, move right from a song to play it next, add it to a playlist or like it. Focus stays with the action.
+
+**Hub 2.0.1** — On the local owner’s Home screen, Sharing shows whether the hub accepts guest connections. Remembered devices counts approvals saved across restarts. Guest activity counts sessions that contacted the hub in the last 15 seconds, including background checks. After a restart, open **Sharing settings**, select the same home address, keep pairing enabled and choose **Start sharing** when ready.
 
 [Website](https://eddolo.github.io/hostia/) · [Hub downloads and checksums](https://github.com/eddolo/hostia/releases/tag/v2.0.0) · [Fire TV APK](https://eddolo.github.io/hostia/tv.apk) · [TV installation and Cast](https://eddolo.github.io/hostia/tv/) · [Offline guide](https://github.com/eddolo/hostia/releases/download/v2.0.0/Hostia-Guide-2.0.0.html)
 
@@ -146,7 +156,7 @@ Sign in to open Home. Switch with Apps, use Security for your account and open C
 - **Android camera backup** copies supported photos from a selected folder into the phone hub while the server is running. Keep another backup off the phone.
 - **Chat and Sites** provide rooms, direct messages and self-contained HTML pages. Chat is not end-to-end encrypted. Sites run in the browser with scripts off by default.
 - **Backups** include manual and daily snapshots. Manual desktop launches can copy encrypted snapshots to another drive.
-- **Connectivity** starts on loopback. LAN and direct access require explicit setup. Direct internet use depends on network reachability. Hostia supplies no relay or managed tunnel.
+- **Connectivity** starts on loopback. LAN and direct access require explicit setup. Direct internet use depends on network reachability. Optional temporary links use a third-party tunnel on the host.
 
 ![Drive on a narrow screen](docs/drive.png)
 

@@ -166,7 +166,7 @@ pub async fn create(State(h):State<Shared>,headers:HeaderMap,Json(req):Json<Requ
         let guard=h.network.lock().map_err(|_|INTERNAL)?;
         let n=guard.as_ref().ok_or(CHANGED)?;
         let (IpAddr::V4(local),Some(IpAddr::V4(guest)))=(n.info.bind,n.info.guest) else{return Err(INVALID)};
-        if n.info.paused || n.info.fingerprint!=req.fingerprint || n.lease.is_some(){return Err(CHANGED)}
+        if n.info.tunnel.is_some() || n.info.vpn || n.info.paused || n.info.fingerprint!=req.fingerprint || n.lease.is_some(){return Err(CHANGED)}
         if n.info.guests.len()!=1 || req.renew!=n.info.persistent{return Err(CHANGED)}
         let seconds=n.scope.remaining().as_secs().saturating_sub(5).min(3600);
         if seconds<60{return Err((StatusCode::CONFLICT,"Less than 65 seconds remain. Start a new session first."))}

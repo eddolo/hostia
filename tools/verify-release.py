@@ -75,7 +75,7 @@ def sources(v, tv):
     check(f'const dashboardVersion="{v}"' in text("web/app.tsx"), "Dashboard version")
     check(f"Hostia {v}" in text("android/Home.java"), "Android footer")
     check(re.search(r"(?m)^\s*image:\s*hostia-hub:" + re.escape(v) + r"\s*$", text("compose.yaml")), "Compose image")
-    ids = [manifest("android", "local.hostia.hub", v, 110), manifest("tv", "local.hostia.tv", tv, 23)]
+    ids = [manifest("android", "local.hostia.hub", v, 202), manifest("tv", "local.hostia.tv", tv, 25)]
     check(SIGNER in text("tools/MOBILE-BUILD.md"), "Android signing identity documentation")
     for name in ("README.md", "guide/content.html"):
         body = text(name)
@@ -264,8 +264,8 @@ def page_links(directory, v, tv):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--version", default="2.0.0")
-    parser.add_argument("--tv", default="0.2.0")
+    parser.add_argument("--version", default="2.0.3")
+    parser.add_argument("--tv", default="0.2.2")
     parser.add_argument("--guide", type=Path, help="Optional build output to check against reviewed source and downloads")
     parser.add_argument("--packages", type=Path, help="Directory containing the downloaded or staged package set")
     parser.add_argument("--pages", type=Path, help="Directory with final Pages files, e.g. docs")

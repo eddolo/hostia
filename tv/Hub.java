@@ -12,20 +12,23 @@ import org.json.*;
 
 final class Hub {
     final String origin;
+    final boolean tunnel;
     final SSLSocketFactory tls;
     final String fingerprint;
     volatile String token="", cookie="";
     static String normalize(String raw) throws IOException {
+        String temporary=TemporaryLink.origin(raw);
+        if(temporary!=null)return temporary;
         String s=raw.replace('\u00a0',' ').replace('\uff1a',':').replace('\uff0e','.').trim();
-        if(s.isEmpty())throw new Rejected("Enter the IP address shown on your hub first.");
+        if(s.isEmpty())throw new Rejected("Enter the hub IP or temporary HTTPS link.");
         if(s.contains("#")||s.contains("?")||s.contains("@"))
-            throw new Rejected("Use the hub IP only. Leave out invitations, usernames and passwords.");
+            throw new Rejected("Enter the address only. Leave out invitations, usernames and passwords.");
         s=s.replaceFirst("(?i)^https://","").replaceFirst("/$","").trim();
         s=s.replaceAll(" *([.:]) *","$1");
         String address="(?:[0-9]{1,3}(?:\\.[0-9]{1,3}){3}|\\[[0-9a-fA-F:]+\\])";
         if(s.matches(address))s+=":47832";
         if(!s.matches(address+":4783[24]"))
-            throw new Rejected("Check the IP. Use dots between numbers and a colon before port 47832 or 47834.");
+            throw new Rejected("Use an IP with port 47832 or 47834, or a Cloudflare or ngrok HTTPS link without a port or path.");
         s="https://"+s;
         URL u=new URL(s);
         String host=u.getHost();
@@ -38,7 +41,9 @@ final class Hub {
         return "https://"+u.getAuthority();
     }
     static String address(String raw) throws IOException {
-        URL u=new URL(normalize(raw));
+        String normalized=normalize(raw);
+        if(TemporaryLink.origin(normalized)!=null)return normalized;
+        URL u=new URL(normalized);
         InetAddress ip=InetAddress.getByName(u.getHost());
         if(ip.isAnyLocalAddress()||ip.isMulticastAddress()) throw new Rejected("Check the IP address.");
         return "https://"+u.getAuthority();
@@ -64,6 +69,11 @@ final class Hub {
     }
     Hub(String input)throws Exception {
         origin=address(input);
+        tunnel=TemporaryLink.origin(origin)!=null;
+        if(tunnel){
+            // The endpoint belongs to the provider. Leave platform trust and hostname checks intact.
+            tls=null;fingerprint="";return;
+        }
         Probe probe=new Probe();
         SSLContext preview=hubTLS();
         preview.init(null,new TrustManager[]{probe},null);
@@ -88,15 +98,30 @@ final class Hub {
         context.init(null,factory.getTrustManagers(),null);
         tls=context.getSocketFactory();
     }
+    void checkTemporaryLink()throws IOException{
+        if(!tunnel)throw new Rejected("Check the temporary link.");
+        try{
+            JSONObject status=new JSONObject(api("status",null));
+            if(!TemporaryLink.matchesHub(origin,status.optString("service"),status.optString("tunnel")))
+                throw new Rejected("This link did not return the expected Hostia tunnel. Check with the owner.");
+            if(status.optBoolean("paused")||!status.optBoolean("sharing")||!status.optBoolean("pairing"))
+                throw new Rejected("Viewer pairing is unavailable. Ask the owner to check temporary sharing.");
+        }catch(JSONException e){
+            throw new Rejected("This link did not return a Hostia hub. Check with the owner.");
+        }
+    }
     HttpsURLConnection connection(String path)throws IOException{
+        if(tunnel&&(path.startsWith("tv/")||path.startsWith("cast/")))
+            throw new Rejected("TV approvals and Cast require a home network connection.");
         HttpsURLConnection c=(HttpsURLConnection)new URL(origin+"/api/"+path).openConnection();
-        c.setSSLSocketFactory(tls);c.setInstanceFollowRedirects(false);c.setUseCaches(false);
+        if(!tunnel)c.setSSLSocketFactory(tls);
+        c.setInstanceFollowRedirects(false);c.setUseCaches(false);
         c.setConnectTimeout(7000);c.setReadTimeout(12000);
         c.setRequestProperty("Origin",origin);
         c.setRequestProperty("X-Hostia-TV","1");
         c.setRequestProperty("Accept-Encoding","identity");
         if(!token.isEmpty())c.setRequestProperty("Authorization","Bearer "+token);
-        if(!cookie.isEmpty())c.setRequestProperty("Cookie",cookie);
+        if(!tunnel&&!cookie.isEmpty())c.setRequestProperty("Cookie",cookie);
         return c;
     }
     void discardSession(String abandoned)throws IOException{
@@ -114,6 +139,10 @@ final class Hub {
     }
     byte[] fetch(String path,JSONObject body)throws IOException{return fetch(path,body,null);}
     byte[] fetch(String path,JSONObject body,java.util.function.Consumer<String> remote)throws IOException{
+        if(tunnel&&path.equals("login")&&(body==null||body.optString("code").trim().isEmpty()||
+            body.optString("user").trim().isEmpty()||body.optString("password").isEmpty()||
+            body.has("invitation")||body.has("remember")))
+            throw new Rejected("Enter a viewer account, password and fresh pairing code.");
         HttpsURLConnection c=connection(path);
         boolean reusable=false;
         if(path.startsWith("cast/view/")){c.setRequestProperty("X-Hostia-Audio","1");c.setRequestProperty("X-Hostia-Pointer","1");}
@@ -124,6 +153,10 @@ final class Hub {
                 try(OutputStream out=c.getOutputStream()){out.write(body.toString().getBytes("UTF-8"));}
             }
             int status=c.getResponseCode();
+            if(tunnel&&status>=300&&status<400)
+                throw new Rejected("The temporary link redirected. Ask the owner for the current link.");
+            if(tunnel&&status==200&&(path.equals("status")||path.equals("login"))&&!TemporaryLink.json(c.getContentType()))
+                throw new Rejected("The provider returned a web page instead of Hostia. Check the link or try a different connection.");
             if(remote!=null&&(status==200||status==204))remote.accept(c.getHeaderField("X-Hostia-Remote"));
             if(status==404&&path.equals("tv/request"))return new byte[0];
             if(status==204){reusable=path.startsWith("cast/view/");return new byte[0];}
@@ -140,7 +173,7 @@ final class Hub {
                 if(path.equals("login"))throw new Rejected("Sign-in failed. Check the account, password, pairing code and authenticator.");
                 throw new Rejected("Access unavailable. Refresh Cinema or sign in again.",status==401||status==403);
             }
-            if(path.equals("login")||path.equals("tv/poll")){
+            if(!tunnel&&(path.equals("login")||path.equals("tv/poll"))){
                 String value=c.getHeaderField("Set-Cookie");
                 if(value!=null&&value.split(";")[0].matches("__Host-hostia-[0-9a-f]{24}=[0-9a-f]{64}"))cookie=value.split(";")[0];
             }

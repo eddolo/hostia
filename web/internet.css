@@ -1,5 +1,7 @@
 .internet{overflow-wrap:anywhere}
 .internet section{margin-bottom:10px}
+.manage .internetModes{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
+.manage .internetModes button[aria-pressed=true]{background:#103a32;color:white;border-color:#103a32}
 .internet form label,.internet .plan label:not(.consent){width:100%;display:grid;gap:7px;grid-template-columns:minmax(0,1fr);margin:6px 0}
 .internet input,.internet select{width:100%;max-width:100%;font:inherit}
 .internet .plan,.directNotice{background:#edf6f3;border-radius:12px;padding:16px;margin:16px 0}
@@ -10,6 +12,19 @@
 .manage .directNotice code,.manage .internet code{overflow-wrap:anywhere;margin:6px 0}
 .manage .directNotice{overflow-wrap:anywhere}
 .manage .internet button{max-width:100%}
+.manage .tunnelSetup .tunnelWarning{background:#fff7e3;border-left:3px solid #b77a1b;color:#5b4216;padding:12px;line-height:1.5}
+.manage .tunnelSetup .consent{display:flex;gap:9px}
+.tunnelLive section,.tunnelSetup section{flex-wrap:wrap;gap:10px}
+.tunnelLive [role=timer]{font-variant-numeric:tabular-nums;color:#095844}
+.tunnelAddress{display:grid;grid-template-columns:160px minmax(0,1fr);gap:18px;align-items:center;margin:18px 0}
+.tunnelAddress svg{background:white;border-radius:10px;max-width:100%;height:auto}
+.manage .tunnelAddress label{display:grid;gap:6px;grid-template-columns:minmax(0,1fr);margin-bottom:8px}
+.manage .tunnelAddress input{font:inherit;width:100%;box-sizing:border-box}
+.manage .wizard .routes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:600px){
+ .manage .wizard .routes,.tunnelAddress{grid-template-columns:minmax(0,1fr)}
+ .tunnelAddress svg{justify-self:center}
+}
 
 .forwarding{margin:16px 0;padding:14px;background:white;border:1px solid #c6dfda;border-radius:10px}
 .forwarding summary{font-weight:600;cursor:pointer;color:#09624e}

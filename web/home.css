@@ -53,10 +53,16 @@ header>div>span{margin-left:auto}
 .shell .launchGrid button>div{min-width:0;overflow-wrap:anywhere}
 @media(max-width:620px){.userBadge{width:100%;justify-content:space-between}.shell.landing{margin-top:0}.inside{padding-top:14px}}
 
-.manage .deviceStart{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#edf8f4;border:1px solid #cfe7dd;border-radius:16px;padding:16px;margin:16px 0}
-.manage .deviceStart div{flex:1 1 240px}
-.manage .deviceStart p{margin:4px 0 0}
-.manage .deviceStart button{background:white;border:1px solid #aecfc4}
+.manage .deviceStart{background:#edf8f4;border:1px solid #cfe7dd;border-radius:16px;padding:16px;margin:16px 0}
+.sharingSummary{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:14px 20px}
+.sharingSummary b{display:flex;align-items:center;gap:7px;color:#123f3b}
+.sharingSummary svg{color:#14715d;flex:none}
+.manage .deviceStart p{margin:5px 0 0;font-size:13px;line-height:1.4}
+.sharingActions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.manage .deviceStart button{background:white;border:1px solid #aecfc4;font-size:13px;padding:8px 12px}
+.manage .deviceStart button:first-child{background:#123f3b;color:white;border-color:#123f3b}
+.manage .deviceStart button:hover{border-color:#14715d;box-shadow:0 2px 5px #123f3b20}
+@media(max-width:620px){.sharingActions button{flex:auto}}
 .manage .pairSteps strong{overflow-wrap:anywhere}
 #appMenu{max-height:60vh;max-height:60dvh;overflow:auto}
 #appMenu input{display:block;width:calc(100% - 24px);margin:10px 12px 0;box-sizing:border-box;font-size:16px}

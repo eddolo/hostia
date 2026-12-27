@@ -7,7 +7,6 @@ import android.view.*;
 import android.widget.*;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
-import org.json.JSONObject;
 import local.hostia.tv.Library.Film;
 
 final class Screen extends FrameLayout implements SurfaceHolder.Callback {
@@ -152,10 +151,10 @@ final class Screen extends FrameLayout implements SurfaceHolder.Callback {
         }
     }
     private final String key;
-    private final ExecutorService queue;
+    private final Library.Progress progress;
     private final int from;
     private boolean ready,closed,loading;
-    private int duration,last;
+    private int duration;
     private final Runnable hide=this::fade;
     private void fade(){if(!closed&&ready&&playing&&!buffering&&!seeking)controls.setVisibility(GONE);}
 
@@ -165,7 +164,12 @@ final class Screen extends FrameLayout implements SurfaceHolder.Callback {
         return String.format(Locale.US,"%d:%02d",s/60,s%60);
     }
     Screen(Activity context,Hub h,Film f,String k,long length,int pos,ExecutorService tasks,End callback){
-        super(context);hub=h;film=f;key=k;queue=tasks;end=callback;from=pos;
+        super(context);hub=h;film=f;key=k;end=callback;from=pos;
+        String session=h.token;
+        progress=new Library.Progress(h,f,k,tasks,()->context.runOnUiThread(()->{
+            if(!context.isDestroyed()&&session.equals(h.token))
+                Toast.makeText(context,"Could not sync Continue watching. Check your connection.",Toast.LENGTH_LONG).show();
+        }));
         stream=h.new Stream(k,length);
         setBackgroundColor(Color.BLACK);setKeepScreenOn(true);
         video=new SurfaceView(context);addView(video,new LayoutParams(-1,-1,Gravity.CENTER));
@@ -214,11 +218,11 @@ final class Screen extends FrameLayout implements SurfaceHolder.Callback {
         media.setDisplay(holder);
         media.setOnErrorListener((m,a,b)->{finish(true);return true;});
         media.setOnVideoSizeChangedListener((m,w,h)->fit());
-        media.setOnCompletionListener(m->{if(!closed){completed=true;last=duration;finish(false);}});
+        media.setOnCompletionListener(m->{if(!closed){completed=true;finish(false);}});
         media.setOnPreparedListener(m->{
             if(closed)return;
-            duration=Math.max(0,m.getDuration());film.duration=duration;stream.tune(duration);bar.setMax(Math.max(1,duration));ready=true;fit();
-            if(from>0&&from<duration)seek(from);
+            duration=Math.max(0,m.getDuration());if(duration>0)film.duration=duration;stream.tune(duration);bar.setMax(Math.max(1,duration));ready=true;fit();
+            if(from>0&&from<duration&&Library.resumeAt(from,duration)>0)seek(from);
             playing=!waitingForParty;if(playing)m.start();show();post(tick);postDelayed(checkpoint,10000);
         });
         media.setOnSeekCompleteListener(m->{if(!closed){seeking=false;if(controls.getVisibility()==VISIBLE)show();}});
@@ -319,13 +323,7 @@ final class Screen extends FrameLayout implements SurfaceHolder.Callback {
         }
     };
     private void save(int pos){
-        if(duration<=0)return;
-        int ms=Math.max(0,Math.min(duration,pos));
-        film.position=ms<=1000||ms>=duration-1000?0:ms;
-        queue.execute(()->{
-            try{hub.api("cinema/progress",new JSONObject().put("key",key).put("seconds",ms/1000.0).put("length",duration/1000.0));}
-            catch(Exception ignored){}
-        });
+        progress.save(pos,duration);
     }
     int[] audioTracks(){
         if(!ready||closed)return new int[0];
@@ -339,11 +337,11 @@ final class Screen extends FrameLayout implements SurfaceHolder.Callback {
     void finish(boolean error){
         if(closed)return;
         closed=true;removeCallbacks(scan);held=0;clearThumb();party.close();removeCallbacks(hide);removeCallbacks(tick);removeCallbacks(checkpoint);setKeepScreenOn(false);
-        if(ready&&!error)save(last==duration?duration:seeking?target:media.getCurrentPosition());
+        int position=ready&&!error&&!completed?(seeking?target:media.getCurrentPosition()):-1;
+        progress.finish(position,duration,completed);
         ready=false;
         stream.close();
         media.release();
-        queue.execute(()->{try{hub.api("cinema/stop/"+key,new JSONObject());}catch(Exception ignored){}});
         end.done(error?"Playback failed. Check access and connection, then try an MP4 with H.264 video and AAC audio.":null,completed&&party.state==null);
     }
 }

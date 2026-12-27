@@ -1,5 +1,21 @@
 # Release history
 
+## 2.0.3 · TV 0.2.2 · In development
+
+- Temporary link supports Cloudflare Quick Tunnels and ngrok, an address-only QR, one-use Viewer pairing codes, pause and stop. Access ends within one hour. Windows x64 owners can install the verified Cloudflare helper from Internet.
+- Browsers use the public HTTPS origin. TV accepts supported provider hostnames after confirmation and platform certificate checks. Home IP connections retain fingerprint verification.
+
+## 2.0.2 · TV 0.2.1
+
+- Share through an existing private VPN with one paired guest for up to an hour. Check the selected route and stop when it disappears.
+- TV Cinema gives more space to covers. Titles with missing artwork or black previews get illustrated backgrounds.
+- Clear a resume point from Details. Completed playback clears progress and the TV omits the final 5% of a title, up to two minutes, from Continue watching.
+- TV Music highlights the focused action, keeps the current row after liking and adds a playlist picker alongside Play next.
+
+## 2.0.1
+
+- The local owner dashboard separates sharing availability, remembered devices and recent guest activity. TV requests awaiting collection no longer count as active sessions in Guest activity.
+
 ## 2.0.0 · Hostia TV 0.2.0
 
 - Local owners can pause or resume sharing from the dashboard or Windows tray. Pausing cuts active remote connections and keeps valid sign-ins.

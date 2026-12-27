@@ -13,6 +13,7 @@ final class PhoneLogin {
     final Hub h;
     final boolean remember,direct;
     PhoneLogin(Hub source,boolean persist,int pixels)throws Exception{
+        if(source.tunnel)throw new Hub.Rejected("Temporary links require a viewer password and pairing code.");
         h=source;remember=persist;
         long start=android.os.SystemClock.elapsedRealtime();
         String response=h.api("tv/request",new JSONObject());

@@ -68,7 +68,7 @@ export function Security({request,reload,paused}:Props){
   </div>
   {report&&<>
    <dl className="securityFacts">
-    <div><dt>Sharing</dt><dd>{paused?"Paused":report.mode}{report.addresses>0?" · "+report.addresses+" IPs":""}</dd></div>
+    <div><dt>Sharing</dt><dd>{paused?"Paused · ":""}{report.mode}{report.addresses>0?" · "+report.addresses+" IPs":""}</dd></div>
     <div><dt>Browser pairing</dt><dd>{report.mode==="Off"?"Inactive":report.pairing?"Required":"Password only"}</dd></div>
     <div><dt>Remote sessions</dt><dd>{report.remote_sessions}</dd></div>
     <div><dt>Local guest sessions</dt><dd>{report.local_guests}</dd></div>
@@ -76,6 +76,7 @@ export function Security({request,reload,paused}:Props){
     <div><dt>Remote sign-in failures</dt><dd>{report.failed_remote_logins}</dd></div>
    </dl>
    <p>Sessions can outlast an open tab. Failures count rejected credentials or pairing attempts since startup, including typing errors. They do not count all connection attempts.</p>
+   {report.mode==="Temporary tunnel"&&<p>No guest IP restriction. Only paired Viewers can sign in. The provider can read credentials and media.</p>}
    {report.forwarding&&<p>Router forwarding was requested. Verify the rule on your router.</p>}
    {!report.encrypted&&<p>To protect stored data, open Help and search for encryption. Back up first.</p>}
    {!paused&&report.mode!=="Off"&&!report.pairing&&<p>To require browser approval, stop sharing and start again with Connect.</p>}

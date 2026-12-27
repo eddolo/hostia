@@ -13,6 +13,27 @@ const MONTH:u64=30*86400;
 pub fn now()->u64{
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0,|t|t.as_secs())
 }
+// Only the local owner sees these counts. A saved device can outlive the
+// listener. A session can outlive a request. Neither proves playback.
+#[derive(Serialize)]
+#[serde(rename_all="camelCase")]
+pub struct GuestActivity {
+    remembered_devices: Option<i64>,
+    recent_sessions: Option<usize>,
+}
+pub fn guest_activity(db:&Connection, net:Option<&network::Network>, hub:&Hub)->GuestActivity {
+    let remembered_devices=i64::try_from(now()).ok().and_then(|t|db.query_row(
+        "SELECT count(*) FROM home_viewers v JOIN people p ON p.user=v.user
+         WHERE p.enabled=1 AND p.role='viewer' AND v.until>?1 AND v.until<=?2",
+        params![t,t.saturating_add(MONTH as i64)], |row| row.get(0)).ok());
+    let recent_sessions=match net.filter(|n|!n.info.paused&&!hub.security.locked()) {
+        None=>Some(0),
+        Some(n)=>hub.sessions.lock().ok().map(|sessions|
+            sessions.iter().filter(|(key,p)|p.remote && p.live()
+                && p.seen.elapsed()<Duration::from_secs(15) && !n.tv.pending_token(key)).count()),
+    };
+    GuestActivity{remembered_devices,recent_sessions}
+}
 pub fn clear(db:&Connection)->Result<(),Failure>{
     db.execute("DELETE FROM home_viewers",[]).map_err(|_|INTERNAL)?;
     Ok(())
@@ -223,6 +244,9 @@ pub async fn issue(State(h):State<Shared>,headers:HeaderMap,Json(input):Json<Iss
         [single] if input.ip.is_none()=>Some(single.ip),
         guests=>Some(guests.iter().find(|g|Some(g.ip)==input.ip).ok_or(GONE)?.ip)
     };
+    if n.info.tunnel.is_some()&&(input.instant||!tunnel::viewer(&db,Some(&input.user))?){
+        return Err((StatusCode::BAD_REQUEST,"Use a Viewer with a password and a pairing code on temporary links."))
+    }
     if input.instant&&!instant_allowed(&db,&input.user)?{
         return Err((StatusCode::BAD_REQUEST,"Instant access requires a Viewer without two-step login. Choose Password required."))
     }
@@ -249,7 +273,8 @@ pub async fn list(State(h):State<Shared>,headers:HeaderMap)->Result<Json<Vec<Rec
     let mut sessions=h.sessions.lock().map_err(|_|INTERNAL)?;
     sessions.retain(|_,p|p.live());
     let mut activity=HashMap::new();
-    for p in sessions.values(){
+    for (key,p) in sessions.iter(){
+        if !p.remote||n.tv.pending_token(key){continue}
         if let Some(id)=p.browser.as_deref(){
             let row=activity.entry(id).or_insert((0usize,u64::MAX));
             row.0+=1;
@@ -339,7 +364,8 @@ fn single_use_scoped_expiry(){
 async fn remembered_viewer_restart(){
     use std::net::Ipv4Addr;
     let db=Connection::open_in_memory().unwrap();
-    db.execute_batch(storage::SCHEMA).unwrap();
+    init(&db).unwrap();
+    db.execute("INSERT INTO owner VALUES(1,'Test','owner','unused')",[]).unwrap();
     db.execute_batch("INSERT INTO people(user,role,hash) VALUES('tv','viewer','unused')").unwrap();
     let make=|db:Connection| Arc::new(Hub{parties:Mutex::default(),security:security::Guard::load(&db).unwrap(),key:None,network:Mutex::default(),started:Instant::now(),db:Mutex::new(db),sessions:Mutex::default(),attempts:Mutex::default(),busy:Arc::new(tokio::sync::Semaphore::new(1))});
     let mut h=make(db);
@@ -365,6 +391,14 @@ async fn remembered_viewer_restart(){
     h.sessions.lock().unwrap().insert(bearer.clone(),principal_for(true));
     let input=||Json(Remove{id:id.clone(),remember:true,unused_only:false});
     trust_viewer(State(h.clone()),owner_headers.clone(),input()).await.unwrap();
+    let current=status(State(h.clone()),owner_headers.clone()).await.unwrap().0;
+    assert!(current.sharing);
+    assert_eq!(current.guest_activity.unwrap().recent_sessions,Some(1));
+    // Quiet sessions stay approved. They never determine the sharing switch.
+    h.sessions.lock().unwrap().get_mut(&bearer).unwrap().seen-=Duration::from_secs(16);
+    let quiet=status(State(h.clone()),owner_headers.clone()).await.unwrap().0;
+    assert!(quiet.sharing);
+    assert_eq!(quiet.guest_activity.unwrap().recent_sessions,Some(0));
     let db=h.db.lock().unwrap();
     let saved:Vec<u8>=db.query_row("SELECT session FROM home_viewers",[],|r|r.get(0)).unwrap();
     assert_eq!(saved,digest(&bearer));
@@ -373,6 +407,12 @@ async fn remembered_viewer_restart(){
     network::shutdown(h.network.lock().unwrap().take().unwrap());
     let db=std::mem::replace(&mut *h.db.lock().unwrap(),Connection::open_in_memory().unwrap());
     h=make(db);
+    h.sessions.lock().unwrap().insert("local".into(),principal_for(false));
+    let off=status(State(h.clone()),owner_headers.clone()).await.unwrap().0;
+    assert!(!off.sharing);
+    let counts=off.guest_activity.unwrap();
+    assert_eq!((counts.remembered_devices,counts.recent_sessions),(Some(1),Some(0)));
+    h.sessions.lock().unwrap().clear();
     tokio::time::sleep(Duration::from_millis(150)).await;
     network::listen(h.clone(),address.into(),address.into(),scope,port,true,false).await.unwrap();
     assert_eq!(h.network.lock().unwrap().as_ref().unwrap().info.fingerprint,pin);

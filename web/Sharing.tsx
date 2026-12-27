@@ -2,7 +2,10 @@ import React,{useLayoutEffect,useRef,useState} from "react";
 import {Channel,invoke,isTauri} from "@tauri-apps/api/core";
 import {LockKeyhole,Pause,Play,X} from "lucide-react";
 
+export type GuestActivity={rememberedDevices:number|null,recentSessions:number|null};
 export type SharingState={
+ guestActivity?:GuestActivity,
+ tunnel?:"cloudflare"|"ngrok",
  sharing:boolean,paused:boolean,sharingId:string|null,
  configured:boolean,profile:null|{role:string}
 };
@@ -66,16 +69,17 @@ export function Sharing({hub,url,remote,offline,session,refresh}:Props){
  },[mode,fingerprint,token,error]);
  const label=paused?"Resume sharing":"Pause sharing";
  const hint=paused?"Guest access is paused. Existing sessions and pairings are kept. Expiry timers still run.":
+   hub?.tunnel?"Pause Viewer access. The tunnel stays open and the timer keeps running.":
    "Pause guest access and end Cast, discovery and pending TV requests. Keep pairings and signed-in sessions.";
  return <>
    {fingerprint?<div className="sharingControls" data-paused={paused}>
-     <span role="status"><LockKeyhole size={15} aria-hidden/>{paused?"Sharing paused":"Sharing on"}</span>
+     <span role="status"><LockKeyhole size={15} aria-hidden/>{hub?.tunnel?paused?"Tunnel paused":"Temporary tunnel":paused?"Sharing paused":"Sharing on"}</span>
      <button type="button" disabled={busy} title={hint} aria-describedby="sharingHint" onClick={()=>change(!paused)}>
        {paused?<Play size={14} aria-hidden/>:<Pause size={14} aria-hidden/>}
        {busy?"Updating…":label}
      </button>
      <span hidden id="sharingHint">{hint}</span>
-   </div>:<span><LockKeyhole size={15} aria-hidden/>{remote?"HTTPS guest":offline?"Disconnected":hub?.sharing?paused?"Sharing paused":"Sharing on":"Local dashboard"}</span>}
+   </div>:<span><LockKeyhole size={15} aria-hidden/>{remote?hub?.tunnel?"Tunnel guest":"HTTPS guest":offline?"Disconnected":hub?.sharing?paused?"Sharing paused":"Sharing on":owner?"Sharing off":"Local dashboard"}</span>}
    {(error||trayError)&&<div className="sharingError" role="alert">
      {error||"Could not update the sharing control beside the clock. Use the dashboard instead."}
      <button type="button" aria-label="Dismiss sharing alert" onClick={()=>{warn("");trayWarn(false)}}><X size={16}/></button>

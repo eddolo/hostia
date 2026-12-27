@@ -1,5 +1,6 @@
 package local.hostia.tv;
 import java.util.*;
+import java.util.concurrent.Executor;
 import org.json.*;
 
 final class Library {
@@ -23,6 +24,77 @@ final class Library {
             note=data.isNull("description")?"":data.optString("description","");
         }
         JSONObject json()throws Exception{return new JSONObject().put("source",source).put("id",id);}
+    }
+    static String openKey(Hub hub,Film film)throws Exception{
+        String key=(String)new JSONTokener(hub.api("cinema",film.json())).nextValue();
+        if(!key.matches("[0-9a-f]{64}"))throw new java.io.IOException();
+        return key;
+    }
+
+    // Use the same rule for local playback and history from older clients.
+    // Let long films resume until the last two minutes, short clips until the
+    // last 5%, and respect the hub's minimum one-second margin at both ends.
+    static int resumeAt(int position,int length){
+        if(position<=1000)return 0;
+        int tail=Math.max(1000,Math.min(120000,length/20));
+        return length>0&&position>=length-tail?0:position;
+    }
+
+    static final class Progress {
+        final Hub hub;
+        final Film film;
+        final String key,session;
+        final Executor tasks;
+        final Runnable failed;
+        private volatile int revision;
+        private boolean closed;
+        Progress(Hub hub,Film film,String key,Executor tasks,Runnable failed){
+            this.hub=hub;this.film=film;this.key=key;session=hub.token;
+            this.tasks=tasks;this.failed=failed;
+        }
+        private static void write(Hub h,String key,int position,int duration)throws Exception{
+            // Zero explicitly forgets only this playback. A completed stream
+            // with no reported duration still needs a positive API length.
+            h.api("cinema/progress",new JSONObject().put("key",key).put("seconds",position/1000.0)
+                .put("length",duration>0?duration/1000.0:1.0));
+        }
+        private static void stop(Hub h,String key,String session){
+            if(session.isEmpty()||!session.equals(h.token))return;
+            try{h.api("cinema/stop/"+key,new JSONObject());}catch(Exception ignored){}
+        }
+        // Run on the same serial worker as player and thumbnail key acquisition.
+        // Older hubs require a playback key, and cinema/clear erases every title.
+        static void remove(Hub h,Film f,String session)throws Exception{
+            if(session.isEmpty()||!session.equals(h.token))throw new java.io.IOException();
+            String key=openKey(h,f);
+            try{
+                if(!session.equals(h.token))throw new java.io.IOException();
+                write(h,key,0,f.duration);
+            }finally{stop(h,key,session);}
+        }
+        void save(int position,int duration){
+            if(!closed&&position>=0&&duration>0)submit(resumeAt(position,duration),duration,false);
+        }
+        void finish(int position,int duration,boolean completed){
+            if(closed)return;
+            closed=true;
+            if(completed)submit(0,duration,true);
+            else if(position>=0&&duration>0)submit(resumeAt(position,duration),duration,true);
+            // Failed/unprepared players must not erase a valid checkpoint.
+            else tasks.execute(()->stop(hub,key,session));
+        }
+        private void submit(int position,int duration,boolean last){
+            film.position=position;
+            int order=++revision;
+            tasks.execute(()->{
+                // Drop superseded checkpoints. The single TV worker completes
+                // any in-flight write before this final write and key release.
+                if(order!=revision||session.isEmpty()||!session.equals(hub.token))return;
+                try{write(hub,key,position,duration);}
+                catch(Exception e){if(last&&session.equals(hub.token))failed.run();}
+                finally{if(last)stop(hub,key,session);}
+            });
+        }
     }
     final Map<String,String> playlistNames=new HashMap<>();
     final Map<String,List<Film>> playlists=new HashMap<>();
@@ -102,7 +174,10 @@ final class Library {
         for(int i=0;i<progress.length();i++){
             JSONObject row=progress.getJSONObject(i);
             Film f=byKey.get(row.getString("key"));
-            if(f!=null){f.position=(int)(row.getDouble("seconds")*1000);f.duration=(int)(row.optDouble("length",0)*1000);}
+            if(f!=null){
+                f.duration=(int)(row.optDouble("length",0)*1000);
+                f.position=resumeAt((int)(row.getDouble("seconds")*1000),f.duration);
+            }
         }
         Collections.sort(all,(a,b)->a.name.compareToIgnoreCase(b.name));
     }

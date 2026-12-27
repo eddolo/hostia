@@ -25,6 +25,10 @@ mod phone_import;
 mod sites;
 mod security;
 mod network;
+mod tunnel;
+mod tunnel_agent;
+#[cfg(all(windows,target_arch="x86_64"))]
+mod tunnel_install;
 mod internet;
 mod pcp;
 use axum::{Json, Router, extract::{State,DefaultBodyLimit}, http::{HeaderMap,StatusCode,Method,header}, response::Html, routing::{get,post}};
@@ -60,8 +64,12 @@ const LIMIT:Failure=(StatusCode::TOO_MANY_REQUESTS,"Too many attempts. Wait a mi
 struct Status {
     service:&'static str,version:&'static str,uptime:u64,address:&'static str,
     platform:&'static str,arch:&'static str,installed:bool,pid:u32,sharing:bool,paused:bool,pairing:bool,configured:bool,profile:Option<Profile>,
+    #[serde(skip_serializing_if="Option::is_none")]
+    tunnel:Option<&'static str>,
     #[serde(rename="sharingId")]
     sharing_id:Option<String>,
+    #[serde(rename="guestActivity",skip_serializing_if="Option::is_none")]
+    guest_activity:Option<pairing::GuestActivity>,
 }
 #[derive(Serialize)]
 struct Profile { name:String, user:String, storage:String,role:String }
@@ -111,7 +119,9 @@ async fn status(State(h):State<Shared>,headers:HeaderMap)->Result<Json<Status>,F
         address:ADDR,platform:std::env::consts::OS,arch:std::env::consts::ARCH,
         installed:cfg!(windows)&&std::env::current_exe().is_ok_and(|exe|exe.with_file_name("Uninstall.exe").is_file()),
         pid:std::process::id(),sharing:net.is_some(),paused:net.as_ref().is_some_and(|n|n.info.paused),
+        tunnel:net.as_ref().and_then(|n|n.info.tunnel),
         sharing_id:net.as_ref().filter(|_|local_owner).map(|n|n.info.fingerprint.clone()),pairing:net.as_ref().is_some_and(|n|n.info.pairing),configured,
+        guest_activity:local_owner.then(||pairing::guest_activity(&db,net.as_ref(),&h)),
         profile}))
 }
 #[derive(Deserialize)]
@@ -181,6 +191,7 @@ async fn authenticate(h:Shared,input:Credentials,setup:bool,headers:HeaderMap)->
         if remote{
             let n=net.as_mut().ok_or(FORBIDDEN)?;
             if n.info.paused||headers.get("x-hostia-lan").and_then(|v|v.to_str().ok())!=Some(n.info.fingerprint.as_str()){return Err(FORBIDDEN)}
+            if n.info.tunnel.is_some() && (role!="viewer"||input.invitation.is_some()){return Err(FORBIDDEN)}
             if n.info.guest.is_some(){
                 let guest=n.info.guests.iter().find(|g|Some(g.ip)==ip).ok_or(FORBIDDEN)?;
                 if guest.viewer{role="viewer".into()}
@@ -416,6 +427,8 @@ fn router(h:Shared,lan:Option<(String,internet::Gate,String)>)->Router{
             .route("/api/quota",post(storage::set_quota))
             .route("/api/sites/edit",post(sites::edit))
             .route("/api/sites/upload",post(sites::upload).layer(DefaultBodyLimit::max(sites::LIMIT_BYTES)))
+            .route("/api/tunnel",get(tunnel::status).post(tunnel::start))
+            .route("/api/tunnel/install",post(tunnel::install))
             .route("/api/internet",get(internet::list).post(internet::check))
             .route("/api/internet/adapter",post(internet::adapter))
             .route("/api/internet/guests",post(internet::change))
@@ -506,9 +519,11 @@ fn router(h:Shared,lan:Option<(String,internet::Gate,String)>)->Router{
                 let peer=req.extensions().get::<axum::extract::ConnectInfo<std::net::SocketAddr>>().ok_or(StatusCode::FORBIDDEN)?;
                 if !scope.allows(peer.0.ip())||host!=Some(addr.as_str())||(check&&origin!=Some(format!("https://{addr}").as_str())){return Err(StatusCode::FORBIDDEN)}
                 let ip=peer.0.ip();
-                if state.network.lock().map_err(|_|StatusCode::FORBIDDEN)?.as_ref().is_some_and(|n|n.info.guest.is_some()){
-                    req.headers_mut().insert("x-hostia-source",ip.to_string().parse().unwrap());
-                }
+                let (guest,tunnel)=state.network.lock().map_err(|_|StatusCode::FORBIDDEN)?.as_ref()
+                    .filter(|n|n.info.fingerprint==fingerprint)
+                    .map(|n|(n.info.guest.is_some(),n.info.tunnel.is_some())).ok_or(StatusCode::FORBIDDEN)?;
+                if tunnel&&!tunnel::permitted(&req){return Err(StatusCode::FORBIDDEN)}
+                if guest{req.headers_mut().insert("x-hostia-source",ip.to_string().parse().unwrap());}
                 req.headers_mut().insert("x-hostia-lan",fingerprint.parse().unwrap());
             }else if host!=Some(ADDR)||(check&&!matches!(origin,Some(LOCAL)|Some(DESKTOP))){return Err(StatusCode::FORBIDDEN)}
             if (req.uri().path()=="/api/files" || req.uri().path().starts_with("/api/drive/")) && req.method()==Method::POST {

@@ -1,3 +1,5 @@
+import type {GuestActivity} from "./Sharing";
+import {Activity,MonitorSmartphone,Radio,WifiOff} from "lucide-react";
 import {Resources} from "./Resources";
 import {HubCheck} from "./HubCheck";
 import {Timers,useActivity} from "./Timers";
@@ -12,6 +14,7 @@ import {Security} from "./Security";
 import {Sites} from "./Sites";
 import "./sites.css";
 import {Internet} from "./Internet";
+import {TunnelLive,type TunnelProvider} from "./Tunnel";
 import {Visibility} from "./Nearby";
 import {TVRequests} from "./TVRequests";
 import {Devices} from "./Devices";
@@ -20,13 +23,13 @@ import {Startup,Reminder,startScreen} from "./Startup";
 import {Updates} from "./Updates";
 import {Backups} from "./Backups";
 import React,{useState,useEffect} from 'react';
-import {FolderOpen,MessagesSquare,Users,Wifi,Database,Globe,Route,PanelsTopLeft,ShieldCheck,Download,Trash2,Upload,RefreshCw} from 'lucide-react';
+import {FolderOpen,MessagesSquare,Users,Wifi,Database,Globe,Route,PanelsTopLeft,ShieldCheck,Download,Trash2,Upload,RefreshCw,Link2} from 'lucide-react';
 import './manage.css';
 
 type Person={user:string,role:string,enabled:boolean};
 type Item={id:number,name:string,author:string,size:number};
 type Guest={ip:string,viewer:boolean};
-type Library={incoming:number,locked:boolean,files:Item[],users:Person[],used:number,quota:number,adapters:string[],network:null|{paused:boolean,guests:Guest[],persistent:boolean,behind_router:boolean,forwarding:null|{router:string,seconds:number,failed:boolean,renewals:number},guest:string|null,bind:string,remaining:number|null,pairing:boolean,url:string,fingerprint:string}};
+type Library={incoming:number,locked:boolean,files:Item[],users:Person[],used:number,quota:number,adapters:string[],network:null|{paused:boolean,vpn:boolean,tunnel?:TunnelProvider,guests:Guest[],persistent:boolean,behind_router:boolean,forwarding:null|{router:string,seconds:number,failed:boolean,renewals:number},guest:string|null,bind:string,remaining:number|null,pairing:boolean,url:string,fingerprint:string}};
 const size=(n:number)=>n<1024?n+" B":n<1048576?(n/1024).toFixed(1)+" KiB":(n/1048576).toFixed(2)+" MiB";
 const apps=[
  {title:"Cinema",icon:Clapperboard,caption:"Movies, series & music",color:"plum"},
@@ -37,7 +40,19 @@ const apps=[
  {title:"Files",icon:Files,caption:"Shared with everyone",color:"amber"}
 ];
 const controls=["People","Connect","Network","Internet","Backups","Settings"];
-export function Manage({resume,rememberPage,changed,logout,name,overview,url,user,role,auth,onNetwork,sharingId,sharingPaused,platform,version,arch,installed}:{resume?:string,rememberPage:(page:string)=>void,changed:()=>void,version:string,arch:string,installed?:boolean,logout:()=>void,name:string,overview:React.ReactNode,platform:string,user:string,url:string,role:string,auth:()=>Record<string,string>,onNetwork:()=>void,sharingId:string|null,sharingPaused:boolean}){
+function SharingSummary({on,paused,activity,tunnel}:{on:boolean,paused:boolean,activity?:GuestActivity,tunnel?:TunnelProvider}){
+ const saved=activity?.rememberedDevices,recent=activity?.recentSessions;
+ const Signal=on&&!paused?Radio:WifiOff;
+ return <div className="sharingSummary" role="group" aria-label="Sharing and devices">
+  <div><b><Signal size={17} aria-hidden/>{tunnel?paused?"Tunnel paused":"Temporary tunnel":paused?"Sharing paused":on?"Sharing on":"Sharing off"}</b>
+   <p>{paused?"Guest access is suspended.":tunnel?"Viewer access via "+(tunnel==="cloudflare"?"Cloudflare":"ngrok")+".":on?"Listening for guest connections.":"Only this device can access the hub."}</p></div>
+  {on&&!paused&&<div><b><Activity size={17} aria-hidden/>Guest activity</b>
+   <p>{recent==null?"Activity unavailable":!recent?"No requests in the last 15 seconds.":"Requests from "+recent+(recent===1?" session":" sessions")+" in the last 15 seconds."}</p></div>}
+  <div><b><MonitorSmartphone size={17} aria-hidden/>{tunnel?"Temporary pairing":"Remembered devices"}</b>
+   <p>{tunnel?"Approvals end when the tunnel stops.":saved==null?"Count unavailable":saved===0?"None saved across restarts.":(saved===1?"1 saved approval":saved+" saved approvals")+(on?".":" · Start sharing at the same address to reconnect.")}</p></div>
+ </div>
+}
+export function Manage({resume,rememberPage,changed,logout,name,overview,url,user,role,auth,onNetwork,guestActivity,sharingOn,sharingId,sharingPaused,platform,version,arch,installed}:{resume?:string,rememberPage:(page:string)=>void,changed:()=>void,version:string,arch:string,installed?:boolean,logout:()=>void,name:string,overview:React.ReactNode,platform:string,user:string,url:string,role:string,auth:()=>Record<string,string>,onNetwork:()=>void,guestActivity?:GuestActivity,sharingOn:boolean,sharingId:string|null,sharingPaused:boolean}){
  const cinemaQueue=React.useRef(Promise.resolve());
  const history=React.useRef<History>(new Map());
  const owner=role==="owner";
@@ -51,11 +66,14 @@ export function Manage({resume,rememberPage,changed,logout,name,overview,url,use
  const locked=owner&&lib?.locked;
  const paused=localOwner&&!!(sharingPaused||lib?.network?.paused);
  const wizard=page==="Connect"&&!locked&&!paused;
- const count=lib?.users.filter(u=>u.enabled&&(!tvSetup||u.role==="viewer")).length??0;
+ const tunnel=lib?.network?.tunnel;
+ const viewerRequired=tvSetup||path==="Tunnel";
+ const count=lib?.users.filter(u=>u.enabled&&(!viewerRequired||u.role==="viewer")).length??0;
  const step=lib?.network?(tvSetup&&lib.network.pairing&&!count?2:4):!path?1:!ready||!count?2:3;
  const tab=locked&&["Connect","Network","Internet"].includes(page)?"Security":paused&&page==="Connect"?"Network":!wizard?page:step===4?"Network":step===3?path:step===2?"People":"Connect";
  async function request(path:string,init:RequestInit={}){
-   const r=await fetch(url+"/api/"+path,{...init,headers:{...auth(),...init.headers},signal:path==="cinema/folder"?init.signal:init.signal?AbortSignal.any([init.signal,AbortSignal.timeout(10000)]):AbortSignal.timeout(30000)});
+   const timeout=path==="tunnel/install"?180000:path==="tunnel"&&init.method==="POST"?75000:init.signal?10000:30000;
+   const r=await fetch(url+"/api/"+path,{...init,headers:{...auth(),...init.headers},signal:path==="cinema/folder"?init.signal:init.signal?AbortSignal.any([init.signal,AbortSignal.timeout(timeout)]):AbortSignal.timeout(timeout)});
    if(!r.ok)throw Error(r.status===413?"This file exceeds 8 MiB.":await r.text()||"Unable to complete request.");
    return r;
  }
@@ -91,10 +109,11 @@ export function Manage({resume,rememberPage,changed,logout,name,overview,url,use
    wait(true);fail("");tell("");
    try{
      const r=await request("network",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({ip:null})});
-     if(r.status===202)fail("Listener stopped. Router cleanup unconfirmed. Inspect TCP 47834 and remove the Hostia rule if present.");
-     else tell("Direct access stopped. Verify the router and remove any manual rules.");
+     if(tunnel)tell("Tunnel stopped. Viewer sessions and approvals have ended.");
+     else if(r.status===202)fail("Listener stopped. Router cleanup unconfirmed. Inspect TCP 47834 and remove the Hostia rule if present.");
+     else tell(lib?.network?.vpn?"VPN sharing stopped. Your VPN connection is unchanged.":"Direct access stopped. Verify the router and remove any manual rules.");
      await load();
-   }catch{fail("Refresh to check sharing status and inspect the router for TCP 47834.")}
+   }catch{tell("");fail(tunnel?"Couldn’t confirm the tunnel stopped. Refresh to check sharing status.":"Refresh to check sharing status and inspect the router for TCP 47834.")}
    finally{wait(false)}
  }
  function save(path:string,data:unknown,message:string,form?:HTMLFormElement){
@@ -136,7 +155,7 @@ export function Manage({resume,rememberPage,changed,logout,name,overview,url,use
  const home=page==="Home",admin=owner&&(controls.includes(page)||page==="Control Centre");
  return <div className={"manage shell"+(home?" landing":"")} onKeyDown={e=>{if(e.key==="Escape"&&menu){e.preventDefault();closePicker()}}}>
  <div className="identity"><div><small>{home?(owner?"YOUR HUB":"CONNECTED TO"):name}</small><h1>{home?name:page}</h1></div><div className="userBadge"><span>{user} · {role}</span><button onClick={logout}><LogOut size={15}/>Sign out</button></div></div>
- {owner&&!paused&&<TVRequests request={request}/>}
+ {owner&&!paused&&lib&&!tunnel&&<TVRequests request={request}/>}
  {localOwner&&<Reminder version={version} platform={platform} open={()=>go("Settings")}/>}
  <div className="switcher">
  <nav aria-label="Hub navigation">
@@ -154,10 +173,13 @@ export function Manage({resume,rememberPage,changed,logout,name,overview,url,use
  {paused&&<p className="pausedNotice">Guest access is paused. Pairings and signed-in sessions remain until they expire. Cast and discovery have ended. Use Resume sharing at the top to let guests reconnect.</p>}
  {home&&!menu&&<>
  <div className="homeIntro"><h2>Welcome, {user}</h2><p>{role==="viewer"?"Browse what’s shared with you.":"Choose an app to get started."}</p></div>
- {localOwner&&lib&&!locked&&!paused&&<div className="deviceStart">
-   <div><b>{lib.network?"Connect another device":"Connect a device"}</b><p>{lib.network?"Review access before inviting anyone.":"Sharing is off. You can keep using this hub privately."}</p></div>
-   <button disabled={busy} onClick={()=>go("Connect",true)}>Set up TV</button>
-   <button disabled={busy} onClick={()=>go("Connect")}>Phone or browser</button>
+ {localOwner&&lib&&!locked&&<div className="deviceStart">
+   <SharingSummary on={sharingOn} paused={sharingPaused} activity={guestActivity} tunnel={tunnel}/>
+   {!paused&&<div className="sharingActions">
+    <button disabled={busy} onClick={()=>go(lib.network?.guest?"Internet":"Network")}>Sharing settings</button>
+    {!tunnel&&<button disabled={busy} onClick={()=>go("Connect",true)}>Set up TV</button>}
+    <button disabled={busy} onClick={()=>go("Connect")}>Phone or browser</button>
+   </div>}
  </div>}
  <div className="launchGrid">{apps.map(({title,icon:Icon,caption,color})=><button key={title} className={color} aria-label={title} disabled={busy} onClick={()=>go(title)}>
  <span><Icon size={27}/></span><div>{title}<p>{caption}</p></div><ChevronRight size={16}/></button>)}</div>
@@ -186,28 +208,31 @@ export function Manage({resume,rememberPage,changed,logout,name,overview,url,use
  {tab==="Security"&&<Factor request={request} user={user}/>}
  {owner&&tab==="Security"&&<Security paused={paused} request={request} reload={load}/>}
  {wizard&&<div className="wizard">
-   <div className="wizardTop"><b>{tvSetup?"TV setup":"Connection setup"}</b><span>Step {step} of 4</span></div>
+   <div className="wizardTop"><b>{tvSetup&&!tunnel?"TV setup":"Connection setup"}</b><span>Step {step} of 4</span></div>
    <ol>{["Route","Accounts","Sharing","Guests"].map((name,i)=><li key={name} aria-current={step===i+1?"step":undefined} className={step>=i+1?"filled":""}>{name}</li>)}</ol>
    {step===1&&<>
     <h3>Where is your guest?</h3>
     <div className="routes">
       <button onClick={()=>choose("Network")}><Wifi size={20}/><b>Same network</b><span>Use your home or office network. No router forwarding needed.</span></button>
       <button onClick={()=>choose("Internet")}><Globe size={20}/><b>Another network</b><span>Use a public IP and a restricted inbound route. Ask the guest for their public IP first.</span></button>
+      <button onClick={()=>choose("VPN")}><ShieldCheck size={20}/><b>Private VPN</b><span>Use the same VPN on both devices. Share with one guest for up to an hour.</span></button>
+      {localOwner&&<button onClick={()=>choose("Tunnel")}><Link2 size={20}/><b>Temporary link</b><span>Viewer access for up to one hour. A third-party provider can read the traffic.</span></button>}
     </div>
    </>}
    {step===2&&<>
-     <h3>{tvSetup?"Choose a Viewer for the TV":"Prepare a guest account"}</h3>
+     <h3>{tvSetup?"Choose a Viewer for the TV":path==="Tunnel"?"Prepare a Viewer account":"Prepare a guest account"}</h3>
+     {path==="Tunnel"&&<p>The tunnel provider can read credentials and media. Use a dedicated Viewer with a unique password. Only enabled Viewers can connect.</p>}
      {tvSetup&&<p>Use a dedicated Viewer without two-step login for approval from this dashboard. Save the password privately. You won’t type it on the TV. For a two-step account, sign in manually instead.</p>}
      <p>{count?count+" enabled. Select the account when granting access.":"Add an account below. Use a separate account for each person."} Keep the owner password private.</p>
      <div className="group"><button onClick={()=>{setTvSetup(false);choose("");advance(false)}}>{lib.network?"Show sharing":tvSetup?"Other connections":"Change route"}</button><button className="primary" disabled={!count} onClick={()=>advance(true)}>Continue to sharing</button></div>
    </>}
    {step===3&&<>
-     <h3>{path==="Network"?"Set up local sharing":"Set up direct sharing"}</h3>
-     <p>{path==="Network"?"Choose the hub address on the guest’s private network. This guide keeps browser pairing on.":"Enter the guest IP, find the adapter and check the route. Review the duration and permissions before starting."}</p>
+     <h3>{path==="Tunnel"?"Set up a temporary link":path==="VPN"?"Set up private VPN sharing":path==="Network"?"Set up local sharing":"Set up direct sharing"}</h3>
+     <p>{path==="Tunnel"?"Choose a provider and review the privacy notice below. You’ll pair your guest’s browser or TV after starting.":path==="VPN"?"Use an existing VPN tunnel. Select the hub’s VPN address and enter the guest’s VPN address below.":path==="Network"?"Choose the hub address on the guest’s private network. This guide keeps browser pairing on.":"Enter the guest IP, find the adapter and check the route. Review the duration and permissions before starting."}</p>
      <button onClick={()=>advance(false)}>Back to accounts</button>
    </>}
-   {step===4&&<>
-     <h3>{lib.network?.guest?"Direct":"Local"} listener running</h3>
+   {step===4&&(tunnel?<p>Share the address below. Send the pairing code privately and give your guest their Viewer username and password separately.</p>:<>
+     <h3>{lib.network?.vpn?"Private VPN":lib.network?.guest?"Direct":"Local"} listener running</h3>
      {tvSetup&&lib.network?.pairing?<div className="pairSteps">
       <h3>Open Hostia Cinema on the TV</h3>
       <p>Enter <strong>{lib.network.url.replace(/^https:\/\//,"")}</strong> on the TV. Compare the entire fingerprint below before continuing.</p>
@@ -215,7 +240,7 @@ export function Manage({resume,rememberPage,changed,logout,name,overview,url,use
       <p>Empty library? Open Cinema → More and share a media folder with that Viewer.</p>
      </div>:<p>{lib.network?.pairing?"Compare the full fingerprint with your guest over a trusted channel. Then create their invitation in Browser pairing below. Check Guest activity after they sign in.":"Password-only sharing is active. Stop sharing to start again with browser pairing and guest activity."}</p>}
      <p>Stopping sharing disconnects all guests and clears approvals.</p>
-   </>}
+   </>)}
  </div>}
  {(tab==="Cinema"||tab==="Music")&&<Cinema paused={paused} startMusic={tab==="Music"} rememberPage={rememberPage} exit={()=>go("Home")} queue={cinemaQueue} owner={owner} request={request} url={url} history={history.current} drive={()=>go("Drive")} viewer={role==="viewer"}/>}
  {tab==="Photos"&&<Photos initial={destination} showDrive={id=>go("Drive",false,id)} request={request} user={user} viewer={role==="viewer"}/>}
@@ -253,7 +278,7 @@ export function Manage({resume,rememberPage,changed,logout,name,overview,url,use
  <form className="new" onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);save("accounts",{...Object.fromEntries(f),enabled:true},"Account created",e.currentTarget)}}>
  <label>Username<input name="user" maxLength={32} required autoComplete="off"/></label>
  <label>Password<input type="password" name="password" minLength={12} maxLength={128} placeholder="12+ characters" required autoComplete="new-password"/></label>
- <label>Role<select name="role"><option value="viewer">Viewer</option>{!(wizard&&tvSetup)&&<option value="member">Member</option>}</select></label>
+ <label>Role<select name="role"><option value="viewer">Viewer</option>{!(wizard&&viewerRequired)&&<option value="member">Member</option>}</select></label>
  <button className="primary">Add user</button></form>
  {url.startsWith("http:")&&!!lib.users.length&&<Passwords owner={false} user={user} request={request} changed={changed} people={lib.users}/>}
  <p>Changing access signs that user out and clears their browser approvals and pending codes.</p>
@@ -261,25 +286,28 @@ export function Manage({resume,rememberPage,changed,logout,name,overview,url,use
  <div className="group"><select aria-label={"Role for "+u.user} value={u.role} onChange={e=>save("accounts",{...u,role:e.target.value},"Role updated")}><option value="viewer">Viewer</option><option value="member">Member</option></select>
  <button onClick={()=>save("accounts",{...u,enabled:!u.enabled},"Access updated")}>{u.enabled?"Disable":"Enable"}</button></div></section>)}
  </>}
- {owner&&!paused&&tab==="Internet"&&!lib.network&&<Internet request={request} reload={load} accounts={lib.users.some(u=>u.enabled)}/>}
- {owner&&tab==="Internet"&&lib.network&&!lib.network.guest&&<p>Local sharing is {paused?"paused":"running"}. To use direct access, go to Network and stop sharing first. This disconnects local guests.</p>}
- {owner&&(tab==="Internet"||tab==="Network")&&lib.network?.guest&&<>
- <h3>Direct access · {lib.network.persistent?"Until stopped":Math.ceil((lib.network.remaining??0)/60)+" min left"}</h3>
+ {localOwner&&!paused&&(tab==="Internet"||tab==="VPN"||tab==="Tunnel")&&!lib.network&&<Internet key={page+tab} mode={wizard?(tab==="VPN"?"vpn":tab==="Tunnel"?"tunnel":"direct"):undefined} request={request} reload={load} lock={wait} accounts={lib.users.some(u=>u.enabled)} viewers={lib.users.some(u=>u.enabled&&u.role==="viewer")}/>}
+ {owner&&tab==="Internet"&&lib.network&&!tunnel&&!lib.network.guest&&<p>Local sharing is {paused?"paused":"running"}. To switch to direct internet, Private VPN or a temporary link, go to Network and stop sharing first. This disconnects guests and clears saved home device approvals.</p>}
+ {localOwner&&(tab==="Internet"||tab==="Network")&&lib.network&&tunnel&&<TunnelLive key={lib.network.fingerprint} provider={tunnel} url={lib.network.url} remaining={lib.network.remaining} paused={paused} users={lib.users} request={request} stop={stopDirect}/>}
+ {owner&&(tab==="Internet"||tab==="Network")&&!tunnel&&lib.network?.guest&&<>
+ <h3>{lib.network.vpn?"Private VPN":"Direct access"} · {lib.network.persistent?"Until stopped":Math.ceil((lib.network.remaining??0)/60)+" min left"}</h3>
  <div className="directNotice">{!paused&&<><p>Listening on {lib.network.bind} for {lib.network.guests.length} guest {lib.network.guests.length===1?"address":"addresses"}. Check Guest activity for authenticated requests from invited browsers.</p>
  <p>Guest address</p><code>{lib.network.url}</code>
  <p>Compare this SHA-256 fingerprint with the guest over a trusted channel before sign-in.</p>
  <code>{lib.network.fingerprint}</code></>}
- <Guests paused={paused} key={lib.network.fingerprint} list={lib.network.guests} locked={!!lib.network.forwarding}
+ <Guests paused={paused} vpn={lib.network.vpn} key={lib.network.fingerprint} list={lib.network.guests} locked={!!lib.network.forwarding}
    change={(action,g)=>save("internet/guests",{action,...g,fingerprint:lib.network?.fingerprint},action==="add"?"Guest address added. Check the source restriction on your firewall.":"Guest access updated. Sessions and browser approvals for this address were cleared.")}/>
- {lib.network.behind_router&&lib.network.guests.length===1&&(lib.network.forwarding?
+ {!lib.network.vpn&&lib.network.behind_router&&lib.network.guests.length===1&&(lib.network.forwarding?
  lib.network.forwarding.failed?<p role="alert">Forwarding renewal failed. The listener is still on. Stop direct access, check TCP 47834 on the router and verify both addresses before starting again.</p>:
  <p role="status">PCP · {lib.network.forwarding.router} · {lib.network.forwarding.seconds>0?Math.ceil(lib.network.forwarding.seconds/60)+" min estimated lease remaining":"Lease time elapsed. Check the router and restart direct access if needed."}{lib.network.persistent&&" · Auto-renewal on · Renewals "+lib.network.forwarding.renewals}</p>:
  !paused&&<Forwarding persistent={lib.network.persistent} key={lib.network.fingerprint} guest={lib.network.guest} bind={lib.network.bind} apply={router=>save("internet/forward",{router,fingerprint:lib.network?.fingerprint,confirm:true,renew:!!lib.network?.persistent},"Router accepted temporary forwarding. Test from the guest’s network.")}/>)}
- <button onClick={stopDirect}>Stop direct access</button>
- <p>{lib.network.persistent?"The listener stays open until you stop it or the hub exits.":"The listener closes automatically."} Remove any forwarding or firewall rule you added.</p></div>
+ <button onClick={stopDirect}>{lib.network.vpn?"Stop VPN sharing":"Stop direct access"}</button>
+ {lib.network.vpn?<p>Keep both devices on the same VPN. If the route changes, sharing stops. Stop sharing before disconnecting the VPN or switching guests.</p>:
+ <p>{lib.network.persistent?"The listener stays open until you stop it or the hub exits.":"The listener closes automatically."} Remove any forwarding or firewall rule you added.</p>}</div>
  <Devices paused={paused} guests={lib.network.guests.map(g=>g.ip)} key={lib.network.fingerprint+paused} url={lib.network.url} users={lib.users} request={request}/></>}
- {owner&&tab==="Network"&&!lib.network?.guest&&<>
+ {owner&&tab==="Network"&&!tunnel&&!lib.network?.guest&&<>
  <h3>Local network access</h3>
+ {lib.network&&<p>Switching to Private VPN or a temporary link disconnects guests and clears approvals. To switch, stop sharing here and choose a method in Internet.</p>}
  {lib.network?<>{!paused&&<><p>Share this address with members and viewers on the same subnet. The owner signs in on this PC only.</p>
  <code>{lib.network.url}</code><p>Before signing in, compare the certificate’s SHA-256 fingerprint on the other device with the value below. If you cannot verify it, do not continue.</p>
  <code>{lib.network.fingerprint}</code></>}<button onClick={()=>save("network",{ip:null},"Network access stopped")}>Stop sharing</button>
@@ -304,12 +332,12 @@ function Forwarding({persistent,guest,bind,apply}:{persistent:boolean,guest:stri
  </details>
 }
 
-function Guests({list,locked,paused,change}:{list:Guest[],locked:boolean,paused:boolean,change:(action:string,g:Guest)=>void}){
+function Guests({list,locked,paused,vpn,change}:{list:Guest[],locked:boolean,paused:boolean,vpn:boolean,change:(action:string,g:Guest)=>void}){
  const [ip,edit]=useState(""),[viewer,limit]=useState(true);
  const [pending,confirm]=useState<{action:string,guest:Guest}>();
  useEffect(()=>{confirm(undefined);edit("");limit(true)},[JSON.stringify(list)]);
  return <div className="guestList">
-   <h3>Guest networks · {list.length}/8</h3>
+   <h3>{vpn?"Allowed VPN guest":"Guest networks · "+list.length+"/8"}</h3>
    {list.map(g=><div className="guestRow" key={g.ip}>
      <strong>{g.ip}</strong><p>{g.viewer?"Viewer only":"Account permissions"}</p>
      {pending?.guest.ip===g.ip?<><p>Sign out everyone at this address and clear their invitations and browser approvals? {pending.action==="remove"?"You will also need to remove its manual router rule.":g.viewer?"New invitations will use account permissions.":"New invitations will allow viewing only."}</p>
@@ -318,7 +346,7 @@ function Guests({list,locked,paused,change}:{list:Guest[],locked:boolean,paused:
      <div className="group"><button onClick={()=>confirm({action:"permission",guest:{ip:g.ip,viewer:!g.viewer}})}>{g.viewer?"Use account permissions":"Limit to Viewer"}</button>
      {list.length>1&&<button onClick={()=>confirm({action:"remove",guest:g})}>Revoke network</button>}</div>}
    </div>)}
-   {!paused&&(locked?<p>Automatic forwarding supports one address. Stop direct access and restart with manual rules to add more.</p>:list.length<8&&<>
+   {!paused&&!vpn&&(locked?<p>Automatic forwarding supports one address. Stop direct access and restart with manual rules to add more.</p>:list.length<8&&<>
     <p>Use a separate restricted router or firewall rule for each public IP. Adding a guest here changes only Hostia. Everyone sharing that address can reach sign-in.</p>
     <form onSubmit={e=>{e.preventDefault();if(ip.trim())change("add",{ip:ip.trim(),viewer})}}>
      <label>Additional guest IP<input required value={ip} autoComplete="off" onChange={e=>edit(e.target.value.trim())}/></label>

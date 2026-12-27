@@ -4,8 +4,8 @@ use internet::Scope;
 use axum_server::{Handle,tls_rustls::RustlsConfig};
 use sha2::{Digest,Sha256};
 #[derive(Clone,Serialize)]
-pub struct Info {pub paused:bool,pub guests:Vec<internet::Guest>,pub persistent:bool,pub forwarding:Option<pcp::Status>,pub behind_router:bool,pub url:String,pub fingerprint:String,pub pairing:bool,pub guest:Option<IpAddr>,pub bind:IpAddr,pub remaining:Option<u64>}
-pub struct Network {pub interrupt:Arc<tokio::sync::Notify>,pub identity:Option<(Vec<u8>,Vec<u8>)>,pub timer:timeouts::Timer,pub public:IpAddr,pub lease:Option<pcp::Forwarding>,pub scope:Scope,pub announcement:Option<discovery::Announcement>,pub info:Info,pub registry:pairing::Registry,pub cast:cast::Rooms,pub tv:tv_login::Requests,stop:Handle<SocketAddr>}
+pub struct Info {#[serde(skip_serializing_if="Option::is_none")] pub tunnel:Option<&'static str>,pub paused:bool,pub vpn:bool,pub guests:Vec<internet::Guest>,pub persistent:bool,pub forwarding:Option<pcp::Status>,pub behind_router:bool,pub url:String,pub fingerprint:String,pub pairing:bool,pub guest:Option<IpAddr>,pub bind:IpAddr,pub remaining:Option<u64>}
+pub struct Network {pub agent:Option<tunnel_agent::Agent>,pub interrupt:Arc<tokio::sync::Notify>,pub identity:Option<(Vec<u8>,Vec<u8>)>,pub timer:timeouts::Timer,pub public:IpAddr,pub lease:Option<pcp::Forwarding>,pub scope:Scope,pub announcement:Option<discovery::Announcement>,pub info:Info,pub registry:pairing::Registry,pub cast:cast::Rooms,pub tv:tv_login::Requests,pub(super) stop:Handle<SocketAddr>}
 #[derive(Deserialize)]
 pub struct Switch {ip:Option<Ipv4Addr>,pairing:Option<bool>}
 pub fn adapters()->Vec<if_addrs::Ifv4Addr>{
@@ -28,6 +28,10 @@ pub fn shutdown(net:Network)->Option<pcp::Forwarding>{
 pub struct Pause { paused:bool, fingerprint:String }
 
 fn adapter_unchanged(n:&Network)->bool {
+    if n.info.tunnel.is_some(){return n.agent.is_some()}
+    if n.info.vpn {
+        return n.scope.guest().is_some_and(|peer|internet::vpn_route_matches(n.info.bind,peer))
+    }
     #[cfg(test)]
     if n.info.bind.is_loopback(){return true}
     match n.scope {
@@ -87,6 +91,10 @@ async fn start(h:Shared,ip:Ipv4Addr,mask:Ipv4Addr,port:u16,pairing:bool)->Result
     listen(h,ip.into(),ip.into(),Scope::Lan(ip,mask),port,pairing,false).await
 }
 pub async fn listen(h:Shared,ip:IpAddr,public:IpAddr,scope:Scope,port:u16,pairing:bool,viewer:bool)->Result<(),Failure>{
+    if scope.vpn() && (port!=internet::PORT || public!=ip ||
+        !scope.guest().is_some_and(|peer|internet::vpn_route_matches(ip,peer))){
+        return Err((StatusCode::CONFLICT,"The VPN route changed. Check the selected addresses again."))
+    }
     let pairing=pairing||scope.guest().is_some();
     let home=pairing&&matches!(scope,Scope::Lan(..));
     let address=format!("{public}:{port}");
@@ -109,13 +117,13 @@ pub async fn listen(h:Shared,ip:IpAddr,public:IpAddr,scope:Scope,port:u16,pairin
     let listener=std::net::TcpListener::bind((ip,port)).map_err(|_|(StatusCode::CONFLICT,"Cannot bind this address. Check the adapter and port."))?;
     listener.set_nonblocking(true).map_err(|_|INTERNAL)?;
     let host=SocketAddr::new(public,listener.local_addr().map_err(|_|INTERNAL)?.port()).to_string();
-    let info=Info{paused:false,guests:scope.guest().into_iter().map(|ip|internet::Guest{ip,viewer}).collect(),persistent:matches!(scope,Scope::Persistent{..}),forwarding:None,behind_router:ip!=public,url:format!("https://{host}"),fingerprint:fingerprint.clone(),pairing,guest:scope.guest(),bind:ip,remaining:None};
+    let info=Info{tunnel:None,paused:false,vpn:scope.vpn(),guests:scope.guest().into_iter().map(|ip|internet::Guest{ip,viewer}).collect(),persistent:matches!(scope,Scope::Persistent{..}),forwarding:None,behind_router:ip!=public,url:format!("https://{host}"),fingerprint:fingerprint.clone(),pairing,guest:scope.guest(),bind:ip,remaining:None};
     let gate=internet::Gate(Arc::downgrade(&h),fingerprint.clone());
     let app=router(h.clone(),Some((host,gate.clone(),fingerprint.clone())));
     let stop=Handle::new();
     let acceptor=axum_server::tls_rustls::RustlsAcceptor::new(config).acceptor(gate);
     let server=axum_server::from_tcp(listener).map_err(|_|INTERNAL)?.acceptor(acceptor).handle(stop.clone());
-    if matches!(scope,Scope::Direct{..}){
+    if let Scope::Direct{guest,vpn,..}=scope{
         let timer=stop.clone();
         let weak=Arc::downgrade(&h);
         let identity=fingerprint.clone();
@@ -124,6 +132,8 @@ pub async fn listen(h:Shared,ip:IpAddr,public:IpAddr,scope:Scope,port:u16,pairin
                 let live=weak.upgrade().is_some_and(|state|state.network.lock().is_ok_and(|net|
                     net.as_ref().is_some_and(|n|n.info.fingerprint==identity)));
                 if !live {return}
+                // Don't keep a listener or its open connections on a changed route.
+                if vpn && !internet::vpn_route_matches(ip,guest){break}
                 tokio::time::sleep(scope.remaining().min(Duration::from_secs(5))).await;
             }
             timer.shutdown();
@@ -131,7 +141,7 @@ pub async fn listen(h:Shared,ip:IpAddr,public:IpAddr,scope:Scope,port:u16,pairin
     }
     let registry=if home{pairing::Registry::load(&db,&der)?}else{pairing::clear(&db)?;Default::default()};
     timeouts::monitor(&h,fingerprint.clone());
-    *guard=Some(Network{interrupt:Default::default(),timer:timeouts::Timer::new(limit),public,lease:None,scope,announcement:None,info,stop,registry,identity:home.then_some((der,private)),cast:Default::default(),tv:Default::default()});
+    *guard=Some(Network{agent:None,interrupt:Default::default(),timer:timeouts::Timer::new(limit),public,lease:None,scope,announcement:None,info,stop,registry,identity:home.then_some((der,private)),cast:Default::default(),tv:Default::default()});
     let state=h.clone();
     tokio::spawn(async move{
         let _=server.serve(app.into_make_service_with_connect_info::<SocketAddr>()).await;

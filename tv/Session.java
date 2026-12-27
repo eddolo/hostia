@@ -26,6 +26,7 @@ final class Session {
         return gen.generateKey();
     }
     static String seal(Hub h,String user)throws Exception{
+        if(h.tunnel)throw new Hub.Rejected("Temporary links cannot be remembered.");
         Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");
         cipher.init(Cipher.ENCRYPT_MODE,key(true));
         cipher.updateAAD((h.origin+"\n"+h.fingerprint+"\n"+user).getBytes(StandardCharsets.UTF_8));
@@ -33,6 +34,7 @@ final class Session {
         return Base64.encodeToString(cipher.getIV(),Base64.NO_WRAP)+"."+Base64.encodeToString(data,Base64.NO_WRAP);
     }
     static boolean resume(SharedPreferences prefs,Hub h)throws Exception{
+        if(h.tunnel)return false;
         String value=prefs.getString("session",""),user=prefs.getString("user","");
         if(value.isEmpty()||user.isEmpty()||!h.origin.equals(prefs.getString("address",""))||
            !h.fingerprint.equals(prefs.getString("pin","")))return false;
