@@ -1,5 +1,12 @@
 # Release history
 
+## TV 0.9.4 preview · Music playback and library status
+
+- Release Menu in a Music category to focus the search field. The remote finishes the button press before the field opens.
+- Pause while a song loads and it stays paused. Press Play to start the same stream. Play, Pause, Play/Pause, Next and Previous work in Music even with the folder browser, search or queue open.
+- Check Music or More to see whether the linked folder is scanning, offline or missing some files. Returning media keeps its place in the recent video list after a drive disconnects.
+- Install over the existing TV app through More → Updates. The hub stays on 2.0.5.
+
 ## TV 0.9.3 preview · Music library navigation
 
 - A solid mint highlight shows where the remote is. An underline marks the open category. Moving to the tabs or search removes the outline from the last card.

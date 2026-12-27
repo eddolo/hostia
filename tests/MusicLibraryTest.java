@@ -19,6 +19,76 @@ class Hub {
 }
 public class MusicLibraryTest {
     static final String KEY="0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+    static final class ListingHub extends Hub {
+        JSONObject response;
+        int manual,passive,extras;
+        @Override JSONObject get(String path){
+            if(path.equals("cinema/media"))passive++;
+            else if(path.equals("cinema/media?refresh=true"))manual++;
+            else throw new AssertionError(path);
+            if(response==null)throw new IllegalStateException("Access rejected");
+            return response;
+        }
+        @Override String api(String path,JSONObject body){
+            extras++;
+            return super.api(path,body);
+        }
+        void verify(int refresh,int polls,int metadata){
+            if(manual!=refresh||passive!=polls||extras!=metadata)
+                throw new AssertionError("Unexpected refresh/poll/metadata calls "+manual+"/"+passive+"/"+extras);
+            manual=passive=extras=0;
+        }
+    }
+    static void listingStatus(JSONArray items)throws Exception{
+        ListingHub h=new ListingHub();
+        h.response=new JSONObject().put("configured",true).put("online",false)
+            .put("scanning",true).put("items",new JSONArray());
+        Library first=new Library(h);
+        if(!first.scanning||first.offline||first.partial||!first.configured||first.online)
+            throw new AssertionError("A first scan is not an offline folder");
+        h.verify(1,0,0);
+        if(Library.load(h,first)!=null)throw new AssertionError("Repeated scan rebuilt the library");
+        h.verify(0,1,0);
+        h.response.put("online",true).put("items",items).put("partial",true);
+        Library partial=Library.load(h,first);
+        if(!partial.scanning||!partial.partial||partial.offline||partial.songs.size()!=2||partial.all.size()!=2)
+            throw new AssertionError("An active rescan must keep the returned authorized snapshot usable");
+        h.verify(0,1,3);
+        h.response.put("scanning",false);
+        Library scanned=Library.load(h,partial);
+        if(scanned==null||scanned.scanning||!scanned.partial)
+            throw new AssertionError("Scan completion lost when IDs did not change");
+        h.response.put("partial",false);
+        Library complete=Library.load(h,scanned);
+        if(complete==null||complete.partial||!complete.online||complete.offline)
+            throw new AssertionError("Partial status was not cleared");
+        h.verify(0,2,6);
+        if(Library.load(h,complete)!=null)throw new AssertionError("Unchanged listing rebuilt the library");
+        h.verify(0,1,0);
+        // A failed drive and a withdrawn share have different user-facing
+        // meanings. Neither may retain titles, songs or playlist names.
+        h.response.put("online",false);
+        Library unplugged=Library.load(h,complete);
+        if(!unplugged.offline||unplugged.online||!unplugged.all.isEmpty()||!unplugged.songs.isEmpty()
+                ||!unplugged.playlists.isEmpty()||!unplugged.music.keys(2).isEmpty())
+            throw new AssertionError("Offline folder retained old media");
+        h.response.put("configured",false).put("online",true).put("scanning",true).put("partial",true);
+        Library hidden=Library.load(h,unplugged);
+        if(hidden.configured||hidden.online||hidden.offline||hidden.partial||hidden.scanning||
+            !hidden.songs.isEmpty()||!hidden.all.isEmpty()||!hidden.playlistNames.isEmpty()||!"[]".equals(hidden.disk))
+            throw new AssertionError("Unshared status or rows were exposed");
+        h.verify(0,2,0);
+        h.response=new JSONObject().put("items",items);
+        Library legacy=Library.load(h,null);
+        if(legacy.scanning||legacy.offline||legacy.partial||legacy.songs.size()!=2||legacy.all.size()!=2)
+            throw new AssertionError("Legacy items-only listing");
+        h.verify(0,1,3);
+        h.response=null;
+        try{Library.load(h,legacy);throw new AssertionError("Expected access error");}
+        catch(IllegalStateException expected){}
+        h.verify(0,1,0);
+        System.out.println("TV linked music/video initial scan, partial status, offline, revoked access and passive polling passed");
+    }
     static final class PlaybackHub extends Hub{
         final List<String> calls=new ArrayList<>();
         boolean deny,changeUser;
@@ -193,6 +263,7 @@ public class MusicLibraryTest {
         if(order.size()!=2||!order.get(0).name.equals("Wave")||!order.get(1).saved||order.get(1)!=l.songs.get(0))
             throw new AssertionError("Expected saved order, skipping missing files and preserving likes");
         System.out.println("TV playlist identity, order, missing songs, 52-bit IDs and likes passed");
+        listingStatus(media);
         history(l);
         shelves();
         largeLibrary();

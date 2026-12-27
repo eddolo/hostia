@@ -296,14 +296,52 @@ final class Library {
             all.add(film);
         }
     }
+    // Only the authorized media listing describes the linked folder. The hub
+    // intentionally sends the same unconfigured response for an unshared one.
+    private static final class Listing {
+        final boolean configured,online,partial,scanning;
+        final JSONArray items;
+        final String disk;
+        Listing(JSONObject response)throws Exception{
+            JSONArray rows=response.getJSONArray("items");
+            // A legacy hub may supply just the items. Never infer a grant from
+            // a status flag or carry items forward from the previous listing.
+            configured=response.optBoolean("configured",rows.length()>0);
+            online=configured&&response.optBoolean("online",true);
+            scanning=configured&&response.optBoolean("scanning");
+            partial=online&&response.optBoolean("partial");
+            items=online?rows:new JSONArray();
+            disk=items.toString();
+        }
+        boolean matches(Library shown){
+            return shown!=null&&configured==shown.configured&&online==shown.online&&
+                partial==shown.partial&&scanning==shown.scanning&&disk.equals(shown.disk);
+        }
+    }
+    final boolean configured,online,offline,partial,scanning;
     final String disk;
     final MusicIndex music;
+    // A passive poll must never trigger another scan. Even when the item list
+    // is identical, finishing a scan or losing access must update both tabs.
+    static Library load(Hub hub,Library shown)throws Exception{
+        Listing listing=new Listing(hub.get("cinema/media"));
+        return listing.matches(shown)?null:new Library(hub,listing);
+    }
     Library(Hub hub)throws Exception{
-        this(hub,hub.get("cinema/media?refresh=true").getJSONArray("items"));
+        this(hub,new Listing(hub.get("cinema/media?refresh=true")));
     }
     Library(Hub hub,JSONArray items)throws Exception{
-        disk=items.toString();
-        add(items,"disk",null);
+        this(hub,new Listing(new JSONObject().put("configured",true).put("items",items)));
+    }
+    private Library(Hub hub,Listing listing)throws Exception{
+        configured=listing.configured;online=listing.online;partial=listing.partial;scanning=listing.scanning;
+        offline=configured&&!online&&!scanning;
+        disk=listing.disk;
+        if(!online){
+            music=new MusicIndex(songs);
+            return;
+        }
+        add(listing.items,"disk",null);
         HashMap<String,Film> byKey=new HashMap<>();
         for(Film f:all)byKey.put(f.key,f);
         for(Film f:songs)byKey.put(f.key,f);

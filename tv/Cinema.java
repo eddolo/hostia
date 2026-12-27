@@ -558,9 +558,33 @@ public final class Cinema extends Activity {
         if(old!=null&&!old.token.isEmpty())tasks.execute(()->{try{old.api("logout",new JSONObject());}catch(Exception ignored){}});
         connect();
     }
-    private void acceptLibrary(Library next){
+    private String libraryStatus(Library source){
+        if(source==null)return "";
+        if(source.scanning)return "Scanning linked folder";
+        if(source.offline)return "Linked folder offline";
+        if(source.partial)return "Some files skipped";
+        return "";
+    }
+    private String libraryHelp(){
+        if(library.scanning)return "Scanning linked folder. Wait a moment, then choose Refresh.";
+        if(library.offline)return "Linked folder offline. Reconnect the drive on the hub, then choose Refresh.";
+        if(library.partial)return "Some files skipped. Check the linked folder on the hub, then choose Refresh.";
+        return "";
+    }
+    private void replaceLibrary(Library next){
+        String notice=libraryStatus(next);
+        if(!notice.isEmpty()&&!notice.equals(libraryStatus(library)))
+            Toast.makeText(this,notice,Toast.LENGTH_SHORT).show();
+        if(!next.configured){
+            Arrays.fill(shelfTop,0);Arrays.fill(shelfKey,"");Arrays.fill(shelfQuery,"");
+            album=musicQuery=folder=query=seriesFilter=retain=lastFolder=shelfName=homeKey="";
+            likedOnly=returnToShelf=returnToTile=false;albumMode=filter=index=offset=0;
+        }else if(next.online&&!next.scanning&&!next.partial&&!album.isEmpty()&&
+                (albumMode==Library.MusicIndex.PLAYLISTS?!next.playlists.containsKey(album):next.music.group(albumMode,album)==null)){
+            album="";returnToShelf=false;
+        }
         if(library!=null){
-            next.music.restore(library.music);
+            if(next.configured)next.music.restore(library.music);
             int cursor=Library.MusicIndex.reconcile(playlist,at,next.songs);
             if(cursor<0){stopAudio();at=0;musicError="The playing song is no longer available. Choose another song.";}
             else at=cursor;
@@ -568,7 +592,10 @@ public final class Cinema extends Activity {
             covers.evictAll();
         }
         library=next;retries=0;reachability(true);
-        if(!temporary()){
+    }
+    private void acceptLibrary(Library next){
+        replaceLibrary(next);
+        if(!temporary()&&next.online&&!next.scanning&&!next.partial){
             Set<String> known=prefs.getStringSet("knownVideos",null);
             HashSet<String> keys=new HashSet<>();
             ArrayList<String> fresh=new ArrayList<>();
@@ -614,8 +641,7 @@ public final class Cinema extends Activity {
             tasks.execute(()->{
                 Library next=null;boolean reached=false;
                 try{
-                    JSONArray items=source.get("cinema/media").getJSONArray("items");
-                    if(!shown.disk.equals(items.toString()))next=new Library(source,items);
+                    next=Library.load(source,shown);
                     reached=true;
                 }catch(Hub.Rejected denied){
                     if(denied.expired&&!hasSession(source,user,token))return;
@@ -1191,13 +1217,14 @@ public final class Cinema extends Activity {
     private int albumMode;
     private boolean returnToShelf;
     private String audioKey="",musicQuery="",album="";
-    private int audioGeneration,at,offset;
-    private boolean readySong,repeatSong,likedOnly,startSong;
+    private volatile int audioGeneration;
+    private int at,offset;
+    private boolean openingSong,readySong,repeatSong,likedOnly,startSong;
     private final List<Film> playlist=new ArrayList<>();
     private TextView status;
     private String musicError="";
     private void stopAudio(){
-        audioGeneration++;readySong=startSong=false;
+        audioGeneration++;openingSong=readySong=startSong=false;
         if(audioStream!=null){audioStream.close();audioStream=null;}
         if(radio!=null){radio.release();radio=null;}
         if(!audioKey.isEmpty()){
@@ -1223,10 +1250,11 @@ public final class Cinema extends Activity {
     }
     private void tune(int n){
         if(n<0||n>=playlist.size()||paused)return;
-        stopAudio();at=n;startSong=true;musicError="";updateAudio();
+        stopAudio();at=n;openingSong=startSong=true;musicError="";updateAudio();
         int generation=audioGeneration;Hub h=hub;Film track=playlist.get(n);
         tasks.execute(()->{
             try{
+                if(generation!=audioGeneration)return;
                 String k=openKey(h,track);
                 runOnUiThread(()->{
                     if(generation!=audioGeneration){
@@ -1241,7 +1269,7 @@ public final class Cinema extends Activity {
                         radio.setOnErrorListener((m,a,b)->{if(m==radio)musicFail();return true;});
                         radio.setOnPreparedListener(m->{
                             if(m!=radio)return;
-                            readySong=true;m.setVolume(songVolume,songVolume);m.setLooping(repeatSong);
+                            openingSong=false;readySong=true;m.setVolume(songVolume,songVolume);m.setLooping(repeatSong);
                             if(startSong&&!paused&&page!=PLAYER)m.start();
                             updateAudio();
                         });
@@ -1256,9 +1284,37 @@ public final class Cinema extends Activity {
             }catch(Exception e){runOnUiThread(()->{if(generation==audioGeneration)musicFail();});}
         });
     }
-    private void toggleSong(){
-        if(!readySong){if(!playlist.isEmpty())tune(at);return;}
-        if(radio.isPlaying())pauseAudio();else{startSong=true;radio.start();updateAudio();}
+    // While the stream is opening, media keys only change what prepareAsync
+    // should do. Opening a second stream here could undo a pending pause.
+    private boolean songPlaying(){
+        return openingSong?startSong:readySong&&radio.isPlaying();
+    }
+    private void toggleSong(){setSongPlaying(!songPlaying());}
+    private void setSongPlaying(boolean play){
+        if(!play){pauseAudio();return;}
+        if(paused||playlist.isEmpty())return;
+        if(!openingSong&&!readySong){tune(at);return;}
+        startSong=true;
+        if(readySong&&!radio.isPlaying())radio.start();
+        updateAudio();
+    }
+    private boolean musicKey(KeyEvent e){
+        if(playlist.isEmpty()||(page!=MUSIC&&page!=GRID&&page!=DETAIL))return false;
+        int key=e.getKeyCode();
+        if(key!=KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE&&key!=KeyEvent.KEYCODE_MEDIA_PLAY&&
+           key!=KeyEvent.KEYCODE_MEDIA_PAUSE&&key!=KeyEvent.KEYCODE_MEDIA_NEXT&&
+           key!=KeyEvent.KEYCODE_MEDIA_PREVIOUS)return false;
+        if(e.getAction()==KeyEvent.ACTION_DOWN&&e.getRepeatCount()==0){
+            lastInput=SystemClock.elapsedRealtime();
+            switch(key){
+                case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:toggleSong();break;
+                case KeyEvent.KEYCODE_MEDIA_PLAY:setSongPlaying(true);break;
+                case KeyEvent.KEYCODE_MEDIA_PAUSE:setSongPlaying(false);break;
+                case KeyEvent.KEYCODE_MEDIA_NEXT:tune(at+1);break;
+                case KeyEvent.KEYCODE_MEDIA_PREVIOUS:tune(at-1);break;
+            }
+        }
+        return true;
     }
     // Header actions replace the view hierarchy synchronously. Restore the actual
     // tab, including a highlighted neighbour, without posting a delayed focus jump.
@@ -1380,7 +1436,7 @@ public final class Cinema extends Activity {
         String lastKey="";
         int lastPos,lastColumn;
         boolean savingPlaylist;
-        TextView play,elapsed,duration;
+        TextView play,elapsed,duration,playerLabel;
         Timeline progress;
         BaseAdapter queueRows;
         Film displayed;
@@ -1737,6 +1793,7 @@ public final class Cinema extends Activity {
                 d.dismiss();music();
             });
             find.setOnClickListener(v->{
+                if(browserDialog!=d||!d.isShowing()||paused||musicDialog!=null&&musicDialog.isShowing())return;
                 EditText input=new EditText(Cinema.this);input.setSingleLine();input.setHint("Name or path");
                 input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(128)});
                 input.setText(shelfQuery[mode]);input.selectAll();
@@ -1745,12 +1802,14 @@ public final class Cinema extends Activity {
                     public void onTextChanged(CharSequence s,int start,int before,int count){lastInput=SystemClock.elapsedRealtime();}
                     public void afterTextChanged(android.text.Editable s){}
                 });
-                musicDialog=new AlertDialog.Builder(Cinema.this).setTitle("Search "+modes[mode]).setView(input)
+                musicDialog=musicPrompt().setTitle("Search "+modes[mode]).setView(input)
                     .setPositiveButton("Search",(x,y)->{shelfQuery[mode]=input.getText().toString().trim();reload.accept(false);})
                     .setNeutralButton("Clear",(x,y)->{shelfQuery[mode]="";reload.accept(false);})
                     .setNegativeButton("Cancel",null).show();
+                input.requestFocus();
             });
             d.setOnKeyListener((dialog,key,event)->{
+                if(musicKey(event))return true;
                 if(event.getAction()==KeyEvent.ACTION_DOWN){
                     // Dialog keys bypass Activity.onUserInteraction.
                     lastInput=SystemClock.elapsedRealtime();
@@ -1781,7 +1840,9 @@ public final class Cinema extends Activity {
                     }
                 }
                 if(key==KeyEvent.KEYCODE_MENU){
-                    if(event.getAction()==KeyEvent.ACTION_DOWN&&event.getRepeatCount()==0)find.performClick();
+                    // Keep both halves of the remote press in the shelf window.
+                    // The editor must get focus after Menu has been released.
+                    if(event.getAction()==KeyEvent.ACTION_UP&&!event.isCanceled())find.post(find::performClick);
                     return true;
                 }
                 if(key==KeyEvent.KEYCODE_MEDIA_FAST_FORWARD||key==KeyEvent.KEYCODE_MEDIA_REWIND){
@@ -1810,11 +1871,14 @@ public final class Cinema extends Activity {
             playlist.clear();playlist.addAll(list);if(shuffle)Collections.shuffle(playlist);
             cursor=-1;tune(pos);
         }
+        AlertDialog.Builder musicPrompt(){
+            return new AlertDialog.Builder(Cinema.this).setOnKeyListener((d,key,event)->musicKey(event));
+        }
         void searchSongs(){
             EditText q=new EditText(Cinema.this);q.setSingleLine();q.setHint("Song, artist, album, genre or folder");
             q.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(128)});
             q.setText(musicQuery);q.selectAll();
-            musicDialog=new AlertDialog.Builder(Cinema.this).setTitle("Search music").setView(q)
+            musicDialog=musicPrompt().setTitle("Search music").setView(q)
                 .setPositiveButton("Search",(d,p)->{musicQuery=q.getText().toString().trim();music();})
                 .setNeutralButton("Clear",(d,p)->{musicQuery="";music();})
                 .setNegativeButton("Cancel",null).show();
@@ -1833,7 +1897,7 @@ public final class Cinema extends Activity {
                 String key=keys.get(i);
                 names[i+1]=(library.playlists.get(key).contains(t)?"✓  ":"")+library.playlistNames.get(key);
             }
-            musicDialog=new AlertDialog.Builder(Cinema.this).setTitle("Add to playlist")
+            musicDialog=musicPrompt().setTitle("Add to playlist")
                 .setItems(names,(dialog,n)->{
                     if(n>0){
                         String key=keys.get(n-1);
@@ -1842,7 +1906,7 @@ public final class Cinema extends Activity {
                     EditText input=new EditText(Cinema.this);
                     input.setSingleLine();input.setHint("Playlist name");
                     input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(64)});
-                    musicDialog=new AlertDialog.Builder(Cinema.this).setTitle("New playlist").setView(input)
+                    musicDialog=musicPrompt().setTitle("New playlist").setView(input)
                         .setPositiveButton("Create",(d,p)->{
                             String name=input.getText().toString().trim();
                             if(name.isEmpty())notifyMusic("Enter a playlist name.");
@@ -1997,9 +2061,10 @@ public final class Cinema extends Activity {
         void renderSongs(String key,int pos,int column,int y,boolean focus){
             tracks.removeAllViews();actions.clear();entries.clear();songTitles.clear();cursor=-1;
             songScroll.scrollTo(0,0);
-            count.setText(list.size()+(list.size()==1?" track":" tracks"));
+            String notice=libraryStatus(library);
+            count.setText(list.size()+(list.size()==1?" track":" tracks")+(notice.isEmpty()?"":"   ·   "+notice));
             if(list.isEmpty()){
-                TextView empty=label(tracks,library.songs.isEmpty()?"Add songs to Music inside your linked Cinema folder, then refresh.":"No matches. Select All tracks to reset.",16,MUTED,-1,70,false);
+                TextView empty=label(tracks,!notice.isEmpty()?libraryHelp():library.songs.isEmpty()?"Add songs to Music inside your linked Cinema folder, then refresh.":"No matches. Select All tracks to reset.",16,MUTED,-1,70,false);
                 empty.setSingleLine(false);
                 offset=0;lastKey="";
             }else{
@@ -2027,13 +2092,8 @@ public final class Cinema extends Activity {
                 desk.refresh.setFocusableInTouchMode(true);desk.refresh.requestFocus();
             };
             run("Finding songs…",()->new Library(h),l->{
-                l.music.restore(index);
-                for(String k:covers.snapshot().keySet())if(k.startsWith("music/"))covers.remove(k);
-                int current=Library.MusicIndex.reconcile(playlist,at,l.songs);
-                if(current<0){
-                    stopAudio();at=0;musicError="The playing song is no longer available. Choose another song.";
-                }else at=current;
-                library=l;restore.run();
+                replaceLibrary(l);
+                restore.run();
             },restore);
         }
         void build(){
@@ -2086,7 +2146,7 @@ public final class Cinema extends Activity {
             songScroll=(ScrollView)tracks.getParent();
             gap(body,10);
             LinearLayout side=group(body,true,348,-1,0);side.setBackground(box(surface));pad(side,18,8);
-            label(side,"Now playing",19,TEXT,-1,44,true);
+            playerLabel=label(side,"Now playing",19,TEXT,-1,44,true);
             now=group(side,true,-1,-2,0);now.setGravity(Gravity.CENTER_HORIZONTAL);
             playerControls(side);
             songScroll.setOnScrollChangeListener((v,x,y,oldX,oldY)->place.y=y);
@@ -2169,7 +2229,7 @@ public final class Cinema extends Activity {
                     return row.bind(getItem(i),i);
                 }
             };
-            AlertDialog dialog=new AlertDialog.Builder(Cinema.this).setTitle("Play queue")
+            AlertDialog dialog=musicPrompt().setTitle("Play queue")
                 .setAdapter(queueRows,(d,n)->tune(n))
                 .setNegativeButton("Close",null).show();
             musicDialog=dialog;
@@ -2244,7 +2304,9 @@ public final class Cinema extends Activity {
         String time(int ms){return String.format(Locale.ROOT,"%d:%02d",ms/60000,ms/1000%60);}
         void refreshPlayer(){
             Film t=playlist.isEmpty()?null:playlist.get(at);
-            boolean playing=readySong&&radio.isPlaying();
+            boolean playing=songPlaying();
+            String banner=openingSong?(playing?"Loading…":"Paused · Loading…"):readySong&&!playing?"Paused":"Now playing";
+            if(!banner.contentEquals(playerLabel.getText()))playerLabel.setText(banner);
             String symbol=playing?"Ⅱ":"▶";
             if(!symbol.contentEquals(play.getText())){
                 play.setText(symbol);play.setContentDescription(playing?"Pause":"Play");
@@ -2344,6 +2406,7 @@ private Showcase lounge;
     private void more(){
         secondaryPage("More");
         line("Hostia TV "+installedVersion()+"    ·    "+username,14,MINT);
+        if(!libraryStatus(library).isEmpty())line(libraryHelp(),15,TEXT);
         LinearLayout r=row();
         contentEntry=button(r,"All videos",()->filter(4));
         if(!openingTab)contentEntry.requestFocus();
@@ -2834,7 +2897,7 @@ private Showcase lounge;
         if(!list.isEmpty())spotlight(section+"   ·   "+list.size());
         else line(section,16,MUTED);
         if(list.isEmpty()){
-            line(library.all.isEmpty()?"No videos yet. Ask the owner to share videos with this account.":"Nothing here yet. Choose All videos to browse.",18,TEXT);
+            line(library.all.isEmpty()&&!libraryStatus(library).isEmpty()?libraryHelp():library.all.isEmpty()?"No videos yet. Ask the owner to share videos with this account.":"Nothing here yet. Choose All videos to browse.",18,TEXT);
             all.requestFocus();return;
         }
         if(!retain.isEmpty()){
@@ -3786,13 +3849,7 @@ private Showcase lounge;
         if(mirrorKey(e))return true;
         if(menu!=null)return super.dispatchKeyEvent(e);
         int key=e.getKeyCode();
-        if((page==MUSIC||page==GRID||page==DETAIL)&&!playlist.isEmpty()&&
-            (key==KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE||key==KeyEvent.KEYCODE_MEDIA_NEXT||key==KeyEvent.KEYCODE_MEDIA_PREVIOUS)){
-            if(e.getAction()==KeyEvent.ACTION_DOWN&&e.getRepeatCount()==0){
-                if(key==KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)toggleSong();else tune(at+(key==KeyEvent.KEYCODE_MEDIA_NEXT?1:-1));
-            }
-            return true;
-        }
+        if(musicKey(e))return true;
         if(player!=null&&(key==KeyEvent.KEYCODE_DPAD_DOWN||key==KeyEvent.KEYCODE_MEDIA_NEXT||key==KeyEvent.KEYCODE_MEDIA_PREVIOUS)){
             if(e.getAction()==KeyEvent.ACTION_DOWN&&e.getRepeatCount()==0){
                 player.endScan(true);

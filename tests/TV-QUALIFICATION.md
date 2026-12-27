@@ -5,6 +5,21 @@ two disposable Viewer accounts with different libraries. Use the supplied remote
 Record the APK hash, hub version, device model, OS build, date, network and any
 failures. Remove credentials, addresses, pairing codes and personal data from evidence.
 
+## 0.9.4 preview
+
+TV code 31, SHA-256
+`59f2972a29447e7b8f27512ae5e2a20751865e9d7a4f13e474c8d6e598ed818a`. Hub 2.0.5.
+
+All the runs below used synthetic media and disposable accounts on an Android 9 emulator. Physical results are recorded separately in the matrix at the end.
+
+- On the first signed 0.9.4 build, `tests/tv_upgrade.py --short` upgraded from 0.9.3, retained the trusted viewer through cold start and played a three-minute synthetic movie without seeking. It recorded 12 advancing checkpoints. The last was at 170.1 seconds and the final timed subtitle appeared at 170 seconds. At 181 seconds the TV had returned to Details with Play, a three-minute duration and no remaining saved position.
+- The first 0.9.4 build exposed lost input focus when opening Search from the album grid with Menu. The revised build lets the remote release Menu before opening the field and explicitly requests focus.
+- With `HOSTIA_TV_LARGE_MUSIC=1`, the revised build loaded 4,096 synthetic tracks in 512 albums. Menu gave the search field focus without a tap. The test opened an untagged album, found a long title, selected the right artist out of two identically titled albums, checked the saved Like against the hub, then verified Refresh picked up another session’s change and Back restored the same selection.
+- With `HOSTIA_TV_MUSIC_TRANSPORT=1`, pausing a delayed open left the track at 0:00 with only one stream request. Repeated explicit Play and Pause held their intended states. Play, Pause, Play/Pause, Next and Previous worked with Folders open, and the test verified the current song, elapsed time and stream counts after each action.
+- With `HOSTIA_TV_DRIVE=1`, a deep directory triggered the partial scan notice while the same titles remained visible. Temporarily renaming the disposable media root hid its unavailable tracks. Reconnecting it and choosing Refresh restored the album and left focus on Refresh.
+- Java checks covered 4,096 songs in 512 albums, permission withdrawal, status changes with identical items, subtitle association and timing, read-ahead, seeking, Cast timing and input, and temporary links. The Cast reference clip passed all 15 marker checks. This checks the source file only.
+- Dashboard Help, disconnected Help, the offline guide and website passed 30 checks across five viewport sizes.
+
 ## 0.9.3 preview
 
 Signed TV code 30, SHA-256
@@ -13,6 +28,8 @@ Signed TV code 30, SHA-256
 - On the Android 9 emulator, a filter with one artist kept focus on that result. Up highlighted the active category, Left and Right moved between tabs and OK kept focus on the newly opened tab. Search stayed accessible with no results. Close, reopening the filtered folder and Back from its songs retained the filter.
 - Reproduce with `HOSTIA_TV_SHELF=1` and `HOSTIA_TV_SHELF_SHOTS` set to a new folder outside the checkout when running `tests/tv_emulator.py`. On a 16:9 emulator run `python tests/tv_music_focus.py FOLDER` with Pillow. All seven captures passed. A previous test build reported correct focus to Android while the card had no visible border. The screenshot test rejected that build.
 - Run the same emulator test with only `HOSTIA_TV_DEEP_SHELF=1` enabled for the 26-folder case. Holding Up stopped at the tabs. Two ten-item jumps and Down reached the final folder. Back restored it, and switching away and back opened the same track on OK.
+- The signed app played a 90-minute synthetic movie from start to finish in 5,402.4 seconds on API 28. The test saw 345 distinct checkpoints, the last at 5,262.8 seconds, the final subtitle cue at 5,390 seconds and an empty Continue watching at the end. The remembered viewer remained signed in.
+- More → Updates also installed the public APK over 0.9.2 on a fresh emulator after cancelling the permission prompt and the installer once each. The installed bytes matched the published hash. The changed motion preview setting and remembered viewer survived.
 - The signed 0.9.2 → 0.9.3 upgrade retained the same remembered viewer across a cold start. A new private playlist loaded without signing in again. The 2,049-video stress test passed navigation, second-profile isolation and return to the original library.
 - The same signed app passed the two-viewer party run, including lobby film selection, an incoming message while typing, reactions, companion QR display, playback and return to chat, code-only join from a different movie, cancellation during preparation and removing a saved position from Details.
 - With `HOSTIA_TV_RECOVERY=1` the emulator passed sleep and wake, interrupted forwarding and reconnection, profile and tab focus, playlist refresh, likes, transport, captioned portrait MP4, direct and timeline seeking, removal from Home, compatible AVI and revocation while browsing Music.

@@ -4,6 +4,10 @@ Requires adb and FFmpeg on PATH. Uses only synthetic test media and an in-memory
 HOSTIA_TV_SHELF=1 selects the Music shelf regression only. Optionally set
 HOSTIA_TV_SHELF_SHOTS to a new output directory outside the checkout.
 Use HOSTIA_TV_DEEP_SHELF=1 alone for held Up, +10 jumps and folder restoration.
+Use HOSTIA_TV_LARGE_MUSIC=1 alone to test the full 4,096-file library.
+Use HOSTIA_TV_DRIVE=1 alone for a partial index and a temporarily missing linked folder.
+Use HOSTIA_TV_MUSIC_TRANSPORT=1 alone to test delayed song playback and media keys.
+Use HOSTIA_TV_PAIRING=1 alone for rejection, fresh approval and manual sign-in.
 """
 import hashlib, http.client, json, os, re, subprocess as sp, sys, tempfile, time
 from pathlib import Path
@@ -15,8 +19,19 @@ port=int(port)
 flags=getattr(sp,'CREATE_NO_WINDOW',0)
 shelf_only=os.getenv('HOSTIA_TV_SHELF')=='1'
 deep_shelf_only=os.getenv('HOSTIA_TV_DEEP_SHELF')=='1'
-if shelf_only and deep_shelf_only:
-    raise SystemExit('Choose only one Music shelf test at a time.')
+large_music_only=os.getenv('HOSTIA_TV_LARGE_MUSIC')=='1'
+drive_only=os.getenv("HOSTIA_TV_DRIVE")=="1"
+transport_only=os.getenv('HOSTIA_TV_MUSIC_TRANSPORT')=='1'
+pairing_only=os.getenv('HOSTIA_TV_PAIRING')=='1'
+if sum([shelf_only,deep_shelf_only,large_music_only,pairing_only,transport_only,drive_only,
+        bool(os.getenv('HOSTIA_TV_PARTY')),bool(os.getenv('HOSTIA_TV_RECOVERY'))])>1:
+    raise SystemExit('Choose only one TV test mode at a time.')
+if large_music_only:
+    import tv_large_music
+if transport_only:
+    import tv_music_transport
+if pairing_only:
+    import tv_pairing
 def adb(*args):
     return sp.check_output(['adb','-s',serial,*args],timeout=20,creationflags=flags).decode().strip()
 def ui():
@@ -59,6 +74,53 @@ def api(path,data=None,token=''):
         return json.loads(r.read() or b'null')
     finally:
         c.close()
+
+def check_drive(reader):
+    # Work only on our new temporary directory. A 13th level triggers the
+    # hub's partial flag without changing the list of playable titles.
+    assert library == Path(tmp).resolve()/'media'
+    extra = library.joinpath(*(['deeper']*13))
+    extra.mkdir(parents=True)
+    def rescan(online,partial):
+        end=time.monotonic()+20
+        while time.monotonic()<end:
+            state=api('cinema/media?refresh=true',token=reader)
+            if not state['scanning'] and state['online']==online and state['partial']==partial:
+                return
+            time.sleep(.5)
+        raise AssertionError('Drive status did not settle')
+    rescan(True,True)
+    # Wait for the passive Cinema poll. Do not press Refresh here.
+    time.sleep(7)
+    tap('More')
+    expect('Some files skipped. Check the linked folder on the hub, then choose Refresh.')
+    tap('Music')
+    expect('2 tracks   ·   Some files skipped')
+    expect('First')
+    extra.rmdir()
+    rescan(True,False)
+    tap('Refresh')
+    expect('2 tracks')
+    tap('Albums')
+    key(21)  # Leave touch mode on the first album.
+    expect('Journey')
+    key(23)
+    expect('First')
+    parked=library.with_name('unplugged')
+    library.rename(parked)
+    try:
+        rescan(False,False)
+        tap('Refresh')
+        tree,_=expect('Linked folder offline. Reconnect the drive on the hub, then choose Refresh.')
+        assert not any(n.get('text') in ('First','Second') for n in tree.iter('node'))
+    finally:
+        parked.rename(library)
+    rescan(True,False)
+    tap('Refresh')
+    expect('Journey')
+    expect('First')
+    assert expect('Refresh')[1].get('focused')=='true'
+    print('PASS partial scan, offline linked drive, album and focus restored after reconnect',flush=True)
 
 def check_recovery(owner):
     # Only disconnect the disposable emulator's forwarding rule. Never touch
@@ -459,7 +521,7 @@ def test():
     info=api('library',token=owner)['network']
     reader=api('login',dict(user='reader',password='dummy-test-pass'))['token']
     # Browser readiness can precede the first asynchronous media scan.
-    deadline=time.monotonic()+30
+    deadline=time.monotonic()+(120 if large_music_only else 30)
     while True:
         media=api('cinema/media',token=reader)
         if media['online'] and not media['scanning'] and media['items']:break
@@ -467,7 +529,9 @@ def test():
         time.sleep(.25)
     items=media['items']
     songs=sorted((f for f in items if f['name'].endswith('.mp3')),key=lambda f:f['name'])
-    if deep_shelf_only:
+    if large_music_only:
+        assert len(songs)==4096 and not media['partial'], 'full library was truncated'
+    elif deep_shelf_only:
         assert len(songs)==26 and len({s['folder'] for s in songs})==26
     else:
         assert len(songs)==2
@@ -483,6 +547,9 @@ def test():
     text=''.join(n.get('text','') for n in tree.iter('node'))
     assert all(info['fingerprint'][i:i+23] in text for i in range(0,96,24))
     tap('Fingerprints match')
+    if pairing_only:
+        tv_pairing.check_pairing(owner,api,adb,ui,expect,tap,key)
+        return
     tap('Request access')
     tree,_=expect('Approve on the owner dashboard')
     digits=next(n.get('text') for n in tree.iter('node') if re.fullmatch(r'\d{3} \d{3}',n.get('text','')))
@@ -491,6 +558,15 @@ def test():
     api('tv/requests',dict(**req,action='approve',user='reader',hour=False),owner)
     expect('Music')
     print('Verified fingerprint, matching request and approval to Home in %.1fs'%(time.monotonic()-start),flush=True)
+    if drive_only:
+        check_drive(reader)
+        return
+    if transport_only:
+        tv_music_transport.check(library,adb,ui,expect,tap,key)
+        return
+    if large_music_only:
+        tv_large_music.check(songs,reader,adb,ui,expect,tap,key,api)
+        return
     if deep_shelf_only:
         check_deep_shelf()
         return
@@ -716,35 +792,40 @@ with tempfile.TemporaryDirectory() as tmp:
     album.mkdir(parents=True)
     def ff(*args):
         sp.run(['ffmpeg','-v','error','-n','-nostdin',*args],cwd=library,check=True,creationflags=flags)
-    ff('-f','lavfi','-i','testsrc2=size=180x320:rate=15:duration=120','-c:v','libx264','-preset','ultrafast','Alpine.mp4')
-    if os.getenv('HOSTIA_TV_PARTY'):
-        ff('-f','lavfi','-i','testsrc2=size=960x540:rate=24:duration=5','-c:v','mpeg4','sample.avi')
-        ff('-stream_loop','119','-i','sample.avi','-c','copy','Harbour.avi')
-        (library/'sample.avi').unlink()
+    if large_music_only:
+        tv_large_music.prepare(library,ff)
     else:
-        ff('-f','lavfi','-i','testsrc2=size=320x180:rate=15:duration=120','-c:v','mpeg4','Harbour.avi')
-    (library/'Alpine.en.srt').write_text('1\n00:00:00,000 --> 00:01:59,000\nPortrait sample cue\n')
-    if deep_shelf_only:
-        sample=library.parent/'silent.mp3'
-        ff('-f','lavfi','-i','anullsrc=r=44100:cl=stereo','-t','5','-metadata','artist=North',
-           '-metadata','album=Journey','-metadata','genre=Jazz','-c:a','libmp3lame',str(sample))
-        data=sample.read_bytes()
-        for i in range(26):
-            folder=library/'Music'/f'Room {i:02}'
-            folder.mkdir()
-            (folder/f'Track {i:02}.mp3').write_bytes(data)
-    else:
-        for name in ['First','Second']:
-            if shelf_only and name=='Second':
-                (library/'Music'/'Summer').mkdir()
-                ff('-f','lavfi','-i','anullsrc=r=44100:cl=stereo','-t','20','-metadata','artist=Summer',
-                   '-metadata','album=Sunroom','-metadata','genre=Rock','-c:a','libmp3lame','Music/Summer/Second.mp3')
-                continue
-            ff('-f','lavfi','-i','anullsrc=r=44100:cl=stereo','-t','180','-metadata','artist=North',
-               '-metadata','album=Journey','-metadata','genre=Jazz','-c:a','libmp3lame','Music/Records/'+name+'.mp3')
+        ff('-f','lavfi','-i','testsrc2=size=180x320:rate=15:duration=120','-c:v','libx264','-preset','ultrafast','Alpine.mp4')
+        if os.getenv('HOSTIA_TV_PARTY'):
+            ff('-f','lavfi','-i','testsrc2=size=960x540:rate=24:duration=5','-c:v','mpeg4','sample.avi')
+            ff('-stream_loop','119','-i','sample.avi','-c','copy','Harbour.avi')
+            (library/'sample.avi').unlink()
+        else:
+            ff('-f','lavfi','-i','testsrc2=size=320x180:rate=15:duration=120','-c:v','mpeg4','Harbour.avi')
+        (library/'Alpine.en.srt').write_text('1\n00:00:00,000 --> 00:01:59,000\nPortrait sample cue\n')
+        if deep_shelf_only:
+            sample=library.parent/'silent.mp3'
+            ff('-f','lavfi','-i','anullsrc=r=44100:cl=stereo','-t','5','-metadata','artist=North',
+               '-metadata','album=Journey','-metadata','genre=Jazz','-c:a','libmp3lame',str(sample))
+            data=sample.read_bytes()
+            for i in range(26):
+                folder=library/'Music'/f'Room {i:02}'
+                folder.mkdir()
+                (folder/f'Track {i:02}.mp3').write_bytes(data)
+        else:
+            for name in ['First','Second']:
+                if shelf_only and name=='Second':
+                    (library/'Music'/'Summer').mkdir()
+                    ff('-f','lavfi','-i','anullsrc=r=44100:cl=stereo','-t','20','-metadata','artist=Summer',
+                       '-metadata','album=Sunroom','-metadata','genre=Rock','-c:a','libmp3lame','Music/Summer/Second.mp3')
+                    continue
+                ff('-f','lavfi','-i','anullsrc=r=44100:cl=stereo','-t','180','-metadata','artist=North',
+                   '-metadata','album=Journey','-metadata','genre=Jazz','-c:a','libmp3lame','Music/Records/'+name+'.mp3')
     env={k:v for k,v in os.environ.items() if not k.startswith('HOSTIA_')}
     env.update(HOSTIA_TEST_TV='1',HOSTIA_TEST_TV_STORE=str(library.parent/'store'),HOSTIA_MEDIA_DIR=str(library),
                HOSTIA_MEDIA_GUEST='reader',LOCALAPPDATA=tmp,XDG_DATA_HOME=tmp)
+    if transport_only:
+        tv_music_transport.enable(library,env)
     hub=sp.Popen([exe,'--ignored','network::browser_fixture','--nocapture'],env=env,stdout=sp.PIPE,creationflags=flags)
     try:
         assert any(b'Browser test ready' in line for line in hub.stdout)
