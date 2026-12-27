@@ -200,6 +200,27 @@ pub struct Check {
 pub async fn check(State(h): State<Shared>, headers: HeaderMap, Json(req): Json<Check>)
     -> Result<Json<vault::Inspection>, Failure>
 {
+    Ok(Json(process_copy(h, headers, req, None).await?.inspection))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Restore { name:String, second:bool, keep:bool }
+
+#[derive(Serialize)]
+pub struct Recovery { inspection:vault::Inspection, folder:Option<String> }
+
+pub async fn restore(State(h):State<Shared>, headers:HeaderMap, Json(req):Json<Restore>)
+    -> Result<Json<Recovery>, Failure>
+{
+    if cfg!(target_os="android") && req.keep { return Err(FORBIDDEN); }
+    let copy=Check{name:req.name,second:req.second};
+    Ok(Json(process_copy(h,headers,copy,Some(req.keep)).await?))
+}
+
+async fn process_copy(h:Shared, headers:HeaderMap, req:Check, restore:Option<bool>)
+    -> Result<Recovery,Failure>
+{
     owner(&h, &headers)?;
     let dir = root(&h)?;
     let key = h.key.clone();
@@ -221,14 +242,20 @@ pub async fn check(State(h): State<Shared>, headers: HeaderMap, Json(req): Json<
             mirror_dir().filter(|p| p.is_absolute() && key.is_some()
                 && fs::symlink_metadata(p).is_ok_and(|m| m.is_dir())
                 && p.canonicalize().ok() != dir.canonicalize().ok()).ok_or(unavailable)?
-        } else { dir };
+        } else { dir.clone() };
         let path = base.join(entry.name);
         if !fs::symlink_metadata(&path).is_ok_and(|m| m.is_file()) { return Err(unavailable); }
-        vault::inspect(&path, key.as_ref()).map_err(|_| (StatusCode::UNPROCESSABLE_ENTITY,
-            "Could not verify this copy. Check the drive, file and original passphrase. Keep other backups."))
+        let inspection=vault::inspect(&path, key.as_ref()).map_err(|_| (StatusCode::UNPROCESSABLE_ENTITY,
+            "Could not verify this copy. Check the drive, file and original passphrase. Keep other backups."))?;
+        let Some(keep)=restore else{return Ok(Recovery{inspection,folder:None})};
+        if vault::protected(&path).map_err(|_|FAILED)?!=key.is_some(){
+            return Err((StatusCode::CONFLICT,"Use offline restore for a copy with different storage protection."))
+        }
+        let (inspection,folder)=vault::restore_separate(&path,&dir,key.as_ref(),keep)?;
+        Ok(Recovery{inspection,folder})
     }).await.map_err(|_| INTERNAL)??;
     owner(&h, &headers)?;
-    Ok(Json(report))
+    Ok(report)
 }
 
 pub async fn create(State(h):State<Shared>,headers:HeaderMap)->Result<StatusCode,Failure>{

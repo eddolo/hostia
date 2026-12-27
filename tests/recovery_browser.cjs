@@ -22,6 +22,11 @@ const hub=spawn(path.join(folder,'hostia-hub.exe'),[],{env,windowsHide:true});
   const btn=name=>p.getByRole('button',{name,exact:true});
   const fill=(name,value)=>p.locator('input[name='+name+']').fill(value);
   const fits=async()=>assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Horizontal overflow');
+  async function bothWidths(){
+   await fits();
+   await p.setViewportSize({width:365,height:810});await fits();
+   await p.setViewportSize({width:1100,height:820});
+  }
   async function help(standalone=false){
    if(!standalone){await p.locator('.manual input').waitFor({state:'attached'});await p.keyboard.press('F1')}
    const guide=p.locator('.manual');
@@ -50,6 +55,7 @@ const hub=spawn(path.join(folder,'hostia-hub.exe'),[],{env,windowsHide:true});
   await btn('Create hub').click();
   await btn('Set up TV').click();
   await p.getByText('Choose a Viewer for the TV',{exact:true}).waitFor();
+  await bothWidths();
   assert.equal(await btn('Continue to sharing').isEnabled(),false);
   assert.equal(await p.locator('select[name=role] option').count(),1);
   await btn('Home').click();
@@ -61,13 +67,20 @@ const hub=spawn(path.join(folder,'hostia-hub.exe'),[],{env,windowsHide:true});
   await p.locator('#hub-check[open] summary').first().waitFor();
   await p.keyboard.press('Escape');
   await btn('Backups').click();
-  await p.getByLabel('Interval',{exact:true}).selectOption('6');
-  await p.getByLabel('Automatic copies to keep',{exact:true}).selectOption('7');
+  await p.getByRole('combobox',{name:'Interval',exact:true}).selectOption('6');
+  await p.getByRole('combobox',{name:'Automatic copies to keep',exact:true}).selectOption('7');
   await btn('Enable schedule').click();
   await p.getByText(/Every 6 hours · Keep 7 copies/).waitFor();
   await btn('Pause schedule').click();
   await btn('Enable schedule').waitFor();
-  await fits();
+  await btn('Check local copy').click();
+  await btn('Test restore').click();
+  await p.getByText(/Test restore passed/).waitFor();
+  await btn('Check local copy').click();
+  await btn('Restore to new folder').click();
+  await p.getByText(/Recovered hub.sqlite3 in/).waitFor();
+  await bothWidths();
+  console.log('TV setup, backup scheduling, trial restore and separate recovery passed with layout checks at 1100 and 365 px');
   await btn('People').click();
   await fill('user','guest');await fill('password',first);await btn('Add user').click();
   const card=p.locator('.passwordCard');

@@ -58,6 +58,10 @@ fn upgrade_and_restore(){
             assert_eq!((report.users, report.files, report.documents), (1, 1, Some(0)));
             assert_eq!(fs::read(&p).unwrap(), bytes);
             if checked == 0 {
+                assert!(restore_separate(&p,&backups,Some(&wrong),false).is_err());
+                let (recovered,output)=restore_separate(&p,&backups,Some(&key),false).unwrap();
+                assert!(recovered.encrypted && output.is_none());
+                assert_eq!(fs::read(&p).unwrap(),bytes);
                 let clean = dir.join("clean");
                 fs::create_dir(&clean).unwrap();
                 let live = clean.join("hub.sqlite3");

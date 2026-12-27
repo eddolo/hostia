@@ -6,10 +6,27 @@ export function Backups({url,auth,platform}:{platform:string,url:string,auth:()=
  const windows=platform==="windows",android=platform==="android",mac=platform==="macos";
  const [data,set]=useState<Summary>(),[busy,wait]=useState(false),[error,fail]=useState("");
  const [check,setCheck]=useState<{name:string,second:boolean,message:string,failed?:boolean}>();
+ const [recovery,choose]=useState<{name:string,second:boolean}>();
+ async function restore(keep:boolean){
+   if(!recovery||busy||data?.running)return;
+   const {name,second}=recovery;
+   wait(true);choose(undefined);
+   setCheck({name,second,message:"Restoring into a separate folder…"});
+   try{
+     const r=await fetch(url+"/api/backups/restore",{method:"POST",headers:{...auth(),"Content-Type":"application/json"},
+       body:JSON.stringify({name,second,keep})});
+     if(!r.ok)throw Error(await r.text());
+     const {inspection,folder}=await r.json();
+     setCheck({name,second,message:(folder?"Recovered hub.sqlite3 in "+folder+". Keep this folder private. See Help → Restore before using it.":"Test restore passed. The temporary database was removed.")+
+       " Running hub unchanged. "+(inspection.encrypted?"Encrypted":"Unencrypted")+" · Shared files "+inspection.files+" · Drive files "+inspection.documents});
+   }catch(e){
+     setCheck({name,second,failed:true,message:e instanceof Error?e.message:"Connection interrupted. Check Backups for a Recovered folder before retrying."});
+   }finally{wait(false)}
+ }
  async function verify(name:string,second:boolean){
    if(busy||data?.running)return;
    wait(true);
-   setCheck({name,second,message:"Checking file integrity…"});
+   choose(undefined);setCheck({name,second,message:"Checking file integrity…"});
    try{
      const r=await fetch(url+"/api/backups/check",{
        method:"POST",headers:{...auth(),"Content-Type":"application/json"},
@@ -19,7 +36,8 @@ export function Backups({url,auth,platform}:{platform:string,url:string,auth:()=
      const drive=result.documents===null?"":" · Drive files "+result.documents;
      setCheck({name,second,message:"Integrity check passed. "+(result.encrypted?"Encrypted":"Unencrypted")+
        " · Owner present · Other accounts "+result.users+" · Shared files "+result.files+drive+
-       ". Nothing was restored. Test recovery separately."});
+       ". Nothing was restored."});
+     if(result.encrypted===data?.protected)choose({name,second});
    }catch(e){
      setCheck({name,second,failed:true,message:e instanceof Error?e.message:"Check your connection and try again."});
    }finally{wait(false)}
@@ -66,7 +84,16 @@ export function Backups({url,auth,platform}:{platform:string,url:string,auth:()=
  <button disabled={busy||data.running} onClick={()=>verify(b.name,false)}>Check local copy</button>
  {data.mirror&&data.protected&&b.protected&&<button disabled={busy||data.running} onClick={()=>verify(b.name,true)}>Check second copy</button>}
  </div>
- {check?.name===b.name&&<p className="copyResult" role={check.failed?"alert":"status"}><strong>{check.second?"Second copy":"Local copy"}</strong>{check.message}</p>}
+ {recovery?.name===b.name&&<div className="protection">
+  <h3>Restore {recovery.second?"second":"local"} copy separately</h3>
+  <p>Allow space for another database. A test removes its temporary copy after checking it. Your live hub and the backup stay in place.</p>
+  {!android&&<p>Restore to new folder keeps a private copy under Backups, including old accounts and messages. Saved device access and the owner recovery kit are removed. No automatic switch or cleanup.</p>}
+  <div className="copyActions">
+   <button disabled={busy||data.running} onClick={()=>restore(false)}>Test restore</button>
+   {!android&&<button disabled={busy||data.running} onClick={()=>restore(true)}>Restore to new folder</button>}
+  </div>
+ </div>}
+ {check?.name===b.name&&<p className="copyResult" role={check.failed?"alert":"status"}><strong>{check.second?"Second copy":"Local copy"}</strong> {check.message}</p>}
  </section>)}
  </>}
  </div>

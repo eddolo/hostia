@@ -110,10 +110,28 @@ with tempfile.TemporaryDirectory() as tmp:
         request("backups/check",dict(check,second=True),t,404)
         report=request("backups/check",check,t)
         assert report==dict(encrypted=False,users=2,files=1,documents=0),report
+        restore_request=dict(check,keep=False)
+        request("backups/restore",restore_request,m,403)
+        request("backups/restore",dict(restore_request,name="../hub.sqlite3"),t,404)
+        request("backups/restore",dict(restore_request,second=True),t,404)
+        request("backups/restore",dict(restore_request,folder="other"),t,422)
+        rehearsal=request("backups/restore",restore_request,t)
+        assert rehearsal==dict(inspection=report,folder=None)
+        assert not list(original.parent.glob("Recovered-*"))
+        kept=request("backups/restore",dict(restore_request,keep=True),t)
+        recovered=Path(kept["folder"])
+        assert recovered.parent==original.parent and kept["inspection"]==report
+        assert [p.name for p in recovered.iterdir()]==["hub.sqlite3"]
+        with closing(sqlite3.connect(recovered/"hub.sqlite3")) as db:
+            for table in ("local_devices","home_viewers","owner_recovery"):
+                assert db.execute("SELECT count(*) FROM "+table).fetchone()==(0,)
+            assert db.execute("PRAGMA integrity_check").fetchone()==("ok",)
         assert original.read_bytes()==saved_bytes
         broken=original.with_name("manual-1-0000000000000001.sqlite3")
         broken.write_bytes(saved_bytes[:128])
         request("backups/check",dict(check,name=broken.name),t,422)
+        request("backups/restore",dict(restore_request,name=broken.name,keep=True),t,422)
+        assert list(original.parent.glob("Recovered-*"))==[recovered]
         assert broken.read_bytes()==saved_bytes[:128]
         broken.write_bytes(saved_bytes)
         with closing(sqlite3.connect(broken)) as db:

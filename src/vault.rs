@@ -61,6 +61,57 @@ fn install_phone_backup(staged: &Path, file: &Path, key: &Key) -> ResultBox<()> 
     install_backup(staged, file, Some(key), true)
 }
 
+// Restore only to a fresh child of the hub's own backup directory.
+// The request never supplies a destination or a database to overwrite.
+pub(crate) fn restore_separate(source:&Path,root:&Path,key:Option<&Key>,keep:bool)
+    -> Result<(Inspection,Option<String>),Failure>
+{
+    let failed=(StatusCode::UNPROCESSABLE_ENTITY,"Could not restore a separate copy. Check free space, file integrity and permissions. The running hub was not replaced.");
+    if !fs::symlink_metadata(root).is_ok_and(|m|m.is_dir()) {return Err(failed)}
+    for suffix in ["-wal","-shm","-journal"] {
+        let mut side=source.as_os_str().to_owned();
+        side.push(suffix);
+        if Path::new(&side).try_exists().map_err(|_|failed)? {return Err(failed)}
+    }
+    let dir=root.join(format!("Recovered-{}",pairing::random(12)));
+    let builder=fs::DirBuilder::new();
+    #[cfg(unix)]
+    let mut builder=builder;
+    #[cfg(unix)] {
+        use std::os::unix::fs::DirBuilderExt;
+        builder.mode(0o700);
+    }
+    builder.create(&dir).map_err(|_|failed)?;
+    let staged=dir.join("restore-backup.part");
+    let file=dir.join("hub.sqlite3");
+    let result=(|| -> ResultBox<Inspection>{
+        let mut input=fs::File::open(source)?;
+        let size=input.metadata()?.len();
+        let mut output=fs::File::create_new(&staged)?;
+        if std::io::copy(&mut input.by_ref().take(size),&mut output)?!=size||input.metadata()?.len()!=size {
+            return Err(FAIL.into())
+        }
+        output.sync_all()?;
+        drop(output);
+        install_backup(&staged,&file,key,key.is_some())?;
+        inspect(&file,key)
+    })();
+    // Remove only known outputs, never recursively discard an unexpected file.
+    let retain=keep&&result.is_ok();
+    let mut clean=true;
+    for name in ["restore-backup.part","hub.sqlite3"] {
+        for suffix in ["-journal","-wal","-shm",""] {
+            if retain&&name=="hub.sqlite3"&&suffix.is_empty(){continue}
+            if let Err(e)=fs::remove_file(dir.join(format!("{name}{suffix}"))){
+                if e.kind()!=std::io::ErrorKind::NotFound{clean=false}
+            }
+        }
+    }
+    if !retain&&fs::remove_dir(&dir).is_err(){clean=false}
+    if !clean{return Err((StatusCode::INTERNAL_SERVER_ERROR,"Cleanup incomplete. Inspect the Recovered folder under Backups before retrying. The running hub was not replaced."))}
+    Ok((result.map_err(|_|failed)?,retain.then(||dir.display().to_string())))
+}
+
 fn install_backup(staged: &Path, file: &Path, key: Option<&Key>, encrypted: bool) -> ResultBox<()> {
     if file.try_exists()? || inspect(staged, key)?.encrypted != encrypted {
         return Err(FAIL.into());
