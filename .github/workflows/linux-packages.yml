@@ -18,10 +18,10 @@ jobs:
         include:
           - runner: ubuntu-24.04
             arch: x86_64
-            baseline: ab3d03a0002bcad0db0987a28fe1995837615a2598e90264826c5ffd5a3b0c5f
+            baseline: 0d59710f3389c0ee8990df9dca68d16fa3e1cb75ef077151e7b39ae7784ff409
           - runner: ubuntu-24.04-arm
             arch: arm64
-            baseline: 299b82a60db291bfa24f48441290b22035e91520ff4c66faba1f545cc2e98b94
+            baseline: 820d5269aa4398ade0aace104df60b828f53e1fc4b0a00b62057f276c31553f4
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 50
     env:
@@ -40,8 +40,8 @@ jobs:
         run: |
           version=$(grep '^version=' Cargo.toml | cut -d '"' -f 2)
           echo "VERSION=$version" >> "$GITHUB_ENV"
-          file="Hostia-1.0.0-Linux-$ARCH.tar.gz"
-          curl -fsSL --retry 3 "https://github.com/eddolo/hostia/releases/download/v1.0.0/$file" -o "$file"
+          file="Hostia-1.1.0-Linux-$ARCH.tar.gz"
+          curl -fsSL --retry 3 "https://github.com/eddolo/hostia/releases/download/v1.1.0/$file" -o "$file"
           echo "${{ matrix.baseline }}  $file" | sha256sum --check
           mkdir old new
           tar xzf "$file" -C old --strip-components=1
@@ -53,14 +53,14 @@ jobs:
         run: |
           source "$RUNNER_TEMP/pty/bin/activate"
           python tests/apps.py --exe new/hostia-hub
-          python tests/upgrade.py old/hostia-hub new/hostia-hub --version "$VERSION" --plain
-          python tests/upgrade.py old/hostia-hub new/hostia-hub --version "$VERSION"
+          python tests/upgrade.py old/hostia-hub new/hostia-hub --from-version 1.1.0 --version "$VERSION" --plain
+          python tests/upgrade.py old/hostia-hub new/hostia-hub --from-version 1.1.0 --version "$VERSION"
       - name: Load Docker packages and verify upgrade and restart
         if: matrix.arch == 'x86_64'
         run: |
-          file=Hostia-1.0.0-Docker-amd64.tar.gz
-          curl -fsSL --retry 3 "https://github.com/eddolo/hostia/releases/download/v1.0.0/$file" -o "$file"
-          echo "fd9ca54f6776337d6dfb76cede9893209c88e1cbd56f20441acfed5051ac7131  $file" | sha256sum --check
+          file=Hostia-1.1.0-Docker-amd64.tar.gz
+          curl -fsSL --retry 3 "https://github.com/eddolo/hostia/releases/download/v1.1.0/$file" -o "$file"
+          echo "1cee9d2b823e7d45a68b6e09e3c401198128de5fc34355214480e03e5bf4b9ee  $file" | sha256sum --check
           docker load -i "$file"
           docker image rm "hostia-hub:$VERSION"
           docker load -i "releases/Hostia-$VERSION-Docker-amd64.tar.gz"

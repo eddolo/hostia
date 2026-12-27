@@ -3,6 +3,7 @@ mod tray_event;
 mod timeouts;
 mod resources;
 mod local_login;
+mod profiles;
 mod paths;
 mod beacon;
 mod discovery;
@@ -226,6 +227,7 @@ fn init(db:&Connection)->rusqlite::Result<()>{
     db.execute("CREATE TABLE IF NOT EXISTS owner(id INTEGER PRIMARY KEY CHECK(id=1),name TEXT NOT NULL,user TEXT NOT NULL,hash TEXT NOT NULL)",[])?;
     db.execute_batch(storage::SCHEMA)?;
     db.execute_batch(local_login::SCHEMA)?;
+    db.execute_batch(profiles::SCHEMA)?;
     sites::init(&db)?;
     db.execute_batch(factor::SCHEMA)?;
     db.execute_batch(recovery::SCHEMA)?;
@@ -390,6 +392,7 @@ fn router(h:Shared,lan:Option<(String,internet::Gate,String)>)->Router{
             .route("/api/internet/forward",post(pcp::create))
             .route("/api/cinema/compatibility",post(media::compat::configure))
             .route("/api/local-login",post(local_login::restore).layer(DefaultBodyLimit::max(1024)))
+            .route("/api/owner-profiles",get(profiles::list).post(profiles::change).layer(DefaultBodyLimit::max(1024)))
             .route("/api/forget-local",post(local_login::forget))
             .route("/api/timeouts",get(timeouts::read).post(timeouts::save))
             .route("/api/network",post(network::switch))

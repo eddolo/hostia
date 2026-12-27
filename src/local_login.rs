@@ -34,9 +34,10 @@ pub async fn restore(State(h):State<Shared>,headers:HeaderMap,Json(req):Json<Pro
     let origin=origin(&headers)?;
     let db=h.db.lock().map_err(|_|INTERNAL)?;
     let limit=allowed(&db,&h)?;
-    let (key,user):(Vec<u8>,String)=db.query_row(
-        "SELECT public,user FROM local_devices CROSS JOIN owner WHERE local_devices.id=?1 AND origin=?2",
-        params![req.id,origin],|r|Ok((r.get(0)?,r.get(1)?))).optional().map_err(|_|INTERNAL)?.ok_or(FORBIDDEN)?;
+    profiles::expire(&db)?;
+    let (key,user,until):(Vec<u8>,String,Option<i64>)=db.query_row(
+        "SELECT public,user,expires FROM local_devices JOIN owner_profiles ON device=local_devices.id CROSS JOIN owner WHERE local_devices.id=?1 AND origin=?2",
+        params![req.id,origin],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?))).optional().map_err(|_|INTERNAL)?.ok_or(FORBIDDEN)?;
     let now=i64::try_from(h.started.elapsed().as_secs()).map_err(|_|INTERNAL)?;
     if let (Some(nonce),Some(signature))=(req.nonce,req.signature){
         if nonce.len()!=64||signature.len()!=128{return Err(FORBIDDEN)}
@@ -44,13 +45,14 @@ pub async fn restore(State(h):State<Shared>,headers:HeaderMap,Json(req):Json<Pro
         let payload=format!("Hostia owner v1\n{origin}\n{}\n{nonce}",req.id);
         let sig=HEXLOWER.decode(signature.as_bytes()).map_err(|_|FORBIDDEN)?;
         UnparsedPublicKey::new(&ECDSA_P256_SHA256_FIXED,key).verify(payload.as_bytes(),&sig).map_err(|_|FORBIDDEN)?;
+        db.execute("UPDATE owner_profiles SET used=?1 WHERE device=?2",params![pairing::now() as i64,req.id]).map_err(|_|INTERNAL)?;
         let mut sessions=h.sessions.lock().map_err(|_|INTERNAL)?;
         sessions.retain(|_,p|p.live());
         if let Some((value,_))=sessions.iter().find(|(_,p)|!p.remote&&p.role=="owner"&&p.browser.as_ref()==Some(&req.id)){
             return Ok(Json(serde_json::json!({"token":value})))
         }
         let value=pairing::random(32);
-        sessions.insert(value.clone(),Principal{media_only:false,until:None,timer:timeouts::Timer::new(limit),trusted:false,audio:None,playback:None,
+        sessions.insert(value.clone(),Principal{media_only:false,until:until.map(|t|t as u64),timer:timeouts::Timer::new(limit),trusted:false,audio:None,playback:None,
             seen:Instant::now(),ip:None,created:Instant::now(),role:"owner".into(),user,remote:false,browser:Some(req.id)});
         return Ok(Json(serde_json::json!({"token":value})))
     }
@@ -101,6 +103,21 @@ mod tests{
         assert!(restore(State(h.clone()),headers.clone(),proof()).await.is_err());
         headers.insert(header::AUTHORIZATION,format!("Bearer {}",v["token"].as_str().unwrap()).parse().unwrap());
         owner(&h,&headers).unwrap();
+        let Json(rows)=profiles::list(State(h.clone()),headers.clone()).await.unwrap();
+        let rows=serde_json::to_value(rows).unwrap();
+        assert_eq!(rows[0]["current"],true);
+        assert!(!rows.to_string().contains(&id));
+        let reference=rows[0]["reference"].as_str().unwrap().to_owned();
+        let limit=|hours|Json(profiles::Change::Limit{reference:reference.clone(),hours});
+        assert!(profiles::change(State(h.clone()),headers.clone(),limit(2)).await.is_err());
+        profiles::change(State(h.clone()),headers.clone(),limit(24)).await.unwrap();
+        assert!(principal(&h,&headers).unwrap().until.unwrap()>pairing::now()+86000);
+        profiles::change(State(h.clone()),headers.clone(),limit(0)).await.unwrap();
+        assert!(principal(&h,&headers).unwrap().until.is_none());
+        let second=enroll(&h.db.lock().unwrap(),&h,&headers,&HEXLOWER.encode(key.public_key().as_ref())).unwrap();
+        h.db.lock().unwrap().execute("UPDATE owner_profiles SET expires=1 WHERE device=?1",[&second]).unwrap();
+        assert!(restore(State(h.clone()),headers.clone(),Json(Proof{id:second,nonce:None,signature:None})).await.is_err());
+        assert_eq!(h.db.lock().unwrap().query_row("SELECT count(*) FROM owner_profiles",[],|r|r.get::<_,i64>(0)).unwrap(),1);
         logout(State(h.clone()),headers.clone()).await.unwrap();
         assert!(restore(State(h.clone()),headers,challenge()).await.is_err());
     }

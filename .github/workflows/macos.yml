@@ -41,12 +41,12 @@ jobs:
       - name: Check extracted application and upgrade from Mac preview
         run: |
           case "$(uname -m)" in
-            arm64) digest=ebceaf4c41ac8ddf4a85f099f857201e09d3dbae5a32eeb11d29a68d25b2322d ;;
-            x86_64) digest=84bd37c96cd26e067df3ae1c6a4b9fcd57d7605fa35943737bd717b9bfb7f02a ;;
+            arm64) digest=d3c1db0edfb528b073eecafed31ca895b9b1714d324b222c54113f00a0afc64a ;;
+            x86_64) digest=3b4388ded8b71d560bc84eda7e1726bab4dfffbc1f6c927870d59022a0040a85 ;;
             *) exit 1 ;;
           esac
           file="Hostia-macOS-$(uname -m).zip"
-          curl -fsSL --retry 3 "https://github.com/eddolo/hostia/releases/download/v1.0.0-mac-preview/$file" -o baseline.zip
+          curl -fsSL --retry 3 "https://github.com/eddolo/hostia/releases/download/v1.1.0-mac-preview/$file" -o baseline.zip
           echo "$digest  baseline.zip" | shasum -a 256 --check
           ditto -x -k baseline.zip old
           ditto -x -k "releases/$file" new

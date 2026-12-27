@@ -12,8 +12,8 @@ const profile=fs.mkdtempSync(path.join(os.tmpdir(),'hostia-signin-'));
 const env=Object.fromEntries(Object.entries(process.env).filter(([name])=>!/^HOSTIA_/i.test(name)));
 env.LOCALAPPDATA=profile;
 let hub,browser;
-async function start(){
-  hub=spawn(path.join(folder,'hostia-hub.exe'),[],{env,windowsHide:true});
+async function start(directory=folder){
+  hub=spawn(path.join(directory,'hostia-hub.exe'),[],{env,windowsHide:true});
   const [line]=await Promise.race([once(hub.stdout,'data'), once(hub,'exit').then(()=>{throw Error('Test port unavailable')})]);
   assert(String(line).includes(base));
 }
@@ -38,7 +38,8 @@ async function signIn(page,setup=false){
 }
 (async()=>{
   assert.equal(process.platform,'win32');
-  await start();
+  // An optional earlier portable build exercises migration of a real saved profile.
+  await start(process.argv[4]?path.resolve(process.argv[4]):folder);
   browser=await chromium.launch(process.env.TEST_CHROMIUM?{executablePath:process.env.TEST_CHROMIUM,headless:true}:{channel:'msedge'});
   const page=await browser.newPage();
   page.setDefaultTimeout(8500);
@@ -49,6 +50,7 @@ async function signIn(page,setup=false){
     await route.fulfill({response,json:{...await response.json(),platform:'macos'}});
   });
   await page.goto(base);
+  if(process.argv[4])assert.equal((await page.request.get(base+'/api/status').then(r=>r.json())).version,'1.1.0');
   await page.getByText('The Mac preview stores data without encryption.',{exact:false}).waitFor();
   await signIn(page,true);
   await button(page,'Control Centre').click();
@@ -91,6 +93,33 @@ async function signIn(page,setup=false){
   await signIn(second);
   await button(page,'Control Centre').click();
   await button(page,'Settings').click();
+  const other=page.locator('.savedOwner').filter({hasText:'Signed in'});
+  const current=page.locator('.savedOwner').filter({hasText:'This profile'});
+  await button(other,'Rename').click();
+  await other.getByLabel('Profile name').fill('Study browser');
+  await button(other,'Save name').click();
+  await other.getByText('Study browser',{exact:true}).waitFor();
+  await button(other,'Set expiry').click();
+  await other.getByRole('combobox').selectOption('24');
+  await button(other,'Save limit').click();
+  await other.getByText(/Expires · (?!No time limit)/).waitFor();
+  await page.setViewportSize({width:365,height:820});
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  await page.setViewportSize({width:1100,height:820});
+  await stop();await start();
+  await second.reload();await button(second,'Sign out').waitFor();
+  await page.reload();await button(page,'Control Centre').click();await button(page,'Settings').click();
+  await other.getByText('Study browser',{exact:true}).waitFor();
+  await other.getByText(/Expires · (?!No time limit)/).waitFor();
+  assert.equal(await button(current,'Forget profile').count(),0);
+  await button(other,'Forget profile').click();
+  await button(other,'Confirm removal').click();
+  await button(second,'Sign in').waitFor();
+  await current.waitFor();
+  assert.equal(await page.locator('.savedOwner').count(),1);
+  await second.reload();await button(second,'Sign in').waitFor();
+  await signIn(second);
+  console.log('One named owner profile retained its limit after restart and was revoked independently');
   page.once('dialog',d=>d.accept());
   await button(page,'Forget all saved owner sign-ins').click();
   await page.getByText('Saved sign-ins cleared.',{exact:false}).first().waitFor();

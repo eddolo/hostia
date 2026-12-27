@@ -20,6 +20,7 @@ parser.add_argument("candidate", type=Path)
 parser.add_argument("--plain", action="store_true", help="upgrade before enabling encryption")
 parser.add_argument("--port", type=int, default=47831)
 parser.add_argument("--version", default="1.2.0")
+parser.add_argument("--from-version", choices=["1.0.0","1.1.0"], default="1.0.0")
 args = parser.parse_args()
 if not __debug__:
     parser.error("Run with Python assertions enabled")
@@ -123,7 +124,7 @@ hub=old
 p=subprocess.Popen([old],env=env,creationflags=flags_no_window,stdout=subprocess.PIPE)
 try:
     assert b'Hostia running' in p.stdout.readline()
-    assert call('status')['version']=='1.0.0'
+    assert call('status')['version']==args.from_version
     t=call('setup',account)['token']
     call('files?name=test.txt',b'sample shared content',t,201)
     check_library(True)
@@ -197,6 +198,9 @@ with console() as ask:
     for second in [False, True]:
         result=call('backups/check',dict(name=dailyname,second=second),t)
         assert result==dict(encrypted=True,users=2,documents=1,files=1),result
+        trial=call('backups/restore',dict(name=dailyname,second=second,keep=False),t)
+        assert trial==dict(folder=None,inspection=result)
+        assert not list(local.parent.glob('Recovered-*'))
     print('Encrypted local and second copy report passed')
     target.write_bytes(changed)
     call('backups/check',dict(name=dailyname,second=True),t,422)
@@ -250,4 +254,4 @@ with console() as ask:
     print('Cinema progress, autoplay and descriptions survived encrypted backup and restore')
     assert call('chat?room=1',token=t)['messages'][0]['body']=='retained after restore'
 workspace.cleanup()
-print(f"1.0.0 to {args.version} upgrade and recovery passed")
+print(f"{args.from_version} to {args.version} upgrade and recovery passed")

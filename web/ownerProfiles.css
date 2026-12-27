@@ -1,0 +1,11 @@
+.ownerProfiles{margin:18px auto;padding:clamp(14px,3vw,30px);max-width:850px;border:1px solid #d8e4df;border-radius:18px;color:#123632}
+.ownerProfiles .profileHeading,.savedOwner strong,.manage .savedOwner form{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ownerProfiles .profileHeading{justify-content:space-between}
+.ownerProfiles h2{margin:0}
+.ownerProfiles p,.ownerProfiles small{font-size:14px;line-height:1.55;color:#45635e;margin:6px 0 12px}
+.ownerProfiles small{background:#edf7f3;padding:4px 10px;border-radius:12px}
+.savedOwner{padding:16px 0;border-top:1px solid #d8e4df;overflow-wrap:anywhere}
+.savedOwner button{margin:4px 6px 0 0}
+.manage .savedOwner form{align-items:end}
+.savedOwner label{min-width:0}
+.savedOwner input,.savedOwner select{display:block;width:100%;max-width:100%;margin-top:6px}

@@ -12,9 +12,9 @@ foreach ($entry in @($install,$profilePath,$desktopLink,$startLink,$key)) {
     if (Test-Path -LiteralPath $entry) {throw 'Expected an empty Windows profile'}
 }
 $version = (Get-Content desktop/tauri.conf.json -Raw | ConvertFrom-Json).version
-$baseline = Join-Path $env:RUNNER_TEMP 'Setup-100.exe'
-Invoke-WebRequest 'https://github.com/eddolo/hostia/releases/download/windows-setup-1.0.0/Hostia-1.0.0-Setup.exe' -OutFile $baseline
-if ((Get-FileHash $baseline).Hash -ne '3bb0ed0275bd70dd27c3db22d659627ef5fc1bf00c9dae82ff7bf0306b60655f') { throw 'Setup checksum mismatch' }
+$baseline = Join-Path $env:RUNNER_TEMP 'Setup-110.exe'
+Invoke-WebRequest 'https://github.com/eddolo/hostia/releases/download/v1.1.0/Hostia-1.1.0-Setup.exe' -OutFile $baseline
+if ((Get-FileHash $baseline).Hash -ne 'c3c35de2b8a1d5cad41a6e5eb6fe74595b0fd7b284fe724799ee23acf3fcf363') { throw 'Setup checksum mismatch' }
 function Invoke-HostiaTestInstaller($exe,$expected) {
     $process = Start-Process -FilePath $exe -WindowStyle Hidden -Wait -PassThru -ArgumentList '/S'
     if ($process.ExitCode -ne 0) {throw "Setup failed with $($process.ExitCode)"}
@@ -24,7 +24,7 @@ function Invoke-HostiaTestInstaller($exe,$expected) {
         if ($shortcut.TargetPath -ne "$install\Hostia.exe") {throw 'Invalid shortcut'}
     }
 }
-Invoke-HostiaTestInstaller $baseline '1.0.0'
+Invoke-HostiaTestInstaller $baseline '1.1.0'
 New-Item -ItemType Directory -Path $profilePath | Out-Null
 Set-Content "$profilePath\keep.txt" 'preserve'
 Set-Content "$install\personal.txt" 'preserve'

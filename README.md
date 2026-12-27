@@ -2,7 +2,7 @@
 
 ## 1.2.0 in development
 
-The local owner can start TV or phone setup directly from Home without enabling sharing automatically. The local owner can use Control Centre → Hub check for sharing advice, guest session counts, storage limits and backup status. Troubleshooting opens the relevant offline help topic. Backups can run every six hours to weekly with a choice of 3–30 local automatic copies. Owners can rehearse a restore and keep a separate recovered database on desktop. Control Centre shows live media transfers, hub CPU and memory, and available space on the database drive. Published downloads remain on 1.1.0.
+The local owner can start TV or phone setup directly from Home without enabling sharing automatically. The local owner can use Control Centre → Hub check for sharing advice, guest session counts, storage limits and backup status. Troubleshooting opens the relevant offline help topic. Backups can run every six hours to weekly with a choice of 3–30 local automatic copies. Owners can rehearse a restore and keep a separate recovered database on desktop. Control Centre shows live media transfers, hub CPU and memory, and available space on the database drive. Local owners can label, expire or revoke one saved sign-in at a time. Published downloads remain on 1.1.0.
 
 ## 1.1.0
 

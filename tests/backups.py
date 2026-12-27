@@ -46,6 +46,8 @@ with tempfile.TemporaryDirectory() as tmp:
         t=request("setup",owner)["token"]
         request("accounts",person,t,204)
         m=request("login",person)["token"]
+        request("owner-profiles",token=m,expected=403)
+        request("owner-profiles",dict(action="forget",reference="other"),m,403)
         request("backups",token=m,expected=403)
         request("backups",{},m,403)
         request("schedule",{"daily":True},m,403)
@@ -123,7 +125,7 @@ with tempfile.TemporaryDirectory() as tmp:
         assert recovered.parent==original.parent and kept["inspection"]==report
         assert [p.name for p in recovered.iterdir()]==["hub.sqlite3"]
         with closing(sqlite3.connect(recovered/"hub.sqlite3")) as db:
-            for table in ("local_devices","home_viewers","owner_recovery"):
+            for table in ("local_devices","owner_profiles","home_viewers","owner_recovery"):
                 assert db.execute("SELECT count(*) FROM "+table).fetchone()==(0,)
             assert db.execute("PRAGMA integrity_check").fetchone()==("ok",)
         assert original.read_bytes()==saved_bytes

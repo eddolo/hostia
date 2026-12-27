@@ -68,6 +68,7 @@ assert limits["owner"]["mode"]==limits["sharing"]["mode"]=="never"
 call("timeouts",status=403)
 call("local-login",{},viewer,404,remote=True)
 call("forget-local",{},viewer,404,remote=True)
+call("owner-profiles",{},viewer,404,remote=True)
 call("timeouts",token=viewer,status=404,remote=True)
 call("timeouts",limits,viewer,404,remote=True)
 call("activity",{},status=403,remote=True)

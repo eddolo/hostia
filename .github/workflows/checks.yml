@@ -90,22 +90,22 @@ jobs:
         with:
           python-version: '3.13'
       - run: python -m pip install --only-binary=":all:" pywinpty==3.1.2
-      - name: Upgrade from the published 1.0.0 ZIP and verify recovery
+      - name: Upgrade from the published 1.1.0 ZIP and verify recovery
         shell: pwsh
         run: |
           $version = (Get-Content desktop/tauri.conf.json -Raw | ConvertFrom-Json).version
-          $baseline = 'https://github.com/eddolo/hostia/releases/download/v1.0.0/Hostia-1.0.0-Windows.zip'
+          $baseline = 'https://github.com/eddolo/hostia/releases/download/v1.1.0/Hostia-1.1.0-Windows.zip'
           Invoke-WebRequest -Uri $baseline -OutFile baseline.zip
-          if ((Get-FileHash baseline.zip -Algorithm SHA256).Hash -ne '7b2a5cf72be5a4a04848a39c275f66ee856cef9e7de670c08a1d08616990c1fd') {
+          if ((Get-FileHash baseline.zip -Algorithm SHA256).Hash -ne 'feccd605752b57903f2fbc9c6f55f013d201e480eb84883d38bfecd3eca9f6ab') {
             throw 'Baseline archive does not match the released digest'
           }
           Expand-Archive baseline.zip baseline
           Expand-Archive "candidate/Hostia-$version-Windows.zip" extracted
-          $old = 'baseline/Hostia-1.0.0/hostia-hub.exe'
+          $old = 'baseline/Hostia-1.1.0/hostia-hub.exe'
           $new = "extracted/Hostia-$version/hostia-hub.exe"
-          python tests/upgrade.py $old $new --version $version --plain
+          python tests/upgrade.py $old $new --from-version 1.1.0 --version $version --plain
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          python tests/upgrade.py $old $new --version $version
+          python tests/upgrade.py $old $new --from-version 1.1.0 --version $version
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -122,7 +122,7 @@ jobs:
         shell: pwsh
         run: |
           $version = (Get-Content desktop/tauri.conf.json -Raw | ConvertFrom-Json).version
-          node tests/owner_windows.cjs "extracted/Hostia-$version"
+          node tests/owner_windows.cjs "extracted/Hostia-$version" 47831 "baseline/Hostia-1.1.0"
       - name: Exercise Drive, Photos, Chat, Sites and Files in separate Edge profiles
         shell: pwsh
         run: |

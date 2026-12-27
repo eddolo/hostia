@@ -1,3 +1,4 @@
+import {OwnerProfiles} from "./OwnerProfiles";
 import {forgetLocal} from "./localLogin";
 import React,{useEffect,useState} from "react";
 import type {Props} from "./Drive";
@@ -54,11 +55,12 @@ export function Timers({request}:{request:Request}){
    try{
     await request("timeouts",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});
     if(data.owner.mode!=="never")await forgetLocal().catch(()=>{});
-    tell("Settings saved. Changed timers start now.")
+    refresh(r=>r+1);tell("Settings saved. Changed timers start now.")
    }catch{tell("Unable to save. Check your connection and use whole minutes or hours up to one year.")}
    finally{wait(false)}
  }
- return <form className="hubTimers" onSubmit={save}>
+ const [revision,refresh]=useState(0);
+ return <><form className="hubTimers" onSubmit={save}>
    <h2>Sign-in and sharing</h2>
    <p>Each timer runs independently. Choose Never to keep it running until you stop it.</p>
    {data?<fieldset disabled={pending} className="timerChoices">
@@ -70,11 +72,11 @@ export function Timers({request}:{request:Request}){
    <button type="button" disabled={pending} onClick={async()=>{
      if(!window.confirm("Forget all saved owner sign-ins and sign out other local owner sessions? This dashboard stays open."))return;
      wait(true);
-     try{await request("forget-local",{method:"POST"});await forgetLocal().catch(()=>{});tell("Saved sign-ins cleared. You will need your password next time.")}
+     try{await request("forget-local",{method:"POST"});await forgetLocal().catch(()=>{});refresh(r=>r+1);tell("Saved sign-ins cleared. You will need your password next time.")}
      catch{tell("Could not clear saved sign-ins. Check your connection and try again.")}
      finally{wait(false)}
    }}>Forget all saved owner sign-ins</button>
    {data?<button type="submit" disabled={pending}>{pending?"Saving…":"Save settings"}</button>:<button type="button" disabled={pending} onClick={load}>{pending?"Loading…":"Retry"}</button>}
    <span role="status">{msg}</span>
- </form>
+ </form><OwnerProfiles key={revision} request={request}/></>
 }
