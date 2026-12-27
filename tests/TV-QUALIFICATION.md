@@ -14,8 +14,13 @@ Signed TV code 29, SHA-256
 - The emulator cancelled and confirmed removal beside Resume in Details. It also selected Stop conversion via Right and OK during party preparation and returned to the lobby without a finished copy or partial file. Run `tests/tv_emulator.py` with `HOSTIA_TV_PARTY=1` on a blank test emulator with this signed APK and the isolated TV fixture.
 - The Windows compatibility test exercised both native FFmpeg and the Chocolatey launcher. The initiating viewer and local owner could stop a conversion, another session could not. Original and unrelated cached files survived cancellation and re-encoding. Stopping a disposable test hub also stopped its encoder.
 - The new web cancellation test passed at 320 and 1,280 pixels. Guide, Help and Pages passed 30 checks across five viewport sizes.
-- Additional 0.9.1 evidence from the Android 9 emulator covers synthetic Cast JPEG frames, remote events, grant revocation and stop. These tests do not measure physical audio sync. An initial interruption check saw new video ranges but zero demand retries. The longer check now requires playback beyond the maximum cache and multiple fresh ranges.
-- The physical checklist below remains open. The phone QR screen test confirms display only. Test scanning on a separate phone, chat and calls, including room expiry, using disposable accounts.
+- In-place signed 0.9.1 → 0.9.2 passed. One remembered viewer session survived a cold start. Refresh saw a new private playlist, and the upgraded app passed the 2,049-video folder grid and two-viewer isolation test.
+- The signed app passed profile switching, focus after sleep and reconnect, Music likes, queue, playlist and transport, subtitle display, timeline commit and cancellation, Home removal and compatible AVI playback. Removing access returned the Music viewer to sign-in.
+- The interruption proxy cut a synthetic video response at 131,418 bytes and held traffic for 1.5 seconds. The decoder played beyond the 16 MiB maximum cache, receiving 13 fresh ranges. It reached 90 seconds and resumed to 95 seconds. The demand retry counter stayed at zero, so the test verifies sustained decoding and transfer rather than claiming a specific network retry mechanism.
+- Synthetic Cast redrew two scenes, handled playback commands, switched to pointer input when playback permission was withdrawn and processed clicks, scrolling and Back. This does not measure physical audio sync.
+- A separate headless mobile browser test used a synthetic TV ticket over loopback HTTPS. The companion claimed once, sent chat, obeyed control permissions and lost access after unlinking. Reusing the ticket was denied.
+- All eight release jobs passed on commit 22f4129, including Windows upgrades, Linux, ARM64, Docker, both Mac architectures and the TV unit tests.
+- The physical checklist below remains open. The TV test confirmed QR display. The browser test supplied the pass directly. Test scanning on a separate phone, chat and calls, including room expiry, using disposable accounts.
 
 ## 0.9.1 preview
 
