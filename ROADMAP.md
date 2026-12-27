@@ -39,6 +39,8 @@ Hostia focuses on built-in apps. There is no third-party app platform or promise
 
 - Integrated Home transfer count, per-account Drive search and same-folder navigation passed at phone width. The viewer found an authorised file by name and could not find the private child folder. The isolated failure fixture verified a quota refusal, aborted chunk write, successful retry and two abrupt process exits. This is a process-level test, not a physical power cut.
 
+- [Fresh profile benchmarks and atomic setup](CHECKS-2.0.md). The post-change plain and encrypted 1.1 upgrades, account recovery, saved owner profiles and offline Help passed on Windows. One initial upgrade rehearsal failed to bind the test port immediately after the wrong-phrase fixture. Added a bounded exclusive bind check to the Windows test before relaunch. The cause of the transient conflict is unconfirmed.
+
 ## Later milestones
 
 - **1.3** Improve Cinema and Music metadata, subtitles, playlists, Cast controls and playback on real TVs.

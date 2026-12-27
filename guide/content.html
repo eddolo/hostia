@@ -25,6 +25,10 @@
 </ul>
 <p>If you use an AI assistant for help, share the issue label and app version only. Keep passwords, recovery kits, pairing codes, QR images and private links to yourself.</p>
 </details>
+<details data-tags="startup upgrade migration error disk database rollback">
+<summary>Hub setup fails after an update</summary>
+<p><b>Before upgrading to 1.2 development</b>, verify a backup and keep a separate copy. The hub applies database setup in one transaction. If setup fails, those changes roll back. Check free space and write permissions, then retry with the same data folder. If it still fails, preserve the original and test recovery in a separate folder. Never delete the database to fix startup.</p>
+</details>
 <details data-tags="license personal commercial business noncommercial terms family">
 <summary>Can I use Hostia for free?</summary>
 <p>The personal edition is free for personal, noncommercial use. You can run a private hub for family and friends at no charge. Business use, including internal use, paid hosting and resale, requires a separate written license. Read the LICENSE file supplied with this edition. For commercial licensing, contact the maintainer at github.com/eddolo.</p>

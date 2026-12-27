@@ -85,6 +85,19 @@ def console(*flags):
         time.sleep(.3)
         if p.isalive():p.terminate(force=True)
         p.close(force=True)
+        if os.name=="nt":
+            # The pseudo-console can close before the hub has released Winsock.
+            deadline=time.monotonic()+8
+            while True:
+                with socket.socket() as probe:
+                    probe.setsockopt(socket.SOL_SOCKET,socket.SO_EXCLUSIVEADDRUSE,1)
+                    try:
+                        probe.bind(("127.0.0.1",args.port))
+                        break
+                    except OSError as e:
+                        if e.winerror not in (10013,10048) or time.monotonic()>=deadline:
+                            raise
+                time.sleep(.05)
 def check_library(setup=False):
     owner=call("login",account)["token"]
     def guest(name):

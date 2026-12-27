@@ -226,6 +226,30 @@ async fn logout(State(h):State<Shared>,headers:HeaderMap)->Result<StatusCode,Fai
 mod factor;
 mod recovery;
 fn init(db:&Connection)->rusqlite::Result<()>{
+    // All schema changes and backfills succeed together, including upgrades
+    // of staged backups. Drop rolls back on the first error.
+    let tx=db.unchecked_transaction()?;
+    init_schema(&tx)?;
+    tx.commit()
+}
+
+#[test]
+fn schema_failure_preserves_existing_data(){
+    let db=Connection::open_in_memory().unwrap();
+    db.execute_batch("CREATE TABLE existing(value TEXT); INSERT INTO existing VALUES('saved');
+        CREATE VIEW sites AS SELECT value FROM existing;").unwrap();
+    // Simulate an incompatible object late in the migration, after Drive setup.
+    assert!(init(&db).is_err());
+    assert!(db.is_autocommit());
+    assert_eq!(db.query_row("SELECT count(*) FROM sqlite_master WHERE name IN ('owner','documents','playlists')",[],|r|r.get::<_,i64>(0)).unwrap(),0);
+    assert_eq!(db.query_row("SELECT value FROM sites",[],|r|r.get::<_,String>(0)).unwrap(),"saved");
+    db.execute("DROP VIEW sites",[]).unwrap();
+    init(&db).unwrap();
+    init(&db).unwrap();
+    assert_eq!(db.query_row("SELECT value FROM existing",[],|r|r.get::<_,String>(0)).unwrap(),"saved");
+}
+
+fn init_schema(db:&Connection)->rusqlite::Result<()>{
     db.execute("CREATE TABLE IF NOT EXISTS owner(id INTEGER PRIMARY KEY CHECK(id=1),name TEXT NOT NULL,user TEXT NOT NULL,hash TEXT NOT NULL)",[])?;
     db.execute_batch(storage::SCHEMA)?;
     db.execute_batch(local_login::SCHEMA)?;
