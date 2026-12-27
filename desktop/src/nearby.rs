@@ -103,6 +103,12 @@ fn windows_package(version:&str,setup:bool)->Result<String,String>{
 }
 
 #[tauri::command]
+pub fn open_startup_settings()->Result<(),String>{
+    launch(&"ms-settings:startupapps\0".encode_utf16().collect::<Vec<_>>())
+        .map_err(|_|"Open Windows Settings, then Apps → Startup.".to_owned())
+}
+
+#[tauri::command]
 pub fn download_windows(version:String,setup:bool)->Result<(),String>{
     let url=windows_package(&version,setup)?;
     launch(&format!("{url}\0").encode_utf16().collect::<Vec<_>>())

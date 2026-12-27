@@ -147,7 +147,7 @@ export function Manage({changed,logout,name,overview,url,user,role,auth,onNetwor
    const Icon=[Users,Route,Wifi,Globe,Database,SlidersHorizontal][i];
    return <button key={t} aria-pressed={page===t} disabled={busy||!!locked&&["Connect","Network","Internet"].includes(t)} onClick={()=>go(t)}><Icon size={17}/>{t}</button>
  })}</nav>}
- {owner&&page==="Settings"&&<>{localOwner&&<Startup/>}<Timers request={request}/><Updates version={version} platform={platform} arch={arch} installed={installed}/></>}
+ {owner&&page==="Settings"&&<>{localOwner&&<Startup windows={platform==="windows"} installed={!!installed}/>}<Timers request={request}/><Updates version={version} platform={platform} arch={arch} installed={installed}/></>}
  {page==="Control Centre"&&overview}
  {owner&&url.startsWith("http:")&&page==="Control Centre"&&<><Resources request={request}/><HubCheck request={request} go={go} busy={busy}/></>}
  {owner&&lib&&page==="Control Centre"&&<details className="firstSteps" open={!lib.files.length&&!lib.users.length}>

@@ -2,6 +2,8 @@
 
 ## 1.2.0 in development
 
+Windows Setup can open Hostia at Windows sign-in for the current user. This is opt-in, survives an upgrade and still prompts for protected storage. See Control Centre → Settings → Windows sign-in to pause it or change the installation.
+
 Hostia Cast on the updated TV app shows the remote connection state in Menu. When controls disconnect, playback keeps streaming and the TV stops sending commands until the browser reconnects.
 
 The local owner can start TV or phone setup directly from Home without enabling sharing automatically. The local owner can use Control Centre → Hub check for sharing advice, guest session counts, storage limits and backup status. Troubleshooting opens the relevant offline help topic. Backups can run every six hours to weekly with a choice of 3–30 local automatic copies. Owners can rehearse a restore and keep a separate recovered database on desktop. Control Centre shows live media transfers, hub CPU and memory, and available space on the database drive. Local owners can label, expire or revoke one saved sign-in at a time. Music on desktop and phone now groups tagged songs by artist, album and genre alongside folders. Published downloads remain on 1.1.0.

@@ -62,6 +62,8 @@ jobs:
           if ((Get-FileHash $nsis).Hash -ne 'C18E9AD9684CF4C5BBD7B768CBF1B056D40771D7BD9AE1B513346452DECF89D2') { throw 'Installer compiler checksum mismatch' }
           tar -xf $nsis -C $env:RUNNER_TEMP
           $env:NSISDIR = Join-Path $env:RUNNER_TEMP 'nsis-bundle/windows'
+          python tests/setup_options.py "$env:NSISDIR/makensis.exe"
+          if ($LASTEXITCODE) { exit 1 }
           python tools/installer.py "$env:NSISDIR/makensis.exe"
       - run: python tests/drive.py
       - run: python tests/apps.py

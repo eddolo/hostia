@@ -1,4 +1,5 @@
 import React,{useEffect,useState} from "react";
+import {invoke,isTauri} from "@tauri-apps/api/core";
 import {compare,fetchRelease} from "./Updates";
 
 const screens=["Home","Control Centre","Cinema","Drive","Photos","Chat","Sites","Files"];
@@ -21,7 +22,8 @@ function read():Setting|undefined{
  }catch{}
 }
 
-export function Startup(){
+export function Startup({windows,installed}:{windows:boolean,installed:boolean}){
+ const [manual,showManual]=useState(false);
  const [screen,select]=useState(()=>startScreen(true));
  const [enabled,enable]=useState(()=>!!read());
  const [error,fail]=useState(false);
@@ -32,6 +34,14 @@ export function Startup(){
    }catch{fail(true)}
  }
  return <div className="dashboardStartup">
+   {windows&&<>
+     <h2>Windows sign-in</h2>
+     <p>{installed?"To add or remove automatic launch, stop Hostia and rerun Windows Setup.":"The portable ZIP starts manually. To open Hostia automatically, stop it and install with Windows Setup."} Select “Open Hostia when I sign in to Windows” to start the hub and dashboard for your account. Protected storage still needs your passphrase.</p>
+     {installed&&<><p>Pause or resume an existing shortcut in Windows Settings → Apps → Startup. If Hostia is missing, rerun Setup and check the option.</p>
+       {isTauri()&&<button type="button" onClick={()=>invoke("open_startup_settings").catch(()=>showManual(true))}>Open Windows Startup settings</button>}
+       {manual&&<p role="alert">Could not open Settings. Press Windows + I, then choose Apps → Startup.</p>}
+     </>}
+   </>}
    <h2>Dashboard startup</h2>
    <label>After owner sign-in<select value={screen} onChange={e=>{
     const next=e.currentTarget.value;save(screenKey,next,()=>select(next))

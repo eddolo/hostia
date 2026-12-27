@@ -43,6 +43,8 @@ Hostia focuses on built-in apps. There is no third-party app platform or promise
 
 - Cast on the Windows development package passed the paired HTTPS receiver test for waiting, connected and pointer status with and without new pictures. Android API 35 compilation and Java status and timing fixtures passed. The isolated Chromium sender passed still-frame reuse, delayed timers, tab switching and stop with simulated capture. Physical remote input and sound still need a device check.
 
+- Windows Setup startup options. Tested the NSIS script with temporary folders, INI stand-ins for the registry and an inert payload. Confirmed default off, opt-in, upgrade retention, removal, preservation of a pre-existing personal shortcut and uninstall. With the isolated package, confirmed the installed Windows instructions appear only on Windows and verified owner preferences, expiry, recovery and offline Help. Windows sign-in and the system Settings window still need an interactive check.
+
 ## Later milestones
 
 - **1.3** Improve Cinema and Music metadata, subtitles, playlists, Cast controls and playback on real TVs.

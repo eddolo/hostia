@@ -71,7 +71,7 @@ fn main(){
     log("Desktop started");
     tauri::Builder::default()
         .manage(nearby::Recent::default())
-        .invoke_handler(tauri::generate_handler![nearby::nearby_hubs,nearby::open_nearby,nearby::open_bookmark,nearby::download_windows])
+        .invoke_handler(tauri::generate_handler![nearby::nearby_hubs,nearby::open_nearby,nearby::open_bookmark,nearby::download_windows,nearby::open_startup_settings])
         .setup(|app|{
             if let Err(e)=install_tray(app){log(&format!("Tray unavailable: {e}"))}
             Ok(())

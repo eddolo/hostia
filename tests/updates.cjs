@@ -92,6 +92,8 @@ module.exports=async function checkUpdates(page){
   });
   await page.reload();
   await click("Control Centre");await click("Settings");
+  assert.equal(await page.getByRole("heading",{name:"Windows sign-in"}).count(),platform==="windows"?1:0);
+  if(platform==="windows")await page.getByText(/Pause or resume an existing shortcut/).waitFor();
   assert.equal(observed.length,before);
   await check();await message("Update available");
   if(platform==="windows")await message("Windows Setup is unsigned");
