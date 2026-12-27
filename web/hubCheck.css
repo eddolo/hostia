@@ -1,0 +1,11 @@
+.hubCheck{margin:20px 0;padding:18px;border:1px solid #d5e5e1;border-radius:16px;background:#f6faf8;color:#123e37}
+.hubCheck .checkTitle,.checkTitle h3,.checkItem>div{display:flex;align-items:center;gap:8px;margin:0}
+.checkTitle{justify-content:space-between;flex-wrap:wrap}
+.hubCheck p,.hubCheck p[role=status]{font-size:14px;line-height:1.5;color:#47645f;margin:7px 0}
+.checkGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}
+.checkItem{background:white;display:flex;flex-direction:column;align-items:flex-start;border-radius:12px;border:1px solid #dce9e5;padding:15px;overflow-wrap:anywhere}
+.checkItem>div{font-size:14px;font-weight:600;color:#38665e}
+.checkItem strong{margin-top:8px;font-size:21px;line-height:1.2}
+.checkItem p{flex:1}
+.hubCheck .checkHelp,.hubCheck .checkItem button{border:0;color:#066a56;text-decoration:underline;text-underline-offset:3px;background:transparent;padding:6px 0}
+@media(max-width:620px){.hubCheck{padding:12px}.checkGrid{grid-template-columns:minmax(0,1fr)}}

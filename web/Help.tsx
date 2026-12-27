@@ -21,8 +21,24 @@ export function Help(){
      if(e.key==="Escape"&&modal.current?.open){e.preventDefault();modal.current.close();return}
      if(e.key==="F1"){e.preventDefault();open()}
    }
+   function checks(){
+     open();
+     const input=panel.querySelector("input")!;
+     input.value="Troubleshoot hub checks";
+     input.dispatchEvent(new Event("input"));
+     const topic=panel.querySelector<HTMLDetailsElement>("#hub-check");
+     if(topic){
+       topic.open=true;
+       topic.querySelector("summary")?.focus();
+       topic.scrollIntoView({block:"start"});
+     }
+   }
    window.addEventListener("keydown",key);
-   return ()=>window.removeEventListener("keydown",key);
+   window.addEventListener("hostia-hub-check-help",checks);
+   return ()=>{
+     window.removeEventListener("keydown",key);
+     window.removeEventListener("hostia-hub-check-help",checks);
+   };
  },[]);
  return <>
  <button className="helpTrigger" type="button" title="Help (F1)" onClick={open}><CircleHelp size={17}/>Help</button>

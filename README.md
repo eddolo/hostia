@@ -1,5 +1,9 @@
 # Hostia
 
+## 1.2.0 in development
+
+The local owner can use Control Centre → Hub check for sharing advice, guest session counts, storage limits and backup status. Troubleshooting opens the relevant offline help topic. Published downloads remain on 1.1.0.
+
 ## 1.1.0
 
 This update includes a newer SQLite and SQLCipher build. Verify your backup before upgrading. Existing accounts keep their storage passphrase and start without a recovery kit.

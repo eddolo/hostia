@@ -21,6 +21,7 @@ jobs:
           node-version: 22
       - run: npm ci
       - run: npm run build
+      - run: node tests/hub_check.cjs
       - run: cargo test --locked
       - run: cargo build --locked
       - run: python3 tests/backups.py

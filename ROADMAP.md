@@ -1,3 +1,22 @@
+# Hostia 1.2 and beyond
+
+Hostia focuses on built-in apps. There is no third-party app platform or promise of personal support. Every feature should explain its own setup, limitations and recovery steps in the app and the standalone guide. Troubleshooting must work without an AI account or internet access.
+
+## 1.2 · Everyday use
+
+- [ ] Help a first-time owner get from installation to a paired device in five minutes without a terminal. Test on clean devices.
+- [ ] Show the local owner what needs attention and link each issue to the right control and offline help. Distinguish local checks from a successful guest connection.
+- [ ] Add clear startup and update choices, trusted-device controls and simple access expiry.
+- [ ] Show resource usage and active streams. Test recovery after sleep, network changes, interrupted transfers and missing drives.
+- [ ] Make backup scheduling, retention, checking and restoration usable through the dashboard. Keep a verified copy before changes.
+- [ ] Carry forward the physical device checks below.
+
+## Later milestones
+
+- **1.3** Improve Cinema and Music metadata, subtitles, playlists, Cast controls and playback on real TVs.
+- **1.4** Add file synchronisation, automatic photo backup, gallery improvements and expiring transfers.
+- **1.5** Improve mobile use and expand built-in apps based on everyday tasks.
+
 # Hostia 1.1
 
 See the [release checks and outstanding device tests](CHECKS-1.1.md). Partially verified items remain open.

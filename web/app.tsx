@@ -17,7 +17,7 @@ import "./alpha.css";
 type Hub={pairing:boolean,sharing:boolean,service:string,version:string,address:string,pid:number,platform:string,arch:string,installed?:boolean,uptime:number,configured:boolean,profile:null|{user:string,name:string,role:string,storage:string}};
 const remote=location.protocol==="https:" && (/^\d+\.\d+\.\d+\.\d+$/.test(location.hostname)||location.hostname.startsWith("["));
 const url=remote?location.origin:"http://127.0.0.1:47831";
-const dashboardVersion="1.1.0";
+const dashboardVersion="1.2.0";
 const duration=(s:number)=>[Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(n=>String(n).padStart(2,"0")).join(":");
 
 import {Forgot} from "./Passwords";
@@ -169,7 +169,7 @@ function App(){
  }
  const profile=hub?.profile;
  const first=hub&&!hub.configured&&step===1;
- return <><header><div><b><HostiaMark/> Hostia <small className="alpha">1.1</small></b><span><LockKeyhole size={15}/> {remote?"HTTPS guest":offline?"Disconnected":sharing?"Sharing on":"Local dashboard"}</span><Hubs/><Help/></div></header>
+ return <><header><div><b><HostiaMark/> Hostia <small className="alpha">1.2 dev</small></b><span><LockKeyhole size={15}/> {remote?"HTTPS guest":offline?"Disconnected":sharing?"Sharing on":"Local dashboard"}</span><Hubs/><Help/></div></header>
  <main className={profile?"inside":""}>
  {profile&&receipt.startsWith("Signed in once.")&&<p role="status">{receipt}</p>}{(!profile||offline)&&<section><div><small>{hub?.configured?"ACCOUNT":"LOCAL SETUP"}</small>
  <h1>{profile?.name||"Local hub"}</h1></div>
