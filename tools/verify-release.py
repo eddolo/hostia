@@ -83,8 +83,8 @@ def sources(v, tv):
     check(f"Hostia {v}" in text("android/Home.java"), "Android footer")
     check(re.search(r"(?m)^\s*image:\s*hostia-hub:" + re.escape(v) + r"\s*$", text("compose.yaml")), "Compose image")
     ids = [manifest("android", "local.hostia.hub", v, 203), manifest("tv", "local.hostia.tv", tv, 25 if tv == RETAINED_TV[1] else 26)]
-    if tv == "0.9.0":
-        check(ids[1][2] == "27", "TV preview 0.9.0 must use versionCode 27")
+    if tv == "0.9.1":
+        check(ids[1][2] == "28", "TV preview 0.9.1 must use versionCode 28")
     if tv == RETAINED_TV[1]:
         check(ids[1] == RETAINED_TV, "Retained TV 0.2.2 must use versionCode 26")
     check(SIGNER in text("tools/MOBILE-BUILD.md"), "Android signing identity documentation")
@@ -306,7 +306,7 @@ def page_links(directory, v, tv):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--version", default="2.0.4")
-    parser.add_argument("--tv", default="0.9.0")
+    parser.add_argument("--tv", default="0.9.1")
     parser.add_argument("--guide", type=Path, help="Optional build output to check against reviewed source and downloads")
     parser.add_argument("--packages", type=Path, help="Directory containing the downloaded or staged package set")
     parser.add_argument("--tv-packages", type=Path, help="Standalone TV release alongside the original 2.0.4 --packages")

@@ -106,6 +106,51 @@ def check_recovery(owner):
     tap('Back to Home')
     print('Profile switching, return focus, emulator sleep, lost hub and reconnect passed',flush=True)
 
+def check_header_navigation():
+    up,down,left,right,ok=19,20,21,22,23
+    play='▶   Play'
+    tabs=('Home','Movies','Series','Folders','Music')
+    # The marker proves that OK opened the new screen, independent of focus.
+    markers={'Home':play,'Movies':'android.widget.GridView','Series':'All episodes','Folders':'All videos','Music':'First'}
+    def labels(node):
+        return (node.get('text'),node.get('content-desc'))
+    def focused(label,marker=None):
+        for _ in range(3):
+            nodes=[n for n in ui().iter('node') if n.get('package')=='local.hostia.tv']
+            focus=next((n for n in nodes if n.get('focused')=='true'),None)
+            if focus is not None and label in labels(focus) and (
+                    marker is None or any(marker in labels(n) or marker==n.get('class') for n in nodes)):
+                return
+            time.sleep(.15)
+        raise AssertionError(('Expected focus',label,'on',marker,'got',labels(focus) if focus is not None else None))
+    def move(direction,label):
+        key(direction)
+        focused(label)
+    move(up,'Home')
+    for tab in tabs:
+        if tab!='Home':
+            move(right,tab)
+        key(ok)
+        focused(tab,markers[tab])
+        if tab=='Movies':
+            key(down)
+            tree,_=expect('Alpine')
+            grid=next((n for n in tree.iter('node') if n.get('package')=='local.hostia.tv'
+                       and n.get('class')=='android.widget.GridView' and n.get('focused')=='true'),None)
+            assert grid is not None and len(grid)>0,'Down from Movies did not enter the grid'
+            # Some Fire OS builds omit selected on GridView children. The
+            # spotlight above the grid independently mirrors the current title.
+            tiles=set(grid.iter('node'))
+            assert any('Alpine' in labels(n) for n in grid[0].iter('node')),'First movie was not Alpine'
+            assert any(n not in tiles and 'Alpine' in labels(n) for n in tree.iter('node')),'Wrong movie selected'
+            move(up,'Movies')
+    for tab in reversed(tabs[:-1]):
+        move(left,tab)
+    key(ok)
+    focused('Home',play)
+    move(down,play)
+    print('D-pad header activation, adjacent tabs, Movies grid and return to Home Play passed',flush=True)
+
 def test():
     owner=api('login',dict(user='owner',password='dummy-test-pass'))['token']
     info=api('library',token=owner)['network']
@@ -135,6 +180,7 @@ def test():
     print('Verified fingerprint, matching request and approval to Home in %.1fs'%(time.monotonic()-start),flush=True)
     if os.getenv('HOSTIA_TV_RECOVERY'):
         check_recovery(owner)
+    check_header_navigation()
     if not os.getenv('HOSTIA_VIDEO_ONLY'):
         check_music(reader)
     expect('Alpine')
@@ -163,12 +209,30 @@ def test():
     assert all(n.get('text')!='Paused' for n in hidden.iter('node'))
     key(4)
     expect('Alpine')
-    tap('Remove from Continue watching')
-    expect('▶   Play')
+    expect('Remove from Continue watching')
     key(4)
+    # Remove directly from the row. Back must keep the resume point.
+    tap('Home')
+    expect('Continue watching')
+    expect('Remove from Continue watching')
+    key(20)
+    key(20)
+    key(82)
+    expect('Remove from Continue watching?')
+    key(4)
+    expect('▶   Resume')
+    key(82)
+    expect('Remove from Continue watching?')
+    key(23)
+    home,_=expect('▶   Play')
+    assert all(n.get('text')!='Continue watching' for n in home.iter('node'))
+    assert any(n.get('text')=='Alpine' for n in home.iter('node'))
+    assert any(n.get('focused')=='true' and any(c.get('text')=='Alpine' for c in n.iter('node')) for n in home.iter('node'))
+    tap('More')
+    tap('Refresh')
     home,_=expect('Alpine')
     assert all(n.get('text')!='Continue watching' for n in home.iter('node'))
-    print('Removing the resume point left the title in the library',flush=True)
+    print('D-pad remove, cancellation and refresh left the original title in the library',flush=True)
     print('Portrait playback, caption, seek and Back passed',flush=True)
     original=hashlib.sha256((library/'Harbour.avi').read_bytes()).digest()
     tap('Harbour')

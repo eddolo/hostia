@@ -5,6 +5,18 @@ two disposable Viewer accounts with different libraries. Use the supplied remote
 Record the APK hash, hub version, device model, OS build, date, network and any
 failures. Remove credentials, addresses, pairing codes and personal data from evidence.
 
+## 0.9.1 preview
+
+Signed APK version code 28, SHA-256
+`20b376f835f691824f5629b4c9cd63185352380af02e9e1e0cf767d07ed1db60`.
+
+- On the Android 9 emulator, moving across Home, Movies, Series, Folders and Music and pressing OK kept focus on the chosen tab. Down entered the Movies grid, Up returned to Movies and Down from Home reached Play.
+- The signed 0.9.0 → 0.9.1 upgrade retained one remembered session and loaded a newly created playlist after cold start. The 2,049-video fixture passed Search and More focus checks and retained the folder position on Back.
+- Playback passed with the portrait MP4, captions, direct arrow skips, timeline commit and cancel, Back and compatible AVI. The emulator cancelled removal using Back, reopened the confirmation, approved with OK and verified the saved time stayed cleared after a refresh while the original title remained in All videos.
+- Profile switching, return to the same cover, sleep and wake, disconnected forwarding and reconnection, Music navigation, likes, playlists, queue and transport controls and session revocation passed on the same synthetic fixture.
+- The standalone guide, dashboard Help and site passed 30 checks at five viewport sizes. The [Cast test clip](https://eddolo.github.io/hostia/tv/#cast-sync) passed `python tests/tv_sync.py --verify` for all 15 click positions. This measures the file and cannot establish playback sync on a TV.
+- Physical 0.9.1 results are pending. To repeat the focus check, press OK on Movies, then Right. The highlight should move to Series. On Home, highlight an unfinished cover, press Menu (☰) and Back to cancel. Repeat with Remove, refresh and check the title remains in All videos without a saved time.
+
 ## Emulator and automated results for the 0.9.0 preview
 
 The Android 9 x86_64 emulator was run headless with a disposable snapshot, a loopback test hub and synthetic media. The APK has version code 27 and SHA-256
@@ -14,29 +26,34 @@ The Android 9 x86_64 emulator was run headless with a disposable snapshot, a loo
 - 2,049 videos, 128 subfolders, folder traversal, opening and returning to a folder, switching to a second viewer without library access and restoring the original viewer passed.
 - Returning from Details, sleep and wake, a cold launch while the test hub was unreachable and reconnecting without approval passed. Removing the emulator forwarding rule simulates an unreachable hub. It does not exercise a Wi-Fi radio.
 - JVM checks covered 4,096 tracks in 512 album groups, playlist order, focus anchors, caption timing and matching, resume boundaries, page reads, seeking, temporary links, bounded Cast input and timing. A separate headless browser test covered navigation and playback controls.
-- The on-device picture, sustained playback, audible sync, firmware installer and physical remote still require hardware checks.
+- The signed app passed Music focus, playback, seeking, likes, Play next, playlist insertion, queue, volume and revocation checks. Portrait MP4 playback, subtitle display, timeline cancellation and commit, resume removal, and compatible AVI playback with the original unchanged passed. The Help activity opened the bundled 0.9.0 instructions with no hub connected.
+- Installing the published 0.2.2 APK on the emulator separately detected the public update. After installation through the Android package installer, the app reported version 0.9.0, code 27, and opened again. Install permission was turned off afterwards.
+- The public APK, release asset and updater download matched the digest above. The public offline HTML also matched the file in the APK. The guide and website passed 30 checks at five viewport sizes.
+- The on-device picture, sustained playback, audible sync and physical remote still require hardware checks.
 
 To repeat, use the test executable built for loopback port 49231 in an isolated checkout. On Windows run `python tests/tv_upgrade.py --help` for the signed upgrade check and include `--stress` for two viewers and the large library. Use a blank, read-only, headless emulator. In a separate clean emulator run with the new APK installed, set `HOSTIA_TV_RECOVERY=1` and run `python tests/tv_emulator.py TEST_EXE 49231 emulator-PORT`. The latter uses a test forwarding rule and puts the emulator to sleep briefly.
 
 ## Hardware
 
-All physical checks below are **unrun**. Record each device separately. Android TV
+A Fire TV Stick user confirmed on 27 December 2026 that updating to 0.9.0 reopened the app with the existing viewer signed in. Like and Queue also worked on that Stick. The user reported that selecting a top tab moved focus into the page and the removal action was hard to find. These are user reports. The previous version, exact OS build, cancelled installation flow and preference retention were not independently verified.
+
+Record each device separately. Android TV
 hardware and an Android emulator do not establish Fire OS compatibility. Keep JVM
 and emulator results in a separate log. Vega OS is outside this Android APK test.
 
 | Check and expected result | Fire TV Stick HD, Fire OS 7 | Newer Fire OS stick | Physical Android TV |
 | --- | --- | --- | --- |
 | Clean install from the download link. Deny install permission, retry with permission granted only to the installer, then turn it off. Verify launcher icon and offline Help. | Unrun | Unrun | Unrun |
-| Upgrade the signed 0.2.2 installation in place. Exercise Check for updates, cancel once, then install. Verify the version, saved profile, valid sign-in and preferences. | Unrun | Unrun | Unrun |
+| Upgrade the signed 0.2.2 installation in place. Exercise Check for updates, cancel once, then install. Verify the version, saved profile, valid sign-in and preferences. | Partial · in-place update and retained viewer confirmed | Unrun | Unrun |
 | Discover the test hub, verify its fingerprint, deny a TV request and then approve a fresh request. Test manual pairing. Viewer access must stay within granted media. | Unrun | Unrun | Unrun |
-| Switch profiles during playback. Check that the previous library, queue, offers and covers disappear. Forget one profile, then revoke the other on the hub. Verify sign-in is required. | Unrun | Unrun | Unrun |
-| Scroll through a 4,096-song library with hundreds of albums, long names, missing tags and duplicate titles. Check search, Back, refreshed rows and focus on Like and Add to playlist. | Unrun | Unrun | Unrun |
-| Play music, insert Play next, open Queue and choose a track. Check the physical media buttons, timeline seek and cancel, repeat, volume, Stop and switching to video. Listen for overlapping audio. | Unrun | Unrun | Unrun |
+| Play music, return to Cinema and switch profiles. Check that the previous library, queue, offers and covers disappear. Forget one profile, then revoke the other on the hub. Verify sign-in is required. | Unrun | Unrun | Unrun |
+| Scroll through a 4,096-song library with hundreds of albums, long names, missing tags and duplicate titles. Check search, Back, refreshed rows and focus on Like and Add to playlist. | Partial · Like confirmed on 0.9.0 | Unrun | Unrun |
+| Play music, insert Play next, open Queue and choose a track. Check the physical media buttons, timeline seek and cancel, repeat, volume, Stop and switching to video. Listen for overlapping audio. | Partial · Queue confirmed on 0.9.0 | Unrun | Unrun |
 | Play a cleared feature-length video for at least 90 minutes. Check audio sync, subtitles and timeline at start, middle and end. Test held seek, Back, resume and completion. Record stalls, heat or crashes. | Unrun | Unrun | Unrun |
 | Start an incompatible video with compatible playback enabled. Check progress, cancellation, retry, picture proportions and return to a visible selector. | Unrun | Unrun | Unrun |
 | Disconnect Wi-Fi during playback and Refresh. Restore it, retry and verify a valid session survives. Pause and resume sharing separately. Check that expired access stays blocked. | Unrun | Unrun | Unrun |
 | Sleep and wake during music, a movie and a network interruption. Verify a single player, responsive controls, correct position and no unexpected audio after waking. | Unrun | Unrun | Unrun |
-| Cast a test tab with audio. Switch tabs, check sync and remote input with permission off and on. Stop from both ends. Verify access ends and the separate TV browser stays isolated. | Unrun | Unrun | Unrun |
+| Cast the [click and marker check](https://eddolo.github.io/hostia/tv/#cast-sync) with tab audio. Switch tabs, check sync and remote input with permission off and on. Stop from both ends. Verify access ends and the separate TV browser stays isolated. | Unrun | Unrun | Unrun |
 
 Record each outcome with the observed result and a redacted evidence reference.
 Flag unsupported remote keys or blocked installer flows explicitly. Leave any

@@ -1,5 +1,11 @@
 # Release history
 
+## TV 0.9.1 preview
+
+- The selected top tab keeps the remote highlight after OK. Down enters the page and Up from the first movie row returns to the active tab.
+- Remove an unfinished title from Home or press Menu (☰) on its cover and confirm Remove. Back cancels. The saved time resets for this viewer and the video stays in the library.
+- Added a [Cast audio timing check](https://eddolo.github.io/hostia/tv/#cast-sync) to the TV page.
+
 ## TV 0.9.0 preview
 
 - Keep separate profiles for up to eight viewers or hubs. Update in place to keep a valid remembered viewer. Temporary links remain session-only.

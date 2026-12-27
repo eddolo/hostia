@@ -172,6 +172,8 @@ public final class Cinema extends Activity {
         if(browserDialog!=null)browserDialog.dismiss();
         if(musicDialog!=null){musicDialog.dismiss();musicDialog=null;}
         if(page==MUSIC){if(status!=null)status.removeCallbacks(tickAudio);musicDesk=null;status=null;}
+        removal=null;cancelRemoval=null;
+        headerTabs.clear();activeTab=null;contentEntry=null;
         revision++;page=state;
         panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(dp(36),dp(21),dp(36),dp(18));panel.setBackgroundColor(BG);
@@ -622,18 +624,14 @@ public final class Cinema extends Activity {
                 runOnUiThread(()->{
                     if(page!=GRID||revision!=id||paused||isDestroyed())return;
                     reachability(connected);
-                    if(updated!=null){
+                    if(updated!=null&&removal==null){
                         if(cards!=null&&cards.hasFocus()){
                             Film choice=(Film)cards.getSelectedItem();
                             if(choice!=null)retain=choice.key;
                         }
                         View focused=getCurrentFocus();
                         acceptLibrary(updated);
-                        if(focused instanceof Category){
-                            ArrayList<View> matches=new ArrayList<>();
-                            getWindow().getDecorView().findViewsWithText(matches,((Category)focused).getText(),View.FIND_VIEWS_WITH_TEXT);
-                            for(View v:matches)if(v instanceof Category){v.requestFocus();break;}
-                        }
+                        if(focused instanceof Category)focusTab(((Category)focused).getText().toString());
                     }else schedulePoll();
                 });
             });
@@ -1072,12 +1070,13 @@ public final class Cinema extends Activity {
             if(episodes){seriesFilter="";filter(5);}else{lastFolder="";filter(4);}
         });
         if(labels.isEmpty())line(episodes?"Name episodes like Coast S01E02 to group them by season.":"Add videos to your linked Cinema folder to see them here.",16,MUTED);
-        if(labels.isEmpty()){all.requestFocus();return;}
+        if(labels.isEmpty()){contentEntry=all;if(!openingTab)all.requestFocus();return;}
         // The surrounding ScrollView would otherwise measure all the cards at once.
         ((ViewGroup)panel.getParent()).removeView(panel);setContentView(panel);
         ArrayList<String> keys=new ArrayList<>(labels.keySet());
         GridView grid=new GridView(this);
-        grid.setNumColumns(getResources().getConfiguration().screenWidthDp>=1100?4:3);
+        int columns=getResources().getConfiguration().screenWidthDp>=1100?4:3;
+        grid.setNumColumns(columns);bindGridHeader(grid,columns);
         grid.setHorizontalSpacing(dp(10));grid.setVerticalSpacing(dp(10));
         grid.setVerticalScrollBarEnabled(false);
         GradientDrawable ring=box(0x1894f4d4);ring.setStroke(dp(3),MINT);
@@ -1137,7 +1136,7 @@ public final class Cinema extends Activity {
             String path=keys.get(i);
             if(episodes){seriesFilter=path;filter(5);}else{lastFolder=folder=path;filter(3);}
         });
-        grid.setFocusableInTouchMode(true);grid.requestFocus();
+        if(!openingTab){grid.setFocusableInTouchMode(true);grid.requestFocus();}
         grid.setSelection(Math.max(0,keys.indexOf(episodes?seriesFilter:lastFolder)));
     }
     private ImageView backdrop;
@@ -1178,6 +1177,7 @@ public final class Cinema extends Activity {
         featured=f;
         heroName.setText(f.name);
         heroMeta.setText(metadata(f)+(f.position>0?"    ·    Resume "+Screen.time(f.position):"    ·    OK for details")+
+            (f.position>0?"    ·    Menu to remove from Continue watching":"")+
             (f.folder.isEmpty()?"":"    ·    "+f.folder));
         if(covers.get(f.key)!=null)backdrop.setBackground(null);
         backdrop.setImageBitmap(covers.get(f.key));
@@ -1260,7 +1260,43 @@ public final class Cinema extends Activity {
         if(!readySong){if(!playlist.isEmpty())tune(at);return;}
         if(radio.isPlaying())pauseAudio();else{startSong=true;radio.start();updateAudio();}
     }
-    // Draw from the actual focus state, including after a surface or window change.
+    // Header actions replace the view hierarchy synchronously. Restore the actual
+    // tab, including a highlighted neighbour, without posting a delayed focus jump.
+    private final Map<String,Category> headerTabs=new LinkedHashMap<>();
+    private Category activeTab;
+    private boolean openingTab;
+    private View contentEntry;
+    private void focusTab(String name){
+        Category tab=headerTabs.get(name);
+        if(tab!=null){tab.setFocusableInTouchMode(true);tab.requestFocus();}
+    }
+    private Category headerTab(String name,int font,boolean active,Runnable open){
+        Category tab=new Category(name,font,active,()->{
+            int before=revision;
+            openingTab=true;
+            try{open.run();}finally{openingTab=false;}
+            if(revision!=before)focusTab(name);
+        });
+        headerTabs.put(name,tab);
+        if(active)activeTab=tab;
+        tab.setOnKeyListener((v,k,e)->{
+            if(k!=KeyEvent.KEYCODE_DPAD_DOWN)return false;
+            if(e.getAction()==KeyEvent.ACTION_DOWN&&e.getRepeatCount()==0){
+                View entry=musicDesk==null?contentEntry:musicDesk.remembered();
+                if(entry!=null)entry.requestFocus();
+            }
+            return true;
+        });
+        return tab;
+    }
+    private void bindGridHeader(GridView grid,int count){
+        contentEntry=grid;
+        grid.setOnKeyListener((v,k,e)->{
+            if(k!=KeyEvent.KEYCODE_DPAD_UP||activeTab==null||grid.getSelectedItemPosition()>=count)return false;
+            if(e.getAction()==KeyEvent.ACTION_DOWN)activeTab.requestFocus();
+            return true;
+        });
+    }
     private final class Category extends TextView {
         final boolean active;
         final Paint ink=new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -1275,6 +1311,7 @@ public final class Cinema extends Activity {
         }
         protected void onFocusChanged(boolean focused,int direction,android.graphics.Rect old){
             super.onFocusChanged(focused,direction,old);
+            if(!focused)setFocusableInTouchMode(false);
             invalidate();
         }
         public void draw(Canvas c){
@@ -1307,8 +1344,8 @@ public final class Cinema extends Activity {
         TextView home=null;
         for(int i=0;i<titles.length;i++){
             if(i==5)top.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));
-            TextView tab=new Category(titles[i],font,selectedTab.equals(titles[i]),open[i]);
-            if(i==0)home=tab;
+            TextView tab=headerTab(titles[i],font,selectedTab.equals(titles[i]),open[i]);
+            if(i==0||selectedTab.equals(titles[i]))home=tab;
             tab.setPadding(dp(font*2/3),0,dp(font*2/3),0);
             top.addView(tab,new LinearLayout.LayoutParams(-2,dp(font+22)));
         }
@@ -1979,7 +2016,7 @@ public final class Cinema extends Activity {
             now=group(side,true,-1,-2,0);now.setGravity(Gravity.CENTER_HORIZONTAL);
             playerControls(side);
             songScroll.setOnScrollChangeListener((v,x,y,oldX,oldY)->place.y=y);
-            renderSongs(place.key,place.index,place.column,place.y,true);
+            renderSongs(place.key,place.index,place.column,place.y,!openingTab);
             if(chosenFolder!=null)chosenFolder.setOnKeyListener((v,k,e)->{
                 if(k!=KeyEvent.KEYCODE_DPAD_RIGHT||actions.isEmpty())return false;
                 if(e.getAction()==KeyEvent.ACTION_DOWN)remembered().requestFocus();
@@ -2231,10 +2268,11 @@ private Showcase lounge;
         return titles;
     }
     private void more(){
-        layout(DETAIL,"Cinema");selected=null;
+        secondaryPage("More");
         line("Hostia TV "+installedVersion()+"    ·    "+username,14,MINT);
         LinearLayout r=row();
-        button(r,"All videos",()->filter(4)).requestFocus();
+        contentEntry=button(r,"All videos",()->filter(4));
+        if(!openingTab)contentEntry.requestFocus();
         button(r,"Continue watching",()->filter(1));
         button(r,"Watchlist",()->filter(2));
         button(r,"Refresh",this::refresh);
@@ -2281,7 +2319,7 @@ private Showcase lounge;
         final TextView title=text("",Math.min(54,tall/11),TEXT),group=text("",small,MINT),meta=text("",small+2,TEXT);
 
         Film current;
-        TextView playButton;
+        TextView playButton,clearButton;
         int firstLoaded=-1,lastLoaded=-1;
         final Runnable motionStart=()->{if(lounge==this&&!paused&&current!=null&&motion()){if(scanningPoster)browser.postDelayed(this::motionWhenReady,500);else animateFilm(current);}};
         final Runnable fetchArt=this::nextImage;
@@ -2294,7 +2332,8 @@ private Showcase lounge;
             return nav(row,label,click,false);
         }
         TextView nav(LinearLayout row,String label,Runnable click,boolean activeTab){
-            TextView t=new Category(label,wide<960?13:17,activeTab,click);
+            TextView t=detail?new Category(label,wide<960?13:17,activeTab,click)
+                :headerTab(label,wide<960?13:17,activeTab,click);
             t.setPadding(dp(wide<960?7:12),0,dp(wide<960?7:12),0);
             row.addView(t,new LinearLayout.LayoutParams(-2,dp(wide<960?37:43)));
             return t;
@@ -2359,7 +2398,12 @@ private Showcase lounge;
                 });
                 if(queue.step(f,-1)!=null)button(actions,"Previous",()->jump(-1));
                 if(queue.step(f,1)!=null)button(actions,"Next",()->jump(1));
-            }else button(actions,"Details",()->chooseFilm(current,false));
+            }else{
+                contentEntry=playButton;
+                button(actions,"Details",()->chooseFilm(current,false));
+                clearButton=button(actions,"Remove from Continue watching",()->confirmRemoval(current));
+                clearButton.setVisibility(View.GONE);
+            }
             if(details)space();
             strip.setOrientation(LinearLayout.VERTICAL);
             if(!details){
@@ -2428,6 +2472,10 @@ private Showcase lounge;
                 if(!detail)select(sections.get(name).get(pos));
                 for(int i=0;i<((ViewGroup)playButton.getParent()).getChildCount();i++){
                     ((ViewGroup)playButton.getParent()).getChildAt(i).setOnKeyListener((v,k,e)->{
+                        if(k==KeyEvent.KEYCODE_DPAD_UP&&!detail){
+                            if(e.getAction()==KeyEvent.ACTION_DOWN)activeTab.requestFocus();
+                            return true;
+                        }
                         if(k!=KeyEvent.KEYCODE_DPAD_DOWN)return false;
                         if(e.getAction()==KeyEvent.ACTION_DOWN)rows.get(activeRow).focus(activeColumn);
                         return true;
@@ -2438,6 +2486,8 @@ private Showcase lounge;
                 browser.postDelayed(fetchArt,180);
             }else feed.setVisibility(View.GONE);
             if(detail)select(selected);
+            // Giving Play touch focus first would consume the next pointer tap.
+            if(openingTab)return;
             if(!detail&&returnToTile&&!rows.isEmpty())rows.get(activeRow).focus(activeColumn);
             else{
                 playButton.setFocusableInTouchMode(true);
@@ -2454,7 +2504,9 @@ private Showcase lounge;
             title.setText(f.name);
             group.setText((f.folder.isEmpty()?"Linked folder":f.folder).toUpperCase(Locale.ROOT));
             playButton.setText(f.position>0?"▶   Resume":"▶   Play");
-            meta.setText(metadata(f)+(f.position>0&&f.duration>0?"    ·    "+Screen.time(Math.max(0,f.duration-f.position))+" left":""));
+            if(clearButton!=null)clearButton.setVisibility(f.position>0?View.VISIBLE:View.GONE);
+            meta.setText(metadata(f)+(f.position>0&&f.duration>0?"    ·    "+Screen.time(Math.max(0,f.duration-f.position))+" left":"")+
+                (!detail&&f.position>0?"    ·    Menu to remove":""));
             art.setBackground(covers.get(f.key)==null?new Scenery(f.name):null);
             art.setImageBitmap(covers.get(f.key));
             browser.removeCallbacks(fetchArt);browser.postDelayed(fetchArt,170);
@@ -2710,7 +2762,7 @@ private Showcase lounge;
         int width=getResources().getConfiguration().screenWidthDp;
         int columns=columnsFor(width);
         int tileHeight=Math.max(78,Math.min((browseHeight()-headerHeight()-stripHeight()-36)/3,(width-56-10*(columns-1))*10/(16*columns)));
-        GridView g=new GridView(this);cards=g;g.setNumColumns(columns);
+        GridView g=new GridView(this);cards=g;g.setNumColumns(columns);bindGridHeader(g,columns);
         g.setVerticalSpacing(dp(8));g.setHorizontalSpacing(dp(10));g.setPadding(0,dp(8),0,0);
         g.setVerticalScrollBarEnabled(false);
         GradientDrawable ring=box(Color.TRANSPARENT);ring.setStroke(dp(3),MINT);
@@ -2788,12 +2840,21 @@ private Showcase lounge;
             }
             public void onNothingSelected(AdapterView<?> a){}
         });
-        index=Math.min(index,list.size()-1);feature(list.get(index));g.requestFocus();g.setSelection(index);
+        index=Math.min(index,list.size()-1);feature(list.get(index));
+        if(!openingTab)g.requestFocus();
+        g.setSelection(index);
+    }
+    private void secondaryPage(String name){
+        layout(DETAIL,"");selected=null;
+        panel.removeAllViews();panel.setPadding(dp(28),0,dp(28),dp(18));
+        libraryHeader(name,28);panel.addView(message);
     }
     private void search(){
-        layout(DETAIL,"Search videos");selected=null;
+        secondaryPage("Search");
+        line("Search videos",24,TEXT);
         EditText input=field("Title, folder, format or description",query,false);
-        fields(button(row(),"Search",()->{query=input.getText().toString().trim();index=filter=0;retain="";grid();}),input);input.requestFocus();
+        contentEntry=input;
+        fields(button(row(),"Find videos",()->{query=input.getText().toString().trim();index=filter=0;retain="";grid();}),input);
     }
     private ImageView poster;
     private String openKey(Hub h,Film film)throws Exception{
@@ -2883,9 +2944,56 @@ private Showcase lounge;
         layout(DETAIL,"");
         new Showcase(true).start();
     }
+    // Stay in the Cinema window. Some Android TV builds lose remote focus
+    // when a second window opens in response to the hardware Menu key.
+    private FrameLayout removal;
+    private Runnable cancelRemoval;
+    private void confirmRemoval(Film film){
+        if(page!=GRID||film==null||film.position<=0||hub==null||removal!=null)return;
+        int id=revision;
+        View origin=getCurrentFocus();
+        FrameLayout root=(FrameLayout)findViewById(android.R.id.content);
+        ViewGroup libraryView=(ViewGroup)root.getChildAt(0);
+        int focusMode=libraryView.getDescendantFocusability(),access=libraryView.getImportantForAccessibility();
+        FrameLayout overlay=new FrameLayout(this);
+        removal=overlay;
+        overlay.setBackgroundColor(0xc0050d0e);
+        LinearLayout box=new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(28),dp(19),dp(28),dp(16));
+        box.setBackground(box(0xff112328));box.setClickable(true);
+        TextView heading=text("Remove from Continue watching?",23,TEXT);
+        heading.setTypeface(Typeface.DEFAULT_BOLD);box.addView(heading);
+        TextView name=text(film.name,18,MINT);
+        name.setMaxLines(2);name.setEllipsize(android.text.TextUtils.TruncateAt.END);box.addView(name);
+        box.addView(text("This clears your saved time on all your devices. The video stays in your library.",16,MUTED));
+        LinearLayout controls=new LinearLayout(this);
+        controls.setGravity(Gravity.END);box.addView(controls);
+        cancelRemoval=()->{
+            if(removal!=overlay)return;
+            root.removeView(overlay);removal=null;cancelRemoval=null;
+            libraryView.setDescendantFocusability(focusMode);
+            libraryView.setImportantForAccessibility(access);
+            if(origin!=null){origin.setFocusableInTouchMode(true);origin.requestFocus();}
+        };
+        overlay.setOnClickListener(v->cancelRemoval.run());
+        button(controls,"Cancel",cancelRemoval);
+        TextView confirm=button(controls,"Remove",()->{
+            if(page==GRID&&revision==id&&removal==overlay)removeFromContinue(film,true);
+        });
+        int width=Math.min(590,getResources().getConfiguration().screenWidthDp-52);
+        overlay.addView(box,new FrameLayout.LayoutParams(dp(width),-2,Gravity.CENTER));
+        root.addView(overlay,new FrameLayout.LayoutParams(-1,-1));
+        libraryView.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+        libraryView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        confirm.setFocusableInTouchMode(true);confirm.requestFocus();
+    }
     private void removeFromContinue(){
-        Film film=selected;
-        if(page!=DETAIL||film==null||film.position<=0||hub==null)return;
+        if(page==DETAIL)removeFromContinue(selected,false);
+    }
+    private void removeFromContinue(Film film,boolean browsing){
+        if(film==null||film.position<=0||hub==null)return;
+        Runnable restore=browsing?this::grid:this::details;
         Hub source=hub;
         String session=source.token;
         // Keep the old position until the hub confirms. Cancelling a submitted
@@ -2894,11 +3002,23 @@ private Showcase lounge;
             Library.Progress.remove(source,film,session);
             return film;
         },removed->{
-            if(hub!=source||!session.equals(source.token)||removed!=selected)return;
+            if(hub!=source||!session.equals(source.token)||(!browsing&&removed!=selected))return;
             removed.position=0;
-            details();
+            if(browsing&&"Continue watching".equals(shelfName)&&filter==0&&query.isEmpty()){
+                // Keep the neighbouring cover selected when the row shrinks.
+                List<Film> left=new ArrayList<>();
+                int target=0;
+                for(Film f:library.all){
+                    if(f==removed)target=left.size();
+                    if(f.position>0)left.add(f);
+                }
+                if(left.isEmpty()){shelfName="All videos";homeKey=removed.key;}
+                else homeKey=left.get(Math.min(target,left.size()-1)).key;
+                returnToTile=true;
+            }
+            restore.run();
             Toast.makeText(this,"Removed from Continue watching",Toast.LENGTH_SHORT).show();
-        },this::details,null,null);
+        },restore,null,null);
     }
     private PlayQueue queue;
     // A temporary viewer can have the same name and media IDs as a saved home account.
@@ -3266,6 +3386,7 @@ private Showcase lounge;
             if(together){player.waitingForParty=true;queueMenu();resumeVideo=true;partyMenu();}
     }
     public void onBackPressed(){
+        if(cancelRemoval!=null){cancelRemoval.run();return;}
         if(page==PROFILES){returnFromProfiles();return;}
         if(page==CONNECT&&adding){profiles();return;}
         if(page==WAIT){if(cancelWait!=null)cancelWait.run();return;}
@@ -3286,6 +3407,17 @@ private Showcase lounge;
         logout();
     }
     public boolean dispatchKeyEvent(KeyEvent e){
+        if(removal!=null){
+            if(e.getKeyCode()==KeyEvent.KEYCODE_MENU)return true;
+            return super.dispatchKeyEvent(e);
+        }
+        if(page==GRID&&e.getKeyCode()==KeyEvent.KEYCODE_MENU&&!(getCurrentFocus() instanceof Category)){
+            Film film=lounge!=null?lounge.current:cards!=null&&cards.hasFocus()?(Film)cards.getSelectedItem():null;
+            if(film!=null&&film.position>0){
+                if(e.getAction()==KeyEvent.ACTION_DOWN&&e.getRepeatCount()==0)confirmRemoval(film);
+                return true;
+            }
+        }
         if(page==MUSIC&&musicDesk!=null){
             MusicDesk.Timeline bar=musicDesk.progress;
             if(e.getKeyCode()==KeyEvent.KEYCODE_MENU){
