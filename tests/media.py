@@ -8,9 +8,9 @@ import http.client
 from pathlib import Path
 from contextlib import contextmanager
 
-def api(path, token='', body=None, status=200):
+def api(path, token='', body=None, status=200, *, method=None):
     c = http.client.HTTPConnection('127.0.0.1', 47831, timeout=12)
-    c.request('POST' if body is not None else 'GET', '/api/'+path,
+    c.request(method or ('POST' if body is not None else 'GET'), '/api/'+path,
               json.dumps(body) if body is not None else None,
               {'Origin':'http://127.0.0.1:47831','Authorization':'Bearer '+token,
                'Content-Type':'application/json','Range':'bytes=0-1'})
@@ -39,7 +39,8 @@ def server(guest=''):
 
 def catalog(token,refresh=False):
     if refresh:
-        api('cinema/media',token,{},202)
+        # Match Cinema's bodyless Scan now request. This route never reads JSON.
+        api('cinema/media',token,status=202,method='POST')
     for _ in range(100):
         d = api('cinema/media',token)
         if not d['scanning']:
@@ -79,7 +80,7 @@ with tempfile.TemporaryDirectory() as tmp:
         owner,alex,jo = map(login,('owner','alex','jo'))
         assert not catalog(jo)['configured']
         assert len(catalog(alex)['items'])==2
-        api('cinema/media',alex,{},403)
+        api('cinema/media',alex,status=403,method='POST')
         assert not api('cinema/media?refresh=true',jo)['configured']
         added=sub/'New arrival.mp4'
         added.write_bytes(b'new film')
