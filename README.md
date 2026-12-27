@@ -6,7 +6,7 @@ Self-host a personal media library, files and backups on Windows, Linux, Docker 
 
 **Personal edition · Hub 2.0.0 · TV 0.2.0 · Cast Remote 0.2.1**
 
-[Website](https://eddolo.github.io/hostia/) · [Hub downloads and checksums](https://github.com/eddolo/hostia/releases/tag/v2.0.0) · [Fire TV APK](https://eddolo.github.io/hostia/tv.apk) · [TV installation and Cast](https://eddolo.github.io/hostia/tv/) · [Offline guide](https://eddolo.github.io/hostia/guide.html)
+[Website](https://eddolo.github.io/hostia/) · [Hub downloads and checksums](https://github.com/eddolo/hostia/releases/tag/v2.0.0) · [Fire TV APK](https://eddolo.github.io/hostia/tv.apk) · [TV installation and Cast](https://eddolo.github.io/hostia/tv/) · [Offline guide](https://github.com/eddolo/hostia/releases/download/v2.0.0/Hostia-Guide-2.0.0.html)
 
 For Fire TV, enter **eddolo.github.io/hostia/tv.apk** in Downloader. Keep the app installed when updating. The Android hub APK runs a server and is a separate download.
 
