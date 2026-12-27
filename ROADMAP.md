@@ -24,9 +24,9 @@ Start with [the recovery acceptance tests](RECOVERY-PLAN.md). These describe the
 
 - [ ] Cinema and Music. Check subtitle matching, conversion progress, covers, folder navigation, queue, timeline, watch parties and focus after Back. Measure Cast sound and picture sync and test remote clicks, scrolling and tab switching on a physical Fire TV.
 - [x] Drive, Files and Photos. Improve upload progress, retry, duplicate handling, privacy labels and recovery. Confirm what each account sees after a share is revoked.
-- [ ] Chat and Sites. Check reconnects, unread messages, draft visibility, publishing and removal on desktop and narrow phone screens.
+- [x] Chat and Sites. Check reconnects, unread messages, draft visibility, publishing and removal on desktop and narrow phone screens.
 - [ ] Rehearse real phone QR pairing, Android ARM hosting, Wi-Fi interruption and sleep. Record fresh install, update and uninstall on each supported platform. Track Mac encryption, notarization and first launch separately while it remains a preview.
-- [ ] Keep the in-app, standalone and website guides aligned. Test release packages, verify the public downloads and archive superseded builds.
+- [x] Keep the in-app, standalone and website guides aligned. Test release packages, verify the public downloads and archive superseded builds.
 
 # Hostia 1.0 release checklist
 

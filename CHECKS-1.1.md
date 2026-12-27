@@ -1,6 +1,12 @@
 # 1.1 release checks
 
-Candidate 4c492ca passed all three workflows. Windows checks included plain and encrypted 1.0 upgrades, backup recovery, a current-user install over 1.0, shortcut targets, uninstall with preserved files, offline Help, saved logins and browser app flows. The new Chat activity-marker assertion was added after those checks. The [Windows, Linux and TV checks](https://github.com/eddolo/hostia/actions/runs/52028211570), [Linux and Docker upgrades](https://github.com/eddolo/hostia/actions/runs/52028214236) and [Mac preview upgrades](https://github.com/eddolo/hostia/actions/runs/52028216933) use disposable data. The Android upgrade described below was repeated with the final signed package. The emulator also uninstalled the test server. ARM builds were checked inside the package only.
+Candidate 4c492ca passed all three workflows. Windows checks included plain and encrypted 1.0 upgrades, backup recovery, a current-user install over 1.0, shortcut targets, uninstall with preserved files, offline Help, saved logins and browser app flows. The [final main run](https://github.com/eddolo/hostia/actions/runs/52030028253) also passed the extended recovery and Chat tests, including notification of a new direct message and clearing the marker on opening that thread. The [Windows, Linux and TV checks](https://github.com/eddolo/hostia/actions/runs/52028211570), [Linux and Docker upgrades](https://github.com/eddolo/hostia/actions/runs/52028214236) and [Mac preview upgrades](https://github.com/eddolo/hostia/actions/runs/52028216933) use disposable data. The Android upgrade described below was repeated with the final signed package. The emulator also uninstalled the test server. ARM builds were checked inside the package only.
+
+## Delivery and rollback
+
+The [Pages deployment](https://github.com/eddolo/hostia/actions/runs/52030026399) passed. All 19 public assets across both GitHub releases matched their staged SHA-256 values. The hosted home, guide, TV page, APK, TV checksum and update feed matched the published sources. The maintenance tool archived three older downloads and found zero superseded files on a second check.
+
+On Windows, an isolated plain 1.0 profile was copied while stopped. After upgrading the working profile to 1.1 and uploading an additional file, 1.0 reopened the separate pre-upgrade copy. Viewer grants, playback position, watchlist and original shared bytes survived. The later upload was absent from the earlier copy as expected. This was a server test on loopback, separate from a manual desktop rollback.
 
 ## Internal review
 
