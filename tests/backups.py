@@ -40,7 +40,8 @@ def wait(t):
 owner=dict(name="Test",user="test",password="only-test-profile")
 person=dict(user="guest",password="only-guest-profile",role="member",enabled=True)
 with tempfile.TemporaryDirectory() as tmp:
-    root=Path(tmp)
+    # macOS may return /var as a symlink to /private/var. Compare against the same physical directory.
+    root=Path(tmp).resolve(strict=True)
     folder=root/("Hostia" if os.name=="nt" else "hostia")
     with hub(root):
         t=request("setup",owner)["token"]

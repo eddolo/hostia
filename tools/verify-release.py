@@ -153,7 +153,9 @@ def archives(files, v, guide):
             check(exe.mode & 0o111 and header[:4] == b"\x7fELF" and int.from_bytes(header[18:20], "little") == cpu,
                   f"Linux {arch} executable")
             check(tar.extractfile(prefix + "Hostia-Guide.html").read() == guide, f"Linux {arch} guide")
-            check(tar.extractfile(prefix + "compose.yaml").read() == files["compose"].read_bytes(), f"Linux {arch} compose")
+            # Linux checkouts use LF. A standalone copy staged on Windows may use CRLF.
+            compose = tar.extractfile(prefix + "compose.yaml").read().decode("utf-8").replace("\r\n", "\n")
+            check(compose == text("compose.yaml"), f"Linux {arch} compose")
     check(files["compose"].read_text(encoding="utf-8") == text("compose.yaml"), "Compose file")
     with tarfile.open(files["docker"], "r:gz") as tar:
         records = json.load(tar.extractfile("manifest.json"))
