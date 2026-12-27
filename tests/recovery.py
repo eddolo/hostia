@@ -52,6 +52,8 @@ with tempfile.TemporaryDirectory() as tmp:
                 login("owner",replacement,401)
                 owner=login("owner",replacement,factor=codes[1])
                 assert not api("account-password",owner)["active"]
+                api("local-login","",request,403)
+                check_tv()
                 login("guest",guest)
                 print("Restart preserved new passwords and enforced second factor")
                 continue
@@ -60,7 +62,18 @@ with tempfile.TemporaryDirectory() as tmp:
             viewer=login("guest",original)
             change(viewer,"create",403,password=original)
             change(viewer,"reset",403,password=original,target="owner",next=guest)
+            db=next(Path(tmp).rglob("hub.sqlite3"))
+            def check_tv():
+                con=sqlite3.connect(db)
+                try:assert con.execute("SELECT count(*) FROM home_viewers WHERE user='guest'").fetchone()==(0,)
+                finally:con.close()
+            fixture=sqlite3.connect(db)
+            try:
+                fixture.execute("INSERT INTO home_viewers VALUES('mock-tv','guest','TV',x'01',x'02',4102444800,'mock',x'03',x'04')")
+                fixture.commit()
+            finally:fixture.close()
             change(owner,"reset",password=original,target="guest",next=guest)
+            check_tv()
             assert not api("status",viewer)["profile"]
             assert api("status",owner)["profile"]["role"]=="owner"
             login("guest",original,401)
@@ -68,6 +81,15 @@ with tempfile.TemporaryDirectory() as tmp:
             assert api("status",viewer)["profile"]["role"]=="viewer"
             assert not api("account-password",owner)["active"]
             change(owner,"create",401,password="invalid")
+            change(viewer,"retire",403,password=guest)
+            retired=change(owner,"create",password=original)["key"]
+            secrets.append(retired)
+            change(owner,"retire",401,password="invalid")
+            assert api("account-password",owner)["active"]
+            change(owner,"retire",password=original)
+            assert not api("account-password",owner)["active"]
+            change("","recover",401,key=retired,next=replacement)
+            print("Kit retirement passed")
             key1=change(owner,"create",password=original)["key"]
             key2=change(owner,"create",password=original)["key"]
             secrets.extend([key1,key2])
@@ -76,7 +98,10 @@ with tempfile.TemporaryDirectory() as tmp:
             change("","recover",401,key="bad key",next=replacement)
             assert api("status",owner)["profile"]
             print("Permissions, viewer reset, session isolation and replacement passed")
-            owner2=login("owner",original)
+            saved=api("login","",dict(user="owner",password=original,remember="04"+"11"*64))
+            owner2=saved["token"]
+            request=dict(id=saved["device"])
+            assert api("local-login","",request)["nonce"]
             # Simulate a storage write failure after updating the password inside the transaction.
             db=next(Path(tmp).rglob("hub.sqlite3"))
             with sqlite3.connect(db) as fixture:
@@ -90,6 +115,7 @@ with tempfile.TemporaryDirectory() as tmp:
             with concurrent.futures.ThreadPoolExecutor(2) as pool:
                 results=list(pool.map(lambda _:change("","recover",None,key=key2,next=replacement),range(2)))
             assert results.count(200)==1 and set(results)<={200,401,429},results
+            api("local-login","",request,403)
             for t in owner,owner2:assert not api("status",t)["profile"]
             assert api("status",viewer)["profile"]
             change("","recover",401,key=key2,next=original)

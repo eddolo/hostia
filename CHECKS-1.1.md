@@ -1,4 +1,20 @@
-# 1.1 development checks
+# 1.1 release checks
+
+Candidate 4c492ca passed all three workflows. Windows checks included plain and encrypted 1.0 upgrades, backup recovery, a current-user install over 1.0, shortcut targets, uninstall with preserved files, offline Help, saved logins and browser app flows. The new Chat activity-marker assertion was added after those checks. The [Windows, Linux and TV checks](https://github.com/eddolo/hostia/actions/runs/52028211570), [Linux and Docker upgrades](https://github.com/eddolo/hostia/actions/runs/52028214236) and [Mac preview upgrades](https://github.com/eddolo/hostia/actions/runs/52028216933) use disposable data. The Android upgrade described below was repeated with the final signed package. The emulator also uninstalled the test server. ARM builds were checked inside the package only.
+
+## Internal review
+
+Reviewed local recovery and role restrictions, session and invitation revocation, media and file access, Cast permissions, backup exclusions, credential logging and package verification. Tests include pairing.py, recovery.py, backups.py and the browser suites. The extended Windows recovery test also checked kit retirement, removal of a simulated trusted TV record and rejection of the old desktop device ID immediately and after restart. The PC login test checks eligibility for a challenge. It does not simulate hardware authentication.
+
+Updated the database dependencies and checked time conversions for remembered devices. Cargo audit reported no known vulnerabilities in the final hub and desktop lockfiles. Maintenance warnings remain for paste, chrono and proc-macro-error. Dependency checks cannot establish that a service is safe to expose to the internet. No independent review was performed.
+
+On Windows, tests/interruption.py used a disposable server compiled for port 49231. After two abrupt process stops and a simulated failed database write, the retried Drive transfer matched the original bytes. An over-quota transfer was refused. This does not reproduce physical power loss or disk failure.
+
+## Final server measurements
+
+Repeated the server-only part of the benchmark below with 4c492ca. Three fresh profiles per build. Median launch time was 478 ms on 1.0 versus 467 ms on 1.1. Median scan time rose from 70 to 80 ms and working set rose from 12.20 to 19.68 MiB. Both reported 0% median idle CPU over five seconds. The first 1.0 launch took 1.49 seconds. These short runs vary with caching and background load. Search and playback numbers below are from the earlier browser run.
+
+The TV receiver and CastTimingTest.java are unchanged from 1.0. The Java 17 fixture passed with a 100 ms audio buffer releasing the picture at 100 ms, and a 40 ms packet following 60 ms of queued sound releasing at 100 ms. This tests scheduling only. Physical Fire TV sound and picture sync, remote control, real camera pairing, phone sleep and Wi-Fi loss, interactive Mac launch and a complete manual rollback remain open.
 
 ## Account access
 
@@ -8,7 +24,7 @@ The owner form and People flow ran at desktop width. Kit display, recovery and p
 
 ## Package checks
 
-The [Linux and Docker upgrade](https://github.com/eddolo/hostia/actions/runs/52024914188) and [both Mac preview architectures](https://github.com/eddolo/hostia/actions/runs/52024915428) passed at 1931037. Final packages need another run. The Windows development dependency esbuild was updated to 0.28.2. npm audit reported zero findings in the root and TV browser dependency trees after the update. This does not cover native dependencies.
+The [Linux and Docker upgrade](https://github.com/eddolo/hostia/actions/runs/52024914188) and [both Mac preview architectures](https://github.com/eddolo/hostia/actions/runs/52024915428) passed at 1931037. The Windows development dependency esbuild was updated to 0.28.2. npm audit reported zero findings in the root and TV browser dependency trees after the update.
 
 ## Upgrade and restart
 

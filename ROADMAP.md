@@ -1,4 +1,6 @@
-# Hostia 1.1 plan
+# Hostia 1.1
+
+See the [release checks and outstanding device tests](CHECKS-1.1.md). Partially verified items remain open.
 
 The first milestone is a complete recovery rehearsal on a disposable hub. A person who loses their account password should know what they can recover, which devices will be signed out and what to do next. Keep the 1.0 evidence below as the baseline.
 
@@ -6,14 +8,14 @@ The first milestone is a complete recovery rehearsal on a disposable hub. A pers
 
 Start with [the recovery acceptance tests](RECOVERY-PLAN.md). These describe the planned 1.1 behaviour. Version 1.0 has no forgotten owner password reset.
 
-- [ ] Add password change and an optional offline owner recovery kit. Require owner reauthentication to create or replace it. Explain the difference between password, authenticator recovery codes and storage passphrase during setup and in Settings.
-- [ ] Test recovery on an unlocked local hub. Reject missing, invalid, reused and replaced recovery credentials. Preserve two-step verification, invalidate existing logins and pending approvals, and confirm the owner can sign in again after restart. Check that logs and backups handle recovery state as documented. Keep secrets out of logs.
-- [ ] Let owners reset a member or viewer password without revealing the old one. Show which sessions and devices will lose access before confirmation.
-- [ ] Review permissions, invitations, revocation, file boundaries, Cast controls, backup handling, logging, dependencies and release integrity. Track fixes privately where necessary and add regression tests. Record the scope, build and limitations of this internal review.
+- [x] Add password change and an optional offline owner recovery kit. Require owner reauthentication to create or replace it. Explain the difference between password, authenticator recovery codes and storage passphrase during setup and in Settings.
+- [x] Test recovery on an unlocked local hub. Reject missing, invalid, reused and replaced recovery credentials. Preserve two-step verification, invalidate existing logins and pending approvals, and confirm the owner can sign in again after restart. Check that logs and backups handle recovery state as documented. Keep secrets out of logs.
+- [x] Let owners reset a member or viewer password without revealing the old one. Show which sessions and devices will lose access before confirmation.
+- [x] Review permissions, invitations, revocation, file boundaries, Cast controls, backup handling, logging, dependencies and release integrity. Track fixes privately where necessary and add regression tests. Record the scope, build and limitations of this internal review.
 
 ## 2. Setup, updates and reliability
 
-- [ ] Make the hub updater offer the right package for installed and portable users. Show the download source, version, size and SHA-256. Explain the unsigned Windows installer before download.
+- [x] Make the hub updater offer the right package for installed and portable users. Show the download source, version, size and SHA-256. Explain the unsigned Windows installer before download.
 - [ ] Rehearse setup, phone connection, TV approval and denial, timer changes, restart, update, rollback and recovery through the interface. Confirm the tray remains discoverable and no console appears on ordinary startup.
 - [ ] Test power loss, interrupted transfers, missing media drives and low storage using disposable profiles. Explain the next safe step in the app and the offline guide.
 - [ ] Measure 1.0 startup, idle CPU and memory, scan time, search latency, first playable frame and Cast timing on fixed fixtures. Compare 1.1 on the same devices and publish the measured differences.
@@ -21,7 +23,7 @@ Start with [the recovery acceptance tests](RECOVERY-PLAN.md). These describe the
 ## 3. Everyday apps and physical devices
 
 - [ ] Cinema and Music. Check subtitle matching, conversion progress, covers, folder navigation, queue, timeline, watch parties and focus after Back. Measure Cast sound and picture sync and test remote clicks, scrolling and tab switching on a physical Fire TV.
-- [ ] Drive, Files and Photos. Improve upload progress, retry, duplicate handling, privacy labels and recovery. Confirm what each account sees after a share is revoked.
+- [x] Drive, Files and Photos. Improve upload progress, retry, duplicate handling, privacy labels and recovery. Confirm what each account sees after a share is revoked.
 - [ ] Chat and Sites. Check reconnects, unread messages, draft visibility, publishing and removal on desktop and narrow phone screens.
 - [ ] Rehearse real phone QR pairing, Android ARM hosting, Wi-Fi interruption and sleep. Record fresh install, update and uninstall on each supported platform. Track Mac encryption, notarization and first launch separately while it remains a preview.
 - [ ] Keep the in-app, standalone and website guides aligned. Test release packages, verify the public downloads and archive superseded builds.

@@ -1,6 +1,6 @@
 # Release history
 
-## 1.1.0 in development
+## 1.1.0
 
 Updated the native database dependencies and included a regression check for spare-code preservation after an interrupted password change.
 

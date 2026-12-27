@@ -143,9 +143,16 @@ async function narrow(p){
  await click(member,'Send');await wait(member,'Meet by the sea');
  await open(viewer,'Chat');await wait(viewer,'Meet by the sea');await narrow(viewer);
  assert.equal(await viewer.locator('textarea').count(),0);
+ await open(owner,'Chat');
+ const ada=owner.locator('.threadList button').filter({hasText:'ada'});
+ await ada.waitFor();
+ const activity=ada.locator('[aria-label="New activity"]');
+ assert.equal(await activity.count(),0);
  await member.locator('.threadList button').filter({hasText:'owner'}).click();
  await member.getByLabel('Message',{exact:true}).fill('Meet after the rehearsal');await click(member,'Send');await wait(member,'Meet after the rehearsal');
- await open(owner,'Chat');await owner.locator('.threadList button').filter({hasText:'ada'}).click();
+ await activity.waitFor({state:'attached',timeout:15000});
+ await ada.click();
+ await activity.waitFor({state:'detached'});
  await wait(owner,'Meet after the rehearsal');assert.equal(await viewer.getByRole('log').getByText('Meet after the rehearsal',{exact:true}).count(),0);
  console.log('Room, viewer read only and direct message passed');
  await open(owner,'Sites');await owner.getByLabel('Site name').fill('Garden');

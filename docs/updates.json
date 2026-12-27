@@ -1,39 +1,43 @@
 {
   "schema": 1,
-  "hub": "1.0.0",
-  "mac": "1.0.0",
+  "hub": "1.1.0",
+  "mac": "1.1.0",
   "files": {
+    "setup": {
+      "bytes": 31729237,
+      "sha256": "c3c35de2b8a1d5cad41a6e5eb6fe74595b0fd7b284fe724799ee23acf3fcf363"
+    },
     "windows": {
-      "bytes": 47138935,
-      "sha256": "7b2a5cf72be5a4a04848a39c275f66ee856cef9e7de670c08a1d08616990c1fd"
+      "bytes": 47255655,
+      "sha256": "feccd605752b57903f2fbc9c6f55f013d201e480eb84883d38bfecd3eca9f6ab"
     },
     "linux": {
-      "bytes": 5825305,
-      "sha256": "ab3d03a0002bcad0db0987a28fe1995837615a2598e90264826c5ffd5a3b0c5f"
+      "bytes": 5929802,
+      "sha256": "0d59710f3389c0ee8990df9dca68d16fa3e1cb75ef077151e7b39ae7784ff409"
     },
     "arm": {
-      "bytes": 5989675,
-      "sha256": "299b82a60db291bfa24f48441290b22035e91520ff4c66faba1f545cc2e98b94"
+      "bytes": 6088922,
+      "sha256": "820d5269aa4398ade0aace104df60b828f53e1fc4b0a00b62057f276c31553f4"
     },
     "android": {
-      "bytes": 16397240,
-      "sha256": "c26297e72b49119c1b3a04fb011fe06ba5770b92f2795a2dd9d01211058ab275"
+      "bytes": 16692152,
+      "sha256": "1117e1fb495209e5288c7196ab57a9d49c43c188a29903b5bf05dfb9e93dcc54"
     },
     "docker": {
-      "bytes": 35734896,
-      "sha256": "fd9ca54f6776337d6dfb76cede9893209c88e1cbd56f20441acfed5051ac7131"
+      "bytes": 35837459,
+      "sha256": "1cee9d2b823e7d45a68b6e09e3c401198128de5fc34355214480e03e5bf4b9ee"
     },
     "compose": {
-      "bytes": 444,
-      "sha256": "d8b57ee51bab5384fb82c2b009f5dc4fc989d0532039e52d102cb4f62b6b59a5"
+      "bytes": 421,
+      "sha256": "ce68fe45699d31edeb06e06c4beaf61b3f7840d5f679fa5674ae66c393747dd4"
     },
     "apple": {
-      "bytes": 8026055,
-      "sha256": "ebceaf4c41ac8ddf4a85f099f857201e09d3dbae5a32eeb11d29a68d25b2322d"
+      "bytes": 8105173,
+      "sha256": "d3c1db0edfb528b073eecafed31ca895b9b1714d324b222c54113f00a0afc64a"
     },
     "intel": {
-      "bytes": 7602317,
-      "sha256": "84bd37c96cd26e067df3ae1c6a4b9fcd57d7605fa35943737bd717b9bfb7f02a"
+      "bytes": 7677278,
+      "sha256": "3b4388ded8b71d560bc84eda7e1726bab4dfffbc1f6c927870d59022a0040a85"
     }
   }
 }
