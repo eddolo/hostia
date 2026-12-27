@@ -11,7 +11,7 @@ def api(path, token='', body=None, expected=200):
     c.close()
     assert r.status==expected,(path,r.status,b[:80])
     if expected==200:
-        return b if path.startswith('cinema/cover/') or path=='cinema/preview' or path.startswith(('drive/','transfers/')) else json.loads(b)
+        return b if path.startswith('cinema/cover/') or path=='cinema/preview' or path.startswith(('drive/','sync/','transfers/')) else json.loads(b)
 
 with tempfile.TemporaryDirectory() as tmp:
     env={**os.environ,'LOCALAPPDATA':tmp,'XDG_DATA_HOME':tmp}
@@ -84,7 +84,13 @@ with tempfile.TemporaryDirectory() as tmp:
         change('purge',id=song)
         api('cinema',owner,info,404)
         api('cinema/preview',owner,info,404)
+        assert api(f'sync/{video}/1',alex)==b'end'
+        api(f'sync/{video}/1',jo,expected=404)
+        change('sync-upload',name='PREVIEW.webm',size=1,expected=409)
         change('read',user='jo')
+        change('sync-upload',name='demo.txt',size=1,expected=403)
+        api(f'sync/{video}/1',alex,expected=403)
+        api(f'sync/{video}/1',jo,expected=403)
         cover=f'cinema/cover/drive/{video}'
         sample=bytes([255,216,255,1,255,217])
         api(cover,jo,sample,403)

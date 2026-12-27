@@ -33,6 +33,8 @@ Hostia focuses on built-in apps. There is no third-party app platform or promise
 
 - Single-file transfers passed on isolated Windows. Covered the exact expiry boundary with a test clock value, interrupted access between chunks, recipient decline, bin cancellation, folder privacy, wrong accounts and Cinema-only sessions. The browser suite sent a real generated image from a 390 px member session to a 360 px viewer, verified downloaded bytes and cancelled access. Repeated plain and protected 1.1.0 upgrades and verified encrypted restoration retained the file and cleared transfer rights.
 
+- Private Drive sync passed against the isolated Windows package. Chromium headless used its origin-private filesystem in place of the OS folder picker and manually advanced the minute callback. Verified both directions, exact multi-chunk bytes, two conflicting originals and their separate copies, dot-file exclusion, local deletion, automatic additions and interrupted upload resume. Server tests rejected shared-folder sync and name collisions. Check real directory permissions and browser sleep separately.
+
 ## Later milestones
 
 - **1.3** Improve Cinema and Music metadata, subtitles, playlists, Cast controls and playback on real TVs.

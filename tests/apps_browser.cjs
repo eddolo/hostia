@@ -53,6 +53,7 @@ async function session(name,width){
  p.setDefaultTimeout(7500);
  p.on('pageerror',e=>errors.push(e.message));
  accounts.push(p);
+ if(name==='owner')await require('./drive_sync.cjs').install(p);
  await p.goto(base);
  if(name==='owner')await signIn(p,true);
  else{
@@ -94,6 +95,7 @@ async function narrow(p){
  assert.equal(await member.locator('.preview img').evaluate(async i=>{await i.decode();return i.naturalWidth}),36);
  await narrow(member);await click(member,'Close photo');
  await open(owner,'Drive');await wait(owner,'No folders yet.');
+ await require('./drive_sync.cjs')(owner,click,file);
  await open(viewer,'Photos');await wait(viewer,'No albums yet.');
  await open(member,'Drive');await member.locator('.dir').filter({hasText:'Coast'}).click();
  await click(member,'Send file');

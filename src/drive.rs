@@ -116,7 +116,14 @@ pub async fn change(State(h):State<Shared>,headers:HeaderMap,Json(c):Json<Change
                 sql(tx.execute("DELETE FROM grants WHERE folder=?1",[f]))?;
                 sql(tx.execute("DELETE FROM folders WHERE id=?1",[f]))?;
             }
-            "upload"|"photo-backup"=>{
+            "upload"|"photo-backup"|"sync-upload"=>{
+                if action=="sync-upload"{
+                    if !a.manage||sql(tx.query_row("SELECT EXISTS(SELECT 1 FROM grants WHERE folder=?1)",[f],|r|r.get::<_,bool>(0)))?{
+                        return Err(FORBIDDEN)
+                    }
+                    if sql(tx.query_row("SELECT EXISTS(SELECT 1 FROM documents WHERE folder=?1 AND name=?2 COLLATE NOCASE)",
+                        params![f,name],|r|r.get::<_,bool>(0)))?{return Err(STALE)}
+                }
                 if action=="photo-backup" && (!a.manage || size>32*1048576 ||
                    sql(tx.query_row("SELECT EXISTS(SELECT 1 FROM grants WHERE folder=?1)",[f],|r|r.get::<_,bool>(0)))?){
                     return Err((StatusCode::FORBIDDEN,"Photo backup requires a private folder you own."))
@@ -181,11 +188,22 @@ pub async fn write(State(h):State<Shared>,headers:HeaderMap,Path((id,part)):Path
     Ok(StatusCode::NO_CONTENT)
 }
 pub async fn read(State(h):State<Shared>,headers:HeaderMap,Path((id,part)):Path<(i64,i64)>)->Result<impl IntoResponse,Failure>{
+    read_chunk(&h,&headers,id,part,false)
+}
+
+pub async fn sync_read(State(h):State<Shared>,headers:HeaderMap,Path((id,part)):Path<(i64,i64)>)->Result<impl IntoResponse,Failure>{
+    read_chunk(&h,&headers,id,part,true)
+}
+
+fn read_chunk(h:&Hub,headers:&HeaderMap,id:i64,part:i64,private:bool)->Result<axum::response::Response,Failure>{
     let db=h.db.lock().map_err(|_|INTERNAL)?;
     let p=principal(&h,&headers)?;
     let (folder,author,size,received)=document(&db,id)?;
     let a=access(&db,&p,folder)?;
+    if private&&(!a.manage||author!=p.user||sql(db.query_row("SELECT EXISTS(SELECT 1 FROM grants WHERE folder=?1)",[folder],|r|r.get::<_,bool>(0)))?){
+        return Err(FORBIDDEN)
+    }
     if received<size && (author!=p.user||!a.upload){return Err(MISSING)}
     let data:Vec<u8>=sql(db.query_row("SELECT bytes FROM parts WHERE doc=?1 AND part=?2",params![id,part],|r|r.get(0)).optional())?.ok_or(MISSING)?;
-    Ok(([(header::CONTENT_TYPE,"application/octet-stream"),(header::CONTENT_DISPOSITION,"attachment")],data))
+    Ok(([(header::CONTENT_TYPE,"application/octet-stream"),(header::CONTENT_DISPOSITION,"attachment")],data).into_response())
 }

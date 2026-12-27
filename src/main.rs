@@ -445,6 +445,7 @@ fn router(h:Shared,lan:Option<(String,internet::Gate,String)>)->Router{
         .route("/api/files/{id}",get(storage::download))
         .layer(DefaultBodyLimit::max(4096))
         .route("/api/cinema/cover/{source}/{id}",get(cinema::cover).post(cinema::save).layer(DefaultBodyLimit::max(256*1024)))
+        .route("/api/sync/{id}/{part}",get(drive::sync_read))
         .route("/api/drive/{id}/{part}",get(drive::read).post(drive::write).layer(DefaultBodyLimit::max(drive::CHUNK)))
         .route("/api/chat",get(chat::read).post(chat::send).layer(DefaultBodyLimit::max(16384)))
         .route("/api/party",post(party::update).layer(DefaultBodyLimit::max(32768)))

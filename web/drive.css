@@ -9,3 +9,7 @@
 .manage .drive form label{min-width:0;flex:1 1 150px}
 .drive input,.drive select{min-width:0;max-width:100%;box-sizing:border-box}
 .drive select{padding:10px;border-radius:8px;border:1px solid #b4ceca;background:white}
+
+.drive .syncPlan{max-height:16rem;overflow:auto;background:white;padding:0 12px;border-radius:10px}
+.drive .syncPlan p{padding:7px 0;margin:0;border-bottom:1px solid #dbe7e4}
+.drive .folderSync h4{margin:12px 0}

@@ -1,6 +1,7 @@
 import React,{useState,useEffect,useRef} from "react";
 import {Folder,RefreshCw,Trash2,Download} from "lucide-react";
 import "./drive.css";
+import {DriveSync} from "./DriveSync";
 
 export type Doc={digest?:string,id:number,name:string,author:string,received:number,size:number,trash:boolean};
 export type Dir={parent:number|null,id:number,name:string,creator:string,manage:boolean,upload:boolean,cap:number,files:Doc[],grants:{user:string,contribute:boolean}[]};
@@ -14,6 +15,7 @@ export function Drive({request,user,viewer}:Props){
  const [error,warn]=useState(""),[note,tell]=useState(""),[bin,trash]=useState(false);
  const [pending,ask]=useState<{action:string,id?:number,label:string}>();
  const [retry,retain]=useState<{file:File,id:number,folder:number}>();
+ const [syncing,lockSync]=useState(false);
  const [sending,send]=useState<number>();
  const [progress,show]=useState<number>(),stop=useRef(false);
  const folder=data?.folders.find(f=>f.id===current);
@@ -100,7 +102,8 @@ export function Drive({request,user,viewer}:Props){
   {error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
   {retry&&retry.folder===current&&folder?.upload&&!busy&&rows.map(d=>d.id===retry.id&&d.received<d.size&&d.author===user&&<div key={d.id} className="group"><button onClick={()=>upload(retry.file,d)}>Retry upload</button><span>{d.name} · {fmt(d.received)} of {fmt(d.size)} saved</span></div>)}
   {progress!=null&&<div className="group"><span>{progress}%</span><progress aria-label="Transfer progress" value={progress} max={100}/><button onClick={()=>{stop.current=true}}>Stop transfer</button></div>}
-  <fieldset disabled={busy}>
+  {folder?.manage&&!folder.grants.length&&!bin&&<DriveSync key={folder.id} id={folder.id} request={request} refresh={load} lock={lockSync} disabled={busy}/>}
+  <fieldset disabled={busy||syncing}>
    {!!data?.transfers?.length&&<details open={!folder}>
     <summary>File transfers · {data.transfers.length}</summary>
     <p>Downloads expire at the time shown on this device. Saved copies stay with the recipient.</p>
