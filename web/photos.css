@@ -8,6 +8,21 @@
 .photos .gallery img{width:100%;aspect-ratio:18/13;object-fit:cover;border-radius:8px;display:block}
 .gallery small{text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
 .photos .preview img{width:100%;display:block;max-height:62vh;object-fit:contain;margin-top:12px;background:#112d2d;border-radius:12px}
-.photos .preview{margin:14px 0}
+.photos .gallery .thumb{display:grid;place-items:center;aspect-ratio:18/13;background:#dcece6;border-radius:8px}
+.photos .gallery .thumb img{height:100%;min-height:0}
+.photos .photoSort input,.photos .photoSort select{max-width:100%;min-width:0;padding:10px;border:1px solid #b4ceca;border-radius:9px;background:white;color:#173633}
+.photos .photoSort input{flex:1 1 190px}
+.photos dialog.preview{margin:auto;padding:12px 18px;width:min(960px,95vw);max-height:96dvh;box-sizing:border-box;background:#102724;border:1px solid #375751;color:white;border-radius:16px}
+.photos .preview::backdrop{background:#020907db}
+.photos .fullPhoto{display:grid;place-items:center;height:min(62dvh,720px);touch-action:pan-y pinch-zoom}
+.photos .fullPhoto img{max-height:min(62dvh,720px);margin:0}
+.photos .preview section>div{flex:1;text-align:center;min-width:0}
+.photos .preview section small{color:#bfdcd4}
+.photos .preview section button{padding:9px 12px;background:#21423c;color:white;border:1px solid #50766c}
+.photos .preview section button:hover{background:#326057}
+body:has(dialog.preview[open]){overflow:hidden}
 .photos input,.photos form label,.photos .album span{max-width:100%;min-width:0}
 @media(max-width:500px){.photos .gallery{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.manage .photos .photoNested{display:flex;align-items:center;gap:8px}
+.manage .photos .photoNested input{width:auto;min-height:0}

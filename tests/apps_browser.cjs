@@ -96,6 +96,7 @@ async function narrow(p){
  await narrow(member);await click(member,'Close photo');
  await open(owner,'Drive');await wait(owner,'No folders yet.');
  await require('./drive_sync.cjs')(owner,click,file);
+ await require('./photo_gallery.cjs')(owner,click,open,narrow);
  await open(viewer,'Photos');await wait(viewer,'No albums yet.');
  await open(member,'Drive');await member.locator('.dir').filter({hasText:'Coast'}).click();
  await click(member,'Send file');

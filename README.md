@@ -36,6 +36,8 @@ Run Hostia Setup on Windows x64 to install for your account. Launch **Hostia** f
 
 Before upgrading, verify a backup and keep your original media. Stop the old hub and preserve its data folder or volume. [Release checks and remaining hardware tests](ROADMAP.md). Android host and TV upgrades were tested on emulators. Check Cast timing on your own device.
 
+Automatic photo backup can include subfolders by request and warns about incomplete copies. Photos in 1.2 development has a continuous gallery, filename search and sorting. Move through a filtered album with arrow keys or a horizontal swipe and close the viewer to return to the grid.
+
 In 1.2 development, preview two-way file sync between a private Drive folder and a chosen browser directory. Copy missing files once or check every minute while open. Conflicts require review, and deletions stay local. See the offline guide for supported types, permission requirements and interrupted copies.
 
 Drive in 1.2 development can send an individual file to a hub account for 15 minutes through 7 days. Both parties can end the transfer. Folder access stays unchanged.

@@ -35,6 +35,8 @@ Hostia focuses on built-in apps. There is no third-party app platform or promise
 
 - Private Drive sync passed against the isolated Windows package. Chromium headless used its origin-private filesystem in place of the OS folder picker and manually advanced the minute callback. Verified both directions, exact multi-chunk bytes, two conflicting originals and their separate copies, dot-file exclusion, local deletion, automatic additions and interrupted upload resume. Server tests rejected shared-folder sync and name collisions. Check real directory permissions and browser sleep separately.
 
+- Photos, Windows package and dedicated headless Chromium. The gallery test used 32 generated images, a simulated picker backed by real browser storage and an accelerated second scan. Verified top-level default, opt-in nested backup, hidden directory exclusion, duplicates, late arrival, search, filename sorting, deep selection, keyboard, synthetic swipe and focus return at 390 px. Real mobile touch and OS background scheduling remain untested.
+
 ## Later milestones
 
 - **1.3** Improve Cinema and Music metadata, subtitles, playlists, Cast controls and playback on real TVs.
