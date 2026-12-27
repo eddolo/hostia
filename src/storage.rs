@@ -55,7 +55,7 @@ pub struct Account {user:String,role:String,enabled:bool}
 pub struct Item {description:Option<String>,cover:bool,id:i64,name:String,author:String,size:i64}
 #[derive(Serialize)]
 pub struct Library {
-    locked:bool,users:Vec<Account>,files:Vec<Item>,quota:i64,used:i64,
+    incoming:i64,locked:bool,users:Vec<Account>,files:Vec<Item>,quota:i64,used:i64,
     adapters:Vec<String>,network:Option<network::Info>
 }
 #[derive(Deserialize)]
@@ -86,7 +86,9 @@ pub async fn library(State(h):State<Shared>,headers:HeaderMap)->Result<Json<Libr
         .map_err(|_|INTERNAL)?.collect::<Result<_,_>>().map_err(|_|INTERNAL)?;
     let adapters=if owner{network::adapters().into_iter().map(|a|a.ip.to_string()).collect()}else{vec![]};
     let network=if owner{h.network.lock().map_err(|_|INTERNAL)?.as_ref().map(|n|{let mut info=n.info.clone();info.forwarding=n.lease.as_ref().map(pcp::Forwarding::status);info.remaining=info.guest.filter(|_|!info.persistent).map(|_|n.scope.remaining().as_secs());info})}else{None};
-    Ok(Json(Library{locked:owner&&h.security.locked(),users,files,quota:quota(&db)?,used:used(&db)?,adapters,network}))
+    let incoming=db.query_row("SELECT count(*) FROM transfers WHERE recipient=?1 AND started<=?2 AND until>?2",
+        params![me.user,pairing::now() as i64],|r|r.get(0)).map_err(|_|INTERNAL)?;
+    Ok(Json(Library{incoming,locked:owner&&h.security.locked(),users,files,quota:quota(&db)?,used:used(&db)?,adapters,network}))
 }
 pub async fn account(State(h):State<Shared>,headers:HeaderMap,Json(c):Json<Change>)->Result<StatusCode,Failure>{
     owner(&h,&headers)?;

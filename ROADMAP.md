@@ -37,6 +37,8 @@ Hostia focuses on built-in apps. There is no third-party app platform or promise
 
 - Photos, Windows package and dedicated headless Chromium. The gallery test used 32 generated images, a simulated picker backed by real browser storage and an accelerated second scan. Verified top-level default, opt-in nested backup, hidden directory exclusion, duplicates, late arrival, search, filename sorting, deep selection, keyboard, synthetic swipe and focus return at 390 px. Real mobile touch and OS background scheduling remain untested.
 
+- Integrated Home transfer count, per-account Drive search and same-folder navigation passed at phone width. The viewer found an authorised file by name and could not find the private child folder. The isolated failure fixture verified a quota refusal, aborted chunk write, successful retry and two abrupt process exits. This is a process-level test, not a physical power cut.
+
 ## Later milestones
 
 - **1.3** Improve Cinema and Music metadata, subtitles, playlists, Cast controls and playback on real TVs.

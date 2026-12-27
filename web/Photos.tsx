@@ -15,8 +15,8 @@ async function digest(file:Blob){
  return Array.from(result,n=>n.toString(16).padStart(2,"0")).join("")
 }
 
-export function Photos({request,user,viewer}:Props){
- const [dirs,set]=useState<Dir[]>([]),[id,select]=useState(0);
+export function Photos({request,user,viewer,initial,showDrive}:Props&{initial:number,showDrive:(id:number)=>void}){
+ const [dirs,set]=useState<Dir[]>([]),[id,select]=useState(initial);
  const [busy,wait]=useState(false),[note,tell]=useState(""),[error,warn]=useState("");
  const [watching,watch]=useState(""),[nested,include]=useState(false);
  const cancel=useRef(false),timer=useRef<number|undefined>(undefined),alive=useRef(true);
@@ -24,7 +24,10 @@ export function Photos({request,user,viewer}:Props){
  const picker=(window as Picker).showDirectoryPicker;
  async function read(){
    const result:Listing=await (await request("drive")).json();
-   if(alive.current)set(result.folders);
+   if(alive.current){
+     set(result.folders);
+     if(id&&!result.folders.some(f=>f.id===id)){select(0);warn("Album unavailable. Check folder access in Drive.")}
+   }
    return result.folders.find(d=>d.id===id)
  }
  function stop(){
@@ -127,7 +130,7 @@ export function Photos({request,user,viewer}:Props){
      {dirs.map(d=><button key={d.id} className="album" disabled={busy} onClick={()=>open(d.id)}><Camera size={20}/><span>{d.name}<small>{photos(d).length} photos · {d.creator===user?(d.grants.length?"Shared":"Your folder"):"From "+d.creator}</small></span></button>)}
      {!dirs.length&&<p>No albums yet.</p>}</>:
    <>
-    <section><button disabled={busy} onClick={()=>open(0)}>All albums</button><h3>{album.name}</h3></section>
+    <section><button disabled={busy} onClick={()=>open(0)}>All albums</button><h3>{album.name}</h3><button disabled={busy||!!watching} onClick={()=>showDrive(id)}>Open in Drive</button></section>
     {album.upload&&<><p>JPEG, PNG or WebP · up to 32 MiB each. Original files can include location details. {album.manage&&!album.grants.length?"Private folder.":"Shared folder. Others can see your uploads."}</p>
      {!busy&&!watching&&<div className="group"><label className="pick">Add photos<input type="file" aria-label="Add photos" accept=".jpeg,.jpg,.png,.webp" multiple onChange={e=>{
        const files=Array.from(e.target.files??[]);e.target.value="";if(files.length){cancel.current=false;sync(files)}

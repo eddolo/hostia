@@ -106,7 +106,8 @@ async function narrow(p){
  await click(member,'Send to account');
  await member.locator('summary').filter({hasText:'File transfers'}).click();
  await button(member,'Cancel transfer').waitFor();
- await open(viewer,'Drive');await wait(viewer,'No folders yet.');
+ await click(viewer,'Home');await click(viewer,'1 file transfer waiting');
+ await wait(viewer,'No folders yet.');
  assert.deepEqual(await download(viewer,'Download transfer'),png);
  await narrow(viewer);
  await click(member,'Cancel transfer');await wait(member,'Transfer ended.');
@@ -120,6 +121,16 @@ async function narrow(p){
  await member.locator('[name=username]').fill('sam');await click(member,'Save access');
  await button(member,'Revoke').waitFor();await narrow(member);
  await click(viewer,'Refresh Photos');await viewer.locator('.album').filter({hasText:'Coast'}).click();
+ await viewer.locator('.gallery img').waitFor();await narrow(viewer);
+ await click(viewer,'Open in Drive');await button(viewer,'Download').waitFor();
+ await click(viewer,'All folders');
+ await viewer.getByLabel('Search Drive').fill('Private tide notes');
+ await wait(viewer,'No matching folders or files.');
+ await viewer.getByLabel('Search Drive').fill('TIDE.PNG');
+ await viewer.locator('.dir').filter({hasText:'tide.png'}).click();
+ await button(viewer,'Download').waitFor();await narrow(viewer);
+ assert.equal(await button(viewer,'Send file').count(),0);
+ await click(viewer,'Open in Photos');
  await viewer.locator('.gallery img').waitFor();await narrow(viewer);
  assert.equal(await viewer.getByLabel('Add photos').count(),0);
  await open(viewer,'Drive');await viewer.locator('.dir').filter({hasText:'Coast'}).click();

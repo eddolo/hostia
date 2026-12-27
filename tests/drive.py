@@ -60,6 +60,8 @@ with tempfile.TemporaryDirectory() as tmp:
         assert incoming['folders']==[] and len(incoming['transfers'])==1
         assert incoming['transfers']==api('drive',alex)['transfers']
         assert not api('drive',owner)['transfers']
+        assert api('library',jo)['incoming']==1
+        assert api('library',owner)['incoming']==api('library',alex)['incoming']==0
         assert incoming['transfers'][0]['name']=='Preview.webm'
         api(f'drive/{video}/0',jo,expected=404)
         api('cinema',jo,info,404)
@@ -67,6 +69,7 @@ with tempfile.TemporaryDirectory() as tmp:
         change('cancel-transfer',token=owner,expected=404,id=sent)
         assert api(f'transfers/{sent}/0',jo)==b'x'*1048576
         change('cancel-transfer',id=sent)
+        assert api('library',jo)['incoming']==0
         api(f'transfers/{sent}/1',jo,expected=404)
         again=change('send',id=video,user='jo',seconds=3600)['id']
         assert sent!=again and api(f'transfers/{again}/1',jo)==b'end'

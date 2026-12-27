@@ -26,7 +26,7 @@ import './manage.css';
 type Person={user:string,role:string,enabled:boolean};
 type Item={id:number,name:string,author:string,size:number};
 type Guest={ip:string,viewer:boolean};
-type Library={locked:boolean,files:Item[],users:Person[],used:number,quota:number,adapters:string[],network:null|{guests:Guest[],persistent:boolean,behind_router:boolean,forwarding:null|{router:string,seconds:number,failed:boolean,renewals:number},guest:string|null,bind:string,remaining:number|null,pairing:boolean,url:string,fingerprint:string}};
+type Library={incoming:number,locked:boolean,files:Item[],users:Person[],used:number,quota:number,adapters:string[],network:null|{guests:Guest[],persistent:boolean,behind_router:boolean,forwarding:null|{router:string,seconds:number,failed:boolean,renewals:number},guest:string|null,bind:string,remaining:number|null,pairing:boolean,url:string,fingerprint:string}};
 const size=(n:number)=>n<1024?n+" B":n<1048576?(n/1024).toFixed(1)+" KiB":(n/1048576).toFixed(2)+" MiB";
 const apps=[
  {title:"Cinema",icon:Clapperboard,caption:"Movies, series & music",color:"plum"},
@@ -109,9 +109,10 @@ export function Manage({changed,logout,name,overview,url,user,role,auth,onNetwor
    cinemaQueue.current.then(()=>request("cinema/progress")).then(r=>r.json()).then(rows=>{if(alive)countFilms(rows.length)}).catch(()=>{});
    return ()=>{alive=false}
  },[page]);
- function go(t:string,tv=false){
+ const [destination,locate]=useState(0);
+ function go(t:string,tv=false,folder=0){
    if(busy)return;
-   setTvSetup(tv);ask(null);choose(tv?"Network":"");advance(false);expand(false);select(t);run(load);
+   locate(folder);setTvSetup(tv);ask(null);choose(tv?"Network":"");advance(false);expand(false);select(t);run(load);
    window.scrollTo(0,0)
  }
  const home=page==="Home",admin=owner&&(controls.includes(page)||page==="Control Centre");
@@ -137,6 +138,7 @@ export function Manage({changed,logout,name,overview,url,user,role,auth,onNetwor
  </div>}
  <div className="launchGrid">{apps.map(({title,icon:Icon,caption,color})=><button key={title} className={color} aria-label={title} disabled={busy} onClick={()=>go(title)}>
  <span><Icon size={27}/></span><div>{title}<p>{caption}</p></div><ChevronRight size={16}/></button>)}</div>
+ {!!lib?.incoming&&<button className="continueRow" disabled={busy} onClick={()=>go("Drive")}><Download size={20}/>{lib.incoming===1?"1 file transfer waiting":lib.incoming+" file transfers waiting"}<ChevronRight size={16}/></button>}
  {unfinished>0&&<button className="continueRow" disabled={busy} onClick={()=>go("Cinema")}><PlayCircle size={20}/>Continue watching · {unfinished} in progress<ChevronRight size={16}/></button>}
  {lib&&lib.files.length>0&&<div className="latest"><section><h3>Recently shared</h3><button disabled={busy} onClick={()=>go("Files")}>View all</button></section>
  {lib.files.slice(0,3).map(item=><button key={item.id} disabled={busy} onClick={()=>download(item)} aria-label={"Download "+item.name}><Files size={18}/><div>{item.name}<p>{item.author} · {size(item.size)}</p></div><Download size={16}/></button>)}</div>}
@@ -193,8 +195,8 @@ export function Manage({changed,logout,name,overview,url,user,role,auth,onNetwor
    </>}
  </div>}
  {tab==="Cinema"&&<Cinema exit={()=>go("Home")} queue={cinemaQueue} owner={owner} request={request} url={url} history={history.current} drive={()=>go("Drive")} viewer={role==="viewer"}/>}
- {tab==="Photos"&&<Photos request={request} user={user} viewer={role==="viewer"}/>}
- {tab==="Drive"&&<Drive request={request} user={user} viewer={role==="viewer"}/>}
+ {tab==="Photos"&&<Photos initial={destination} showDrive={id=>go("Drive",false,id)} request={request} user={user} viewer={role==="viewer"}/>}
+ {tab==="Drive"&&<Drive initial={destination} showPhotos={id=>go("Photos",false,id)} request={request} user={user} viewer={role==="viewer"}/>}
  {tab==="Sites"&&<Sites url={url} owner={owner} request={request}/>}
  {tab==="Chat"&&<Chat user={user} role={role} request={request}/>}
  {tab==="Files"&&<>

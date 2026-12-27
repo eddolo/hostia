@@ -10,21 +10,26 @@ export type Listing={transfers?:Transfer[],folders:Dir[],used:number,quota:numbe
 export type Props={request:(path:string,init?:RequestInit)=>Promise<Response>,user:string,viewer:boolean};
 const chunk=1048576;
 export const fmt=(n:number)=>n>=1024*chunk?(n/1024/chunk).toFixed(2)+" GiB":n<1024?n+" B":n<chunk?Math.ceil(n/1024)+" KiB":(n/chunk).toFixed(2)+" MiB";
-export function Drive({request,user,viewer}:Props){
- const [data,set]=useState<Listing>(),[current,select]=useState(0),[busy,wait]=useState(false);
+export function Drive({request,user,viewer,initial,showPhotos}:Props&{initial:number,showPhotos:(id:number)=>void}){
+ const [data,set]=useState<Listing>(),[current,select]=useState(initial),[busy,wait]=useState(false);
  const [error,warn]=useState(""),[note,tell]=useState(""),[bin,trash]=useState(false);
  const [pending,ask]=useState<{action:string,id?:number,label:string}>();
  const [retry,retain]=useState<{file:File,id:number,folder:number}>();
  const [syncing,lockSync]=useState(false);
+ const [query,search]=useState("");
+ const term=query.trim().toLowerCase();
  const [sending,send]=useState<number>();
  const [progress,show]=useState<number>(),stop=useRef(false);
  const folder=data?.folders.find(f=>f.id===current);
  const children=data?.folders.filter(f=>f.parent===(folder?.id??null))??[];
  const parent=data?.folders.find(f=>f.id===folder?.parent);
  const rows=folder?.files.filter(f=>f.trash===bin)??[];
+ const visible=rows.filter(d=>d.name.toLowerCase().includes(term));
+ const results=!folder&&term?data?.folders.filter(f=>f.name.toLowerCase().includes(term)||f.files.some(d=>!d.trash&&d.name.toLowerCase().includes(term))):undefined;
  const reserved=folder?.files.reduce((n,f)=>n+f.size,0)??0;
  async function load(){
    const next:Listing=await (await request("drive")).json();
+   if(current&&pending?.action!=="remove"&&!next.folders.some(f=>f.id===current)){select(0);warn("Folder unavailable. Check sharing or refresh Drive.")}
    set(next);ask(undefined);
  }
  async function run(fn:()=>Promise<void>){
@@ -38,7 +43,7 @@ export function Drive({request,user,viewer}:Props){
    const response=await request("drive",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({folder:current,action,...values})});
    return (await response.json()).id as number;
  }
- function open(id:number){send(undefined);retain(undefined);select(id);trash(false);ask(undefined);warn("");tell("")}
+ function open(id:number,term=""){search(term);send(undefined);retain(undefined);select(id);trash(false);ask(undefined);warn("");tell("")}
  function upload(file:File,previous?:Doc){
   run(async()=>{
    if(!file.size||file.size>8192*chunk)throw Error("Choose a nonempty file up to 8 GiB.");
@@ -115,16 +120,24 @@ export function Drive({request,user,viewer}:Props){
      </div>
     </section>)}
    </details>}
-   {!folder?<><p>New folders are private to your account. Sharing a folder gives access to all its completed files.</p>
+   {!!data?.folders.length&&<input className="driveSearch" type="search" aria-label="Search Drive" placeholder={folder?"Filter files here":"Find a folder or file"} value={query} onChange={e=>search(e.target.value)}/>}
+   {results?<>{!results.length&&<p>No matching folders or files.</p>}
+    {results.map(f=>{
+      const matches=f.files.filter(d=>!d.trash&&d.name.toLowerCase().includes(term));
+      return <button className="dir" key={f.id} onClick={()=>open(f.id,matches.length?query:"")}><Folder size={20}/><span>{f.name}<small>{f.creator} · {matches.length?matches.slice(0,3).map(d=>d.name).join(", ")+(matches.length>3?" …":""):"Folder"}</small></span></button>
+    })}
+   </>:!folder?<><p>New folders are private to your account. Sharing a folder gives access to all its completed files.</p>
     {!viewer&&<form onSubmit={e=>{e.preventDefault();const name=new FormData(e.currentTarget).get("folderName");run(async()=>open(await change("create",{name})))}}>
       <label>Folder name<input required maxLength={64} name="folderName" placeholder="Family photos"/></label><button className="primary">Create folder</button>
     </form>}
     {children.map(f=><button className="dir" key={f.id} onClick={()=>open(f.id)}><Folder size={20}/><span>{f.name}<small>{f.creator===user?(f.grants.length?"Shared by you":"Your folder"):"From "+f.creator} · {f.upload?"Can upload":"Read only"}</small></span></button>)}
     {!data?.folders.length&&!busy&&<p>No folders yet.</p>}</>:
     <div key={folder.id}>
-     <section><button onClick={()=>open(0)}>All folders</button>{folder.manage&&<button onClick={()=>{trash(!bin);ask(undefined)}}><Trash2 size={15}/>{bin?"Back to files":"Recycle bin"}</button>}</section>
+     <section><button onClick={()=>open(0)}>All folders</button>{folder.manage&&<button onClick={()=>{trash(!bin);search("");ask(undefined)}}><Trash2 size={15}/>{bin?"Back to files":"Recycle bin"}</button>}</section>
      {parent&&<button onClick={()=>open(parent.id)}>Up to {parent.name}</button>}
-     <h3>{folder.name}</h3>
+     <section><h3>{folder.name}</h3>
+      {!bin&&<button onClick={()=>showPhotos(folder.id)}>Open in Photos</button>}
+     </section>
      {folder.manage&&<form onSubmit={e=>{e.preventDefault();const name=new FormData(e.currentTarget).get("child");run(async()=>open(await change("create",{name})))}}>
       <label>Private subfolder<input required maxLength={64} name="child" placeholder="Folder name"/></label><button>Create subfolder</button>
      </form>}
@@ -148,8 +161,8 @@ export function Drive({request,user,viewer}:Props){
      {!("showSaveFilePicker" in window)&&<p>Use desktop Chrome or Edge to download files over 128 MiB.</p>}
      {bin&&<p>Deleted files still count toward storage. Restore returns a file to everyone with folder access.</p>}
      {pending&&<div className="confirm"><p>{pending.label}</p><div className="group"><button onClick={()=>ask(undefined)}>Cancel</button><button onClick={()=>run(async()=>{await change(pending.action,{id:pending.id});if(pending.action==="remove")open(parent?.id??0);tell("Permanently deleted.")})}>Delete permanently</button></div></div>}
-     {!rows.length&&<p>{bin?"Recycle bin is empty.":"No files here yet."}</p>}
-     {rows.map(d=><div className="row" key={d.id}><b>{d.name}</b><p>{d.author} · {fmt(d.size)}{d.size!==d.received?" · "+fmt(d.received)+" uploaded":""}</p>
+     {!visible.length&&<p>{term?"No matching files.":bin?"Recycle bin is empty.":"No files here yet."}</p>}
+     {visible.map(d=><div className="row" key={d.id}><b>{d.name}</b><p>{d.author} · {fmt(d.size)}{d.size!==d.received?" · "+fmt(d.received)+" uploaded":""}</p>
      <div className="group">{bin?<><button onClick={()=>run(async()=>{await change("restore",{id:d.id});tell("File restored.")})}>Restore</button><button onClick={()=>ask({id:d.id,action:"purge",label:"Permanently delete "+d.name+"?"})}>Delete forever</button></>:d.size===d.received?<><button onClick={()=>download(d)}><Download size={15}/>Download</button>
      {folder.manage&&<button aria-expanded={sending===d.id} onClick={()=>send(sending===d.id?undefined:d.id)}>Send file</button>}
      {folder.manage&&<button onClick={()=>run(async()=>{await change("trash",{id:d.id});tell("Moved to recycle bin.")})}>Move to bin</button>}</>:<>
