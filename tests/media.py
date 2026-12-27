@@ -130,6 +130,27 @@ with tempfile.TemporaryDirectory() as tmp:
             if not api('resources',owner)['video']:break
             time.sleep(.05)
         else:raise AssertionError('abandoned stream still counted')
+        if os.environ.get('HOSTIA_TEST_CONCURRENT')=='1':
+            from concurrent.futures import ThreadPoolExecutor
+            from threading import Barrier
+            # A fresh loopback connection for each request. Never retry a failed write.
+            start=Barrier(6,timeout=15)
+            def exercise(worker):
+                start.wait()
+                for _ in range(40):
+                    if worker==0:
+                        assert catalog(owner,True)['online']
+                    elif worker==1:
+                        assert api('status',alex)['profile']['user']=='alex'
+                    elif worker==2:
+                        assert not api('cinema/media',jo)['configured']
+                    elif worker==3:
+                        assert api('cinema/media',alex)['settings'] is None
+                    else:
+                        assert api('cinema/'+key,status=206)==b'ab'
+            with ThreadPoolExecutor(max_workers=6) as pool:
+                list(pool.map(exercise,range(6)))
+            print('40 concurrent rounds of rescans, status, private catalog and playback passed')
         assert api('drive',owner)['used']==0
         label = 'disk'+str(movie['id'])
         note = 'cinema/description/disk/'+str(movie['id'])

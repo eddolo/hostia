@@ -37,7 +37,7 @@ const apps=[
  {title:"Files",icon:Files,caption:"Shared with everyone",color:"amber"}
 ];
 const controls=["People","Connect","Network","Internet","Backups","Settings"];
-export function Manage({changed,logout,name,overview,url,user,role,auth,onNetwork,platform,version,arch,installed}:{changed:()=>void,version:string,arch:string,installed?:boolean,logout:()=>void,name:string,overview:React.ReactNode,platform:string,user:string,url:string,role:string,auth:()=>Record<string,string>,onNetwork:(x:boolean)=>void}){
+export function Manage({resume,rememberPage,changed,logout,name,overview,url,user,role,auth,onNetwork,platform,version,arch,installed}:{resume?:string,rememberPage:(page:string)=>void,changed:()=>void,version:string,arch:string,installed?:boolean,logout:()=>void,name:string,overview:React.ReactNode,platform:string,user:string,url:string,role:string,auth:()=>Record<string,string>,onNetwork:(x:boolean)=>void}){
  const cinemaQueue=React.useRef(Promise.resolve());
  const history=React.useRef<History>(new Map());
  const owner=role==="owner";
@@ -46,7 +46,7 @@ export function Manage({changed,logout,name,overview,url,user,role,auth,onNetwor
  const [path,choose]=useState(""),[ready,advance]=useState(false);
  const [sending,transfer]=useState("");
  const localOwner=owner&&url.startsWith("http:");
- const [page,select]=useState(()=>startScreen(localOwner)),[lib,set]=useState<Library>(),[busy,wait]=useState(false);
+ const [page,select]=useState(()=>resume??startScreen(localOwner)),[lib,set]=useState<Library>(),[busy,wait]=useState(false);
  const [error,fail]=useState(""),[notice,tell]=useState(""),[ip,address]=useState("");
  const locked=owner&&lib?.locked;
  const wizard=page==="Connect"&&!locked;
@@ -112,7 +112,7 @@ export function Manage({changed,logout,name,overview,url,user,role,auth,onNetwor
  const [destination,locate]=useState(0);
  function go(t:string,tv=false,folder=0){
    if(busy)return;
-   locate(folder);setTvSetup(tv);ask(null);choose(tv?"Network":"");advance(false);expand(false);select(t);run(load);
+   locate(folder);setTvSetup(tv);ask(null);choose(tv?"Network":"");advance(false);expand(false);select(t);rememberPage(t);run(load);
    window.scrollTo(0,0)
  }
  const home=page==="Home",admin=owner&&(controls.includes(page)||page==="Control Centre");

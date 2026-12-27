@@ -2,6 +2,8 @@
 
 ## 1.2.0 in development
 
+The dashboard rechecks the hub on return to the tab or network. After an outage it reopens the last section for the same signed-in account and fetches fresh content.
+
 Windows Setup can open Hostia at Windows sign-in for the current user. This is opt-in, survives an upgrade and still prompts for protected storage. See Control Centre → Settings → Windows sign-in to pause it or change the installation.
 
 Hostia Cast on the updated TV app shows the remote connection state in Menu. When controls disconnect, playback keeps streaming and the TV stops sending commands until the browser reconnects.

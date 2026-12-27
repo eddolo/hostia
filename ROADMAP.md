@@ -45,6 +45,8 @@ Hostia focuses on built-in apps. There is no third-party app platform or promise
 
 - Windows Setup startup options. Tested the NSIS script with temporary folders, INI stand-ins for the registry and an inert payload. Confirmed default off, opt-in, upgrade retention, removal, preservation of a pre-existing personal shortcut and uninstall. With the isolated package, confirmed the installed Windows instructions appear only on Windows and verified owner preferences, expiry, recovery and offline Help. Windows sign-in and the system Settings window still need an interactive check.
 
+- In a headless Chromium network interruption, the dashboard hid private content, Help still worked, and Control Centre reopened after reconnection. The app suite and both 1.1.0 upgrade paths passed with the isolated Windows package. The linked-folder test simulated detaching a disk by renaming the directory and confirmed progress and watchlist recovery. Three consecutive runs with six concurrent workers each passed 40 rounds of status, rescan, allowed and denied catalog reads and range playback. Socket error 10053 did not reproduce. Physical sleep, Wi-Fi roaming and disk removal remain unverified.
+
 ## Later milestones
 
 - **1.3** Improve Cinema and Music metadata, subtitles, playlists, Cast controls and playback on real TVs.

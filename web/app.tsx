@@ -25,7 +25,7 @@ function App(){
  const [forgot,recover]=useState(false),[updated,changed]=useState(false);
  function afterReset(success:boolean){
    recover(false);setError("");changed(success);
-   if(success){tried.current=true;session.current="";pending.current?.abort();pending.current=null;if(local)void forgetLocal().catch(()=>{});setHub(h=>h?{...h,profile:null}:undefined)}
+   if(success){lastPage.current=undefined;tried.current=true;session.current="";pending.current?.abort();pending.current=null;if(local)void forgetLocal().catch(()=>{});setHub(h=>h?{...h,profile:null}:undefined)}
  }
  const [claim]=useState(()=>!remote?location.hash.match(/^#setup=([0-9a-f]{48})$/i)?.[1]:undefined);
  const invite=useInvitation(remote);
@@ -36,6 +36,8 @@ function App(){
  const [step,setStep]=useState(1),[name,setName]=useState(""),[error,setError]=useState("");
  const [saving,setSaving]=useState(false),[checking,setChecking]=useState(false),[receipt,setReceipt]=useState("");
  const [copied,setCopied]=useState("");
+ // Keep only a screen name across a temporary outage. Fresh requests rebuild all private content.
+ const lastPage=useRef<{user:string,role:string,page:string}|undefined>(undefined);
  const retries=useRef(0),tried=useRef(false),submitting=useRef(false);
  const local=!remote&&(location.origin===url||location.origin==="http://tauri.localhost")&&canRemember();
  const session=useRef(""),pending=useRef<AbortController|null>(null);
@@ -86,9 +88,11 @@ function App(){
      if(!info.profile&&session.current){
        session.current="";if(!retries.current)setError("Your session ended. Sign in again.");
      }
+     if(!info.profile||info.profile.user!==lastPage.current?.user||info.profile.role!==lastPage.current.role)
+       lastPage.current=undefined;
      network(info.sharing);setHub(info);setMs(Math.max(1,Math.round(performance.now()-start)));setOffline("");
    }catch{
-     if(pending.current===controller)setOffline(remote?"The hub is not responding. Check your connection or contact the owner. This page will retry.":"Check the hub console on the host PC. If protection is on, unlock it there. This window reconnects automatically.");
+     if(pending.current===controller)setOffline(remote?"The hub is not responding. Check your connection or contact the owner. This page will retry.":"Open Hostia on the host and unlock protected storage if prompted. This window reconnects automatically.");
    }finally{
      clearTimeout(timeout);
      if(pending.current===controller)pending.current=null;
@@ -111,7 +115,16 @@ function App(){
    }
    if(joining)enter();else poll();
    const timer=setInterval(()=>poll(),3000);
-   return ()=>{clearInterval(timer);pending.current?.abort()};
+   const resume=()=>{if(document.visibilityState==="visible")void poll()};
+   window.addEventListener("online",resume);
+   window.addEventListener("pageshow",resume);
+   document.addEventListener("visibilitychange",resume);
+   return ()=>{
+     window.removeEventListener("online",resume);
+     window.removeEventListener("pageshow",resume);
+     document.removeEventListener("visibilitychange",resume);
+     clearInterval(timer);pending.current?.abort()
+   };
  },[]);
  async function check(){
    setChecking(true);
@@ -152,6 +165,7 @@ function App(){
    finally{submitting.current=false;setSaving(false)}
  }
  async function logout(){
+   lastPage.current=undefined;
    const auth=headers();tried.current=true;
    const clear=local&&hub?.profile?.role==="owner"?forgetLocal().catch(()=>setError("Could not clear device storage. Use Settings to forget saved sign-ins.")):Promise.resolve();
    session.current="";pending.current?.abort();pending.current=null;
@@ -201,7 +215,8 @@ function App(){
  {hub.configured&&!remote&&<button type="button" onClick={()=>recover(true)}>Forgot owner password?</button>}
  {updated&&<p role="status">Password changed. Sign in again with the new password.</p>}
  </form>}</div>:
- <> <Manage changed={()=>afterReset(true)} logout={logout} name={profile.name} overview={profile.role==="owner"? <> <section><h3>Server overview</h3><div className="control"><Nearby/><button disabled={checking} onClick={check}>Check now</button>{receipt}</div></section><article><div><span className="badge"><i/>Online</span><h2>Hostia is running</h2><p>Closing this dashboard leaves the server running.</p></div>
+ <> <Manage key={JSON.stringify([profile.user,profile.role])} resume={lastPage.current?.page}
+ rememberPage={page=>{lastPage.current={user:profile.user,role:profile.role,page}}} changed={()=>afterReset(true)} logout={logout} name={profile.name} overview={profile.role==="owner"? <> <section><h3>Server overview</h3><div className="control"><Nearby/><button disabled={checking} onClick={check}>Check now</button>{receipt}</div></section><article><div><span className="badge"><i/>Online</span><h2>Hostia is running</h2><p>Closing this dashboard leaves the server running.</p></div>
  <div className="rack" aria-hidden="true"><div/><div/><div/></div></article>
  <div className="cards"><aside><label><Clock3/> Server uptime</label><strong>{duration(hub.uptime)}</strong></aside>
  <aside><label><Activity/> Response time</label><strong>{ms} ms</strong></aside>

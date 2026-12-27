@@ -69,6 +69,8 @@ jobs:
       - run: python tests/apps.py
       - run: python tests/recovery.py portable/hostia-hub.exe 47831
       - run: python tests/media.py
+        env:
+          HOSTIA_TEST_CONCURRENT: "1"
       - uses: actions/upload-artifact@v4
         with:
           name: windows-preview
