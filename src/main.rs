@@ -18,6 +18,7 @@ mod storage;
 mod drive;
 mod cinema;
 mod playlists;
+mod transfers;
 mod media;
 #[cfg(any(test,target_os="android"))]
 mod phone_import;
@@ -423,6 +424,7 @@ fn router(h:Shared,lan:Option<(String,internet::Gate,String)>)->Router{
         .route("/api/logout",post(logout))
         .route("/api/factor",get(factor::status).post(factor::change))
         .route("/api/account-password",get(recovery::status).post(recovery::update).layer(DefaultBodyLimit::max(4096)))
+        .route("/api/transfers/{id}/{part}",get(transfers::read))
         .route("/api/drive",get(drive::list).post(drive::change))
         .route("/api/library",get(storage::library))
         .route("/api/cinema/folder",post(media::configure))

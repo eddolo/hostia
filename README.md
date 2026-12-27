@@ -36,6 +36,8 @@ Run Hostia Setup on Windows x64 to install for your account. Launch **Hostia** f
 
 Before upgrading, verify a backup and keep your original media. Stop the old hub and preserve its data folder or volume. [Release checks and remaining hardware tests](ROADMAP.md). Android host and TV upgrades were tested on emulators. Check Cast timing on your own device.
 
+Drive in 1.2 development can send an individual file to a hub account for 15 minutes through 7 days. Both parties can end the transfer. Folder access stays unchanged.
+
 In 1.2 development, refresh linked subtitles during playback on desktop, phone or an updated TV. The hub matches language, region and accessibility suffixes and checks for conflicting releases in the same folder.
 
 In 1.2 development, save ordered playlists per account in Music on desktop or phone. Updated TV builds can browse and play them. Song access follows current folder sharing. See the guide for limits and missing tracks.

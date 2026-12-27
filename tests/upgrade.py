@@ -167,6 +167,8 @@ with console() as ask:
     folder=call('drive',dict(action='create',name='Private'),t)['id']
     file=call('drive',dict(action='upload',name='Test.webm',size=5,folder=folder),t)['id']
     call(f'drive/{file}/0',b'proof',t,204)
+    call('drive',dict(action='send',id=file,folder=folder,user='viewer',seconds=3600),t)
+    assert len(call('drive',token=t)['transfers'])==1
     call('cinema/autoplay',True,t,204)
     call('cinema/description/drive/'+str(file),dict(description='Dunes'),t,204)
     key=call('cinema',dict(source='drive',id=file),t)
@@ -241,6 +243,8 @@ with console() as ask:
     t=call('login',account)['token']
     assert call('files/1',token=t)==b'sample shared content'
     assert call('drive',token=t)['folders'][0]['files'][0]['received']==5
+    assert not call('drive',token=t)['transfers']
+    print('Restore preserved document and cleared active transfers')
     assert call('cinema/progress',token=t)[0]['seconds']==17
     assert call('cinema/autoplay',token=t)
     assert call('drive',token=t)['folders'][0]['files'][0]['description']=='Dunes'

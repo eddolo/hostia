@@ -11,7 +11,7 @@ def api(path, token='', body=None, expected=200):
     c.close()
     assert r.status==expected,(path,r.status,b[:80])
     if expected==200:
-        return b if path.startswith('cinema/cover/') or path=='cinema/preview' or path.startswith('drive/') else json.loads(b)
+        return b if path.startswith('cinema/cover/') or path=='cinema/preview' or path.startswith(('drive/','transfers/')) else json.loads(b)
 
 with tempfile.TemporaryDirectory() as tmp:
     env={**os.environ,'LOCALAPPDATA':tmp,'XDG_DATA_HOME':tmp}
@@ -49,8 +49,30 @@ with tempfile.TemporaryDirectory() as tmp:
         video=change('upload',name='Preview.webm',size=1048579)['id']
         info=dict(source='drive',id=video)
         api('cinema',alex,info,404)
+        change('send',expected=404,id=video,user='jo',seconds=900)
         for n,part in enumerate([b'x'*1048576,b'end']):
             api(f'drive/{video}/{n}',alex,part,204)
+        for target,seconds in [('jo',0),('jo',999999),('alex',900),('missing',900)]:
+            change('send',expected=400,id=video,user=target,seconds=seconds)
+        sent=change('send',id=video,user='jo',seconds=900)['id']
+        change('send',expected=409,id=video,user='jo',seconds=3600)
+        incoming=api('drive',jo)
+        assert incoming['folders']==[] and len(incoming['transfers'])==1
+        assert incoming['transfers']==api('drive',alex)['transfers']
+        assert not api('drive',owner)['transfers']
+        assert incoming['transfers'][0]['name']=='Preview.webm'
+        api(f'drive/{video}/0',jo,expected=404)
+        api('cinema',jo,info,404)
+        api(f'transfers/{sent}/0',owner,expected=404)
+        change('cancel-transfer',token=owner,expected=404,id=sent)
+        assert api(f'transfers/{sent}/0',jo)==b'x'*1048576
+        change('cancel-transfer',id=sent)
+        api(f'transfers/{sent}/1',jo,expected=404)
+        again=change('send',id=video,user='jo',seconds=3600)['id']
+        assert sent!=again and api(f'transfers/{again}/1',jo)==b'end'
+        change('cancel-transfer',token=jo,id=again)
+        assert not api('drive',alex)['transfers']
+        change('send',id=song,user='jo',seconds=604800)
         preview=api('cinema',alex,info)
         assert media(audio,206,dest='audio')==b'RI'
         media(preview,403,dest='audio')
@@ -58,6 +80,7 @@ with tempfile.TemporaryDirectory() as tmp:
         media(audio,404,dest='audio')
         assert media(preview,206)==b'xx'
         change('trash',id=song)
+        assert not api('drive',jo)['transfers']
         change('purge',id=song)
         api('cinema',owner,info,404)
         api('cinema/preview',owner,info,404)

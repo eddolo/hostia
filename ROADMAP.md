@@ -31,6 +31,8 @@ Hostia focuses on built-in apps. There is no third-party app platform or promise
 
 - Subtitle refresh passed with generated WebM videos at 1280 and 390 px on the isolated Windows package. Added a UTF-8 sidecar after playback began, selected it, read an active cue, checked unchanged stream URL and advancing playback, then turned it off. The hub rejected other folders, unrelated titles, ambiguous years and unauthorised requests. Android compilation and JVM track association checks passed. TV menu focus and rendering need a device test.
 
+- Single-file transfers passed on isolated Windows. Covered the exact expiry boundary with a test clock value, interrupted access between chunks, recipient decline, bin cancellation, folder privacy, wrong accounts and Cinema-only sessions. The browser suite sent a real generated image from a 390 px member session to a 360 px viewer, verified downloaded bytes and cancelled access. Repeated plain and protected 1.1.0 upgrades and verified encrypted restoration retained the file and cleared transfer rights.
+
 ## Later milestones
 
 - **1.3** Improve Cinema and Music metadata, subtitles, playlists, Cast controls and playback on real TVs.

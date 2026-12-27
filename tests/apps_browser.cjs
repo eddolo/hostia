@@ -70,7 +70,7 @@ async function narrow(p){
 }
 (async()=>{
  assert.equal(process.platform,'win32');
- await start();browser=await chromium.launch({channel:'msedge'});
+ await start();browser=await chromium.launch(process.env.TEST_CHROMIUM?{executablePath:process.env.TEST_CHROMIUM,headless:true}:{channel:'msedge'});
  const owner=await session('owner',1120);
  await click(owner,'Control Centre');await click(owner,'People');
  for(const [user,role] of [['ada','member'],['sam','viewer']]){
@@ -96,6 +96,21 @@ async function narrow(p){
  await open(owner,'Drive');await wait(owner,'No folders yet.');
  await open(viewer,'Photos');await wait(viewer,'No albums yet.');
  await open(member,'Drive');await member.locator('.dir').filter({hasText:'Coast'}).click();
+ await click(member,'Send file');
+ await member.getByLabel('Recipient username').fill('sam');
+ await member.getByLabel('Access lasts').selectOption('900');
+ await narrow(member);
+ await click(member,'Send to account');
+ await member.locator('summary').filter({hasText:'File transfers'}).click();
+ await button(member,'Cancel transfer').waitFor();
+ await open(viewer,'Drive');await wait(viewer,'No folders yet.');
+ assert.deepEqual(await download(viewer,'Download transfer'),png);
+ await narrow(viewer);
+ await click(member,'Cancel transfer');await wait(member,'Transfer ended.');
+ await click(viewer,'Refresh Drive');
+ await button(viewer,'Download transfer').waitFor({state:'detached'});
+ await open(viewer,'Photos');await wait(viewer,'No albums yet.');
+ console.log('Phone recipient downloaded exact bytes without folder access. Sender cancellation passed.');
  await member.getByLabel('Private subfolder').fill('Private tide notes');await click(member,'Create subfolder');
  await click(member,'Up to Coast');
  await member.locator('main summary').filter({hasText:'Sharing and storage'}).click();

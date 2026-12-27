@@ -221,7 +221,7 @@ def approval_flow():
     assert row['trusted']
     for endpoint in ('chat','sites','factor','files/1'):
         call(endpoint,token=g['token'],status=403,remote=True)
-    for path in ('library','drive','drive/1/0'):
+    for path in ('library','drive','drive/1/0','transfers/1/0'):
         call(path,token=g['token'],remote=True,status=403)
     for source in ('files','drive'):
         call('cinema',dict(source=source,id=1),g['token'],403,remote=True)

@@ -4,7 +4,8 @@ import "./drive.css";
 
 export type Doc={digest?:string,id:number,name:string,author:string,received:number,size:number,trash:boolean};
 export type Dir={parent:number|null,id:number,name:string,creator:string,manage:boolean,upload:boolean,cap:number,files:Doc[],grants:{user:string,contribute:boolean}[]};
-export type Listing={folders:Dir[],used:number,quota:number};
+type Transfer={id:number,name:string,size:number,sender:string,recipient:string,until:number};
+export type Listing={transfers?:Transfer[],folders:Dir[],used:number,quota:number};
 export type Props={request:(path:string,init?:RequestInit)=>Promise<Response>,user:string,viewer:boolean};
 const chunk=1048576;
 export const fmt=(n:number)=>n>=1024*chunk?(n/1024/chunk).toFixed(2)+" GiB":n<1024?n+" B":n<chunk?Math.ceil(n/1024)+" KiB":(n/chunk).toFixed(2)+" MiB";
@@ -13,6 +14,7 @@ export function Drive({request,user,viewer}:Props){
  const [error,warn]=useState(""),[note,tell]=useState(""),[bin,trash]=useState(false);
  const [pending,ask]=useState<{action:string,id?:number,label:string}>();
  const [retry,retain]=useState<{file:File,id:number,folder:number}>();
+ const [sending,send]=useState<number>();
  const [progress,show]=useState<number>(),stop=useRef(false);
  const folder=data?.folders.find(f=>f.id===current);
  const children=data?.folders.filter(f=>f.parent===(folder?.id??null))??[];
@@ -34,7 +36,7 @@ export function Drive({request,user,viewer}:Props){
    const response=await request("drive",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({folder:current,action,...values})});
    return (await response.json()).id as number;
  }
- function open(id:number){retain(undefined);select(id);trash(false);ask(undefined);warn("");tell("")}
+ function open(id:number){send(undefined);retain(undefined);select(id);trash(false);ask(undefined);warn("");tell("")}
  function upload(file:File,previous?:Doc){
   run(async()=>{
    if(!file.size||file.size>8192*chunk)throw Error("Choose a nonempty file up to 8 GiB.");
@@ -59,7 +61,7 @@ export function Drive({request,user,viewer}:Props){
    retain(undefined);tell("Uploaded "+file.name);
   })
  }
- function download(file:Doc){
+ function download(file:Pick<Doc,"id"|"name"|"size">,route="drive"){
    run(async()=>{
      type Sink={write:(part:Blob)=>Promise<void>,close:()=>Promise<void>,abort:()=>Promise<void>};
      const picker=(window as Window & {showSaveFilePicker?:(o:{suggestedName:string})=>Promise<{createWritable:()=>Promise<Sink>}>}).showSaveFilePicker;
@@ -73,7 +75,7 @@ export function Drive({request,user,viewer}:Props){
        for(let start=0;start<file.size;start+=chunk){
        if(stop.current){tell("Download canceled.");return}
        tell("Downloading "+file.name);show(Math.floor(start*100/file.size));
-       const part=await (await request("drive/"+file.id+"/"+start/chunk)).blob();
+       const part=await (await request(route+"/"+file.id+"/"+start/chunk)).blob();
        if(part.size!==Math.min(chunk,file.size-start))throw Error("Incomplete download. Try again.");
        if(sink)await sink.write(part);else parts.push(part);
      }
@@ -99,6 +101,17 @@ export function Drive({request,user,viewer}:Props){
   {retry&&retry.folder===current&&folder?.upload&&!busy&&rows.map(d=>d.id===retry.id&&d.received<d.size&&d.author===user&&<div key={d.id} className="group"><button onClick={()=>upload(retry.file,d)}>Retry upload</button><span>{d.name} · {fmt(d.received)} of {fmt(d.size)} saved</span></div>)}
   {progress!=null&&<div className="group"><span>{progress}%</span><progress aria-label="Transfer progress" value={progress} max={100}/><button onClick={()=>{stop.current=true}}>Stop transfer</button></div>}
   <fieldset disabled={busy}>
+   {!!data?.transfers?.length&&<details open={!folder}>
+    <summary>File transfers · {data.transfers.length}</summary>
+    <p>Downloads expire at the time shown on this device. Saved copies stay with the recipient.</p>
+    {data.transfers.map(t=><section key={t.id}>
+     <div><b>{t.name}</b><small>{fmt(t.size)} · {t.sender===user?"To "+t.recipient:"From "+t.sender} · Until {new Date(t.until*1000).toLocaleString()}</small></div>
+     <div className="group">
+      {t.recipient===user&&<button onClick={()=>download(t,"transfers")}><Download size={15}/>Download transfer</button>}
+      <button onClick={()=>run(async()=>{await change("cancel-transfer",{id:t.id});tell("Transfer ended.")})}>{t.sender===user?"Cancel transfer":"Decline transfer"}</button>
+     </div>
+    </section>)}
+   </details>}
    {!folder?<><p>New folders are private to your account. Sharing a folder gives access to all its completed files.</p>
     {!viewer&&<form onSubmit={e=>{e.preventDefault();const name=new FormData(e.currentTarget).get("folderName");run(async()=>open(await change("create",{name})))}}>
       <label>Folder name<input required maxLength={64} name="folderName" placeholder="Family photos"/></label><button className="primary">Create folder</button>
@@ -135,9 +148,26 @@ export function Drive({request,user,viewer}:Props){
      {!rows.length&&<p>{bin?"Recycle bin is empty.":"No files here yet."}</p>}
      {rows.map(d=><div className="row" key={d.id}><b>{d.name}</b><p>{d.author} · {fmt(d.size)}{d.size!==d.received?" · "+fmt(d.received)+" uploaded":""}</p>
      <div className="group">{bin?<><button onClick={()=>run(async()=>{await change("restore",{id:d.id});tell("File restored.")})}>Restore</button><button onClick={()=>ask({id:d.id,action:"purge",label:"Permanently delete "+d.name+"?"})}>Delete forever</button></>:d.size===d.received?<><button onClick={()=>download(d)}><Download size={15}/>Download</button>
+     {folder.manage&&<button aria-expanded={sending===d.id} onClick={()=>send(sending===d.id?undefined:d.id)}>Send file</button>}
      {folder.manage&&<button onClick={()=>run(async()=>{await change("trash",{id:d.id});tell("Moved to recycle bin.")})}>Move to bin</button>}</>:<>
      {folder.upload&&d.author===user&&picker("Resume",d)}
      {!viewer&&<button onClick={()=>ask({id:d.id,action:"discard",label:"Discard the unfinished upload of "+d.name+"?"})}>Discard upload</button>}</>}</div>
+     {sending===d.id&&folder.manage&&!bin&&<div className="confirm">
+      <b>Send only {d.name}</b>
+      <p>The recipient can save this file until access expires. Other files and folder permissions stay unchanged.</p>
+      <form onSubmit={e=>{
+       e.preventDefault();
+       const values=new FormData(e.currentTarget);
+       run(async()=>{
+        await change("send",{id:d.id,user:values.get("recipient"),seconds:Number(values.get("duration"))});
+        send(undefined);tell("Sent. The recipient can open Drive and refresh to download. Manage access in File transfers.")
+       })
+      }}>
+       <label>Recipient username<input name="recipient" required autoComplete="off"/></label>
+       <label>Access lasts<select name="duration" defaultValue="3600"><option value="900">15 minutes</option><option value="3600">1 hour</option><option value="86400">1 day</option><option value="604800">7 days</option></select></label>
+       <button className="primary">Send to account</button>
+      </form>
+     </div>}
      </div>)}
     </div>}
   </fieldset>

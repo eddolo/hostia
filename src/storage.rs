@@ -25,6 +25,13 @@ CREATE TABLE IF NOT EXISTS cinema_settings(user TEXT PRIMARY KEY,autoplay INTEGE
 CREATE TABLE IF NOT EXISTS cinema_notes(drive INTEGER NOT NULL,video INTEGER NOT NULL,description TEXT NOT NULL,PRIMARY KEY(drive,video));
 CREATE TRIGGER IF NOT EXISTS drop_drive_note AFTER DELETE ON documents BEGIN DELETE FROM cinema_notes WHERE drive=1 AND video=old.id; END;
 CREATE TRIGGER IF NOT EXISTS drop_file_note AFTER DELETE ON files BEGIN DELETE FROM cinema_notes WHERE drive=0 AND video=old.id; END;
+CREATE TABLE IF NOT EXISTS transfers(id INTEGER PRIMARY KEY AUTOINCREMENT,doc INTEGER NOT NULL,sender TEXT NOT NULL,recipient TEXT NOT NULL,started INTEGER NOT NULL,until INTEGER NOT NULL,UNIQUE(doc,recipient));
+CREATE INDEX IF NOT EXISTS transfers_recipient ON transfers(recipient);
+CREATE INDEX IF NOT EXISTS transfers_sender ON transfers(sender);
+CREATE TRIGGER IF NOT EXISTS cancel_on_bin AFTER UPDATE OF trash ON documents WHEN NEW.trash=1 BEGIN DELETE FROM transfers WHERE doc=NEW.id; END;
+CREATE TRIGGER IF NOT EXISTS cancel_on_delete AFTER DELETE ON documents BEGIN DELETE FROM transfers WHERE doc=OLD.id; END;
+CREATE TRIGGER IF NOT EXISTS cancel_account_transfers AFTER UPDATE OF enabled,role,hash ON people BEGIN DELETE FROM transfers WHERE sender=OLD.user OR recipient=OLD.user; END;
+CREATE TRIGGER IF NOT EXISTS cancel_removed_transfers AFTER DELETE ON people BEGIN DELETE FROM transfers WHERE sender=OLD.user OR recipient=OLD.user; END;
 CREATE TABLE IF NOT EXISTS playlists(id INTEGER PRIMARY KEY AUTOINCREMENT,user TEXT NOT NULL,name TEXT NOT NULL,revision INTEGER NOT NULL DEFAULT 1,tracks TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS playlists_user ON playlists(user);
 CREATE TRIGGER IF NOT EXISTS forget_playlists AFTER DELETE ON people BEGIN DELETE FROM playlists WHERE user=old.user; END;

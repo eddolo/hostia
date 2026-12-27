@@ -16,7 +16,7 @@ struct File{description:Option<String>,cover:bool,id:i64,digest:Option<String>,n
 #[derive(Serialize)]
 struct Folder{id:i64,parent:Option<i64>,name:String,creator:String,cap:i64,manage:bool,upload:bool,grants:Vec<Grant>,files:Vec<File>}
 #[derive(Serialize)]
-pub struct Drive{folders:Vec<Folder>,used:i64,quota:i64}
+pub struct Drive{transfers:Vec<transfers::Transfer>,folders:Vec<Folder>,used:i64,quota:i64}
 
 struct Access{manage:bool,upload:bool}
 fn access(db:&Connection,p:&Principal,id:i64)->Result<Access,Failure>{
@@ -48,11 +48,11 @@ pub async fn list(State(h):State<Shared>,headers:HeaderMap)->Result<Json<Drive>,
     }
     let visible:std::collections::HashSet<_>=folders.iter().map(|f|f.id).collect();
     for folder in &mut folders {folder.parent=folder.parent.filter(|id|visible.contains(id));}
-    Ok(Json(Drive{folders,used:storage::used(&db)?,quota:storage::quota(&db)?}))
+    Ok(Json(Drive{transfers:transfers::list(&db,&p)?,folders,used:storage::used(&db)?,quota:storage::quota(&db)?}))
 }
 
 #[derive(Deserialize)]
-pub struct Change{action:String,folder:Option<i64>,id:Option<i64>,name:Option<String>,size:Option<i64>,user:Option<String>}
+pub struct Change{seconds:Option<i64>,action:String,folder:Option<i64>,id:Option<i64>,name:Option<String>,size:Option<i64>,user:Option<String>}
 #[derive(Serialize)]
 pub struct Changed{id:i64}
 pub(crate) fn valid(name:&str)->bool{
@@ -62,6 +62,11 @@ pub(crate) fn valid(name:&str)->bool{
 pub async fn change(State(h):State<Shared>,headers:HeaderMap,Json(c):Json<Change>)->Result<Json<Changed>,Failure>{
     let mut db=h.db.lock().map_err(|_|INTERNAL)?;
     let p=principal(&h,&headers)?;
+    if c.action=="cancel-transfer"{
+        let id=c.id.unwrap_or(0);
+        transfers::cancel(&db,&p,id)?;
+        return Ok(Json(Changed{id}))
+    }
     if p.role=="viewer"{return Err(FORBIDDEN)}
     let tx=sql(db.transaction())?;
     let name=c.name.as_deref().unwrap_or("").trim();
@@ -87,6 +92,7 @@ pub async fn change(State(h):State<Shared>,headers:HeaderMap,Json(c):Json<Change
         if !a.manage && !matches!(action,"upload"|"discard"){return Err(FORBIDDEN)}
         let reserved:i64=sql(tx.query_row("SELECT coalesce(sum(size+coalesce(length(image),0)),0) FROM documents LEFT JOIN cinema_covers ON drive=1 AND video=documents.id WHERE folder=?1",[f],|r|r.get(0)))?;
         match action{
+            "send"=>{result=transfers::send(&tx,&p,f,id,target,c.seconds.unwrap_or(0))?;}
             "read"|"contribute"=>{
                 if target.is_empty()||target==p.user||!sql(tx.query_row("SELECT EXISTS(SELECT 1 FROM people WHERE user=?1 AND enabled=1 UNION ALL SELECT 1 FROM owner WHERE user=?1)",[target],|r|r.get::<_,bool>(0)))?{
                     return Err((StatusCode::BAD_REQUEST,"Enter another enabled account’s exact username."))
