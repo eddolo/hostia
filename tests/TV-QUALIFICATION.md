@@ -5,6 +5,18 @@ two disposable Viewer accounts with different libraries. Use the supplied remote
 Record the APK hash, hub version, device model, OS build, date, network and any
 failures. Remove credentials, addresses, pairing codes and personal data from evidence.
 
+## 0.9.3 preview
+
+Signed TV code 30, SHA-256
+`5491cebf608a830e3799978176a5d51dfacf55b2d1af86d8471857ea362d4d18`. Hub 2.0.5.
+
+- On the Android 9 emulator, a filter with one artist kept focus on that result. Up highlighted the active category, Left and Right moved between tabs and OK kept focus on the newly opened tab. Search stayed accessible with no results. Close, reopening the filtered folder and Back from its songs retained the filter.
+- Reproduce with `HOSTIA_TV_SHELF=1` and `HOSTIA_TV_SHELF_SHOTS` set to a new folder outside the checkout when running `tests/tv_emulator.py`. On a 16:9 emulator run `python tests/tv_music_focus.py FOLDER` with Pillow. All seven captures passed. A previous test build reported correct focus to Android while the card had no visible border. The screenshot test rejected that build.
+- Run the same emulator test with only `HOSTIA_TV_DEEP_SHELF=1` enabled for the 26-folder case. Holding Up stopped at the tabs. Two ten-item jumps and Down reached the final folder. Back restored it, and switching away and back opened the same track on OK.
+- The signed 0.9.2 → 0.9.3 upgrade retained the same remembered viewer across a cold start. A new private playlist loaded without signing in again. The 2,049-video stress test passed navigation, second-profile isolation and return to the original library.
+- Standalone and in-app Help, disconnected and signed-in dashboard checks and the public site templates passed 30 checks across five viewport sizes.
+- The emulator used an isolated loopback fixture with separate host ports during the long playback test. The app used the same device-facing port. These are emulator results. On hardware, check remote selection after text entry, empty results, holding Up and returning to a folder below the first screen.
+
 ## 0.9.2 preview
 
 Signed TV code 29, SHA-256

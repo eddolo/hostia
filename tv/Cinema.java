@@ -1634,15 +1634,29 @@ public final class Cinema extends Activity {
             if(browserDialog!=null)browserDialog.dismiss();
             Dialog d=new Dialog(Cinema.this,android.R.style.Theme_Material_NoActionBar_Fullscreen);
             browserDialog=d;
+            d.setOnDismissListener(x->{if(browserDialog==d)browserDialog=null;});
+            showCategory(d,mode,false);
+        }
+        // Keep one window for the whole library. Selecting a different tab replaces
+        // its content without dismissing the dialog or sending focus to a result.
+        void showCategory(Dialog d,int mode,boolean keepTab){
             LinearLayout sheet=group(null,true,0,0,0);sheet.setBackgroundColor(base);pad(sheet,40,18);
             LinearLayout head=group(sheet,false,-1,64,0);
             label(head,modes[mode],30,TEXT,0,54,true);
+            View[] tabs=new View[modes.length+1];
             for(int i=0;i<modes.length;i++){
                 final int choice=i;
-                TextView b=control(head,modes[i],modes[i],130,()->browse(choice));
-                if(i==mode){b.setBackground(box(0xff203735));b.setTextColor(accent);}
+                TextView b=command(head,modes[i],modes[i],124,()->{
+                    if(choice!=mode)showCategory(d,choice,true);
+                });
+                tabs[i]=b;
+                b.setSelected(i==mode);
+                if(i==mode)b.setPaintFlags(b.getPaintFlags()|Paint.UNDERLINE_TEXT_FLAG);
+                gap(head,6);
             }
-            control(head,"Close","Close",94,d::dismiss);
+            tabs[modes.length]=command(head,"Close","Close",94,d::dismiss);
+            connectRow(tabs);
+            tabs[mode].setFocusableInTouchMode(true);
             List<String> keys;
             if(mode==4){
                 keys=new ArrayList<>(library.playlists.keySet());
@@ -1651,14 +1665,37 @@ public final class Cinema extends Activity {
             LinearLayout tools=group(sheet,false,-1,65,0);
             TextView counter=label(tools,"",16,MUTED,0,40,false);
             label(tools,"Rewind / Fast-forward   ±10",15,MUTED,223,40,false);
-            TextView find=control(tools,"Search library","Filter library",250,()->{});
-            find.setBackground(box(0xff1e2c30));
-            GridView tiles=add(sheet,new GridView(Cinema.this),-1,0,1);
-            tiles.setNumColumns(5);tiles.setHorizontalSpacing(px(12));tiles.setVerticalSpacing(px(12));
-            tiles.setDrawSelectorOnTop(true);
-            GradientDrawable ring=box(0x1894f4d4);ring.setStroke(px(4),accent);tiles.setSelector(ring);
-            tiles.setVerticalScrollBarEnabled(true);
+            TextView find=command(tools,"Search library","Filter library",250,()->{});
+            find.setFocusableInTouchMode(true);
             List<String> visible=new ArrayList<>();
+            GradientDrawable ring=box(0x1894f4d4);ring.setStroke(px(4),accent);
+            GridView tiles=add(sheet,new GridView(Cinema.this){
+                // The platform selector may stay hidden after keyboard input.
+                // Paint only the focused grid's selected visible card.
+                @Override protected void dispatchDraw(Canvas canvas){
+                    super.dispatchDraw(canvas);
+                    if(!hasFocus()||getChildCount()==0||visible.isEmpty())return;
+                    View selected=getSelectedView();
+                    if(selected==null){
+                        int anchor=visible.indexOf(shelfKey[mode]);
+                        selected=getChildAt(Math.max(0,anchor)-getFirstVisiblePosition());
+                    }
+                    if(selected!=null){
+                        ring.setBounds(selected.getLeft(),selected.getTop(),selected.getRight(),selected.getBottom());
+                        ring.draw(canvas);
+                    }
+                }
+                @Override public void onWindowFocusChanged(boolean inFront){
+                    super.onWindowFocusChanged(inFront);
+                    // A tap on the on-screen keyboard leaves Android in touch
+                    // mode. Restore the selection before the next remote key.
+                    if(inFront&&hasFocus()&&isInTouchMode())requestFocusFromTouch();
+                }
+            },-1,0,1);
+            tiles.setNumColumns(5);tiles.setHorizontalSpacing(px(12));tiles.setVerticalSpacing(px(12));
+            tiles.setSelector(new ColorDrawable(Color.TRANSPARENT));
+            tiles.setOnFocusChangeListener((v,on)->v.invalidate());
+            tiles.setVerticalScrollBarEnabled(true);
             BaseAdapter adapter=new BaseAdapter(){
                 public int getCount(){return visible.size();}
                 public String getItem(int i){return visible.get(i);}
@@ -1669,18 +1706,20 @@ public final class Cinema extends Activity {
                 }
             };
             tiles.setAdapter(adapter);
-            Runnable reload=()->{
+            tiles.setFocusableInTouchMode(true);
+            java.util.function.Consumer<Boolean> reload=stayOnTab->{
                 visible.clear();
                 String[] terms=Library.MusicIndex.terms(shelfQuery[mode]);
                 for(String key:keys)if(terms.length==0||Library.MusicIndex.contains(
                         mode==4?Library.MusicIndex.fold(categoryName(key,mode)):index.group(mode,key).search,terms))visible.add(key);
                 find.setText(terms.length==0?"Search library":shelfQuery[mode]);
-                counter.setText(mode==4&&keys.isEmpty()?"Choose + next to a song to create a playlist.":visible.isEmpty()?"No matches. Clear the search or choose another category.":visible.size()+" results");
+                counter.setText(mode==4&&keys.isEmpty()?"Choose + next to a song to create a playlist.":visible.isEmpty()?"No matches. Clear the search or choose another category.":visible.size()==1?"1 result":visible.size()+" results");
                 int anchor=visible.indexOf(shelfKey[mode]),top=shelfTop[mode];
                 adapter.notifyDataSetChanged();
-                if(visible.isEmpty()){find.requestFocus();return;}
-                tiles.setFocusableInTouchMode(true);tiles.requestFocus();
-                tiles.setSelectionFromTop(Math.max(0,anchor),anchor<0?0:top);
+                if(stayOnTab)tabs[mode].requestFocus();
+                else if(visible.isEmpty())find.requestFocus();
+                else tiles.requestFocusFromTouch();
+                if(!visible.isEmpty())tiles.setSelectionFromTop(Math.max(0,anchor),anchor<0?0:top);
             };
             tiles.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
                 public void onNothingSelected(AdapterView<?> a){}
@@ -1701,12 +1740,46 @@ public final class Cinema extends Activity {
                 EditText input=new EditText(Cinema.this);input.setSingleLine();input.setHint("Name or path");
                 input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(128)});
                 input.setText(shelfQuery[mode]);input.selectAll();
+                input.addTextChangedListener(new android.text.TextWatcher(){
+                    public void beforeTextChanged(CharSequence s,int start,int count,int after){}
+                    public void onTextChanged(CharSequence s,int start,int before,int count){lastInput=SystemClock.elapsedRealtime();}
+                    public void afterTextChanged(android.text.Editable s){}
+                });
                 musicDialog=new AlertDialog.Builder(Cinema.this).setTitle("Search "+modes[mode]).setView(input)
-                    .setPositiveButton("Search",(x,y)->{shelfQuery[mode]=input.getText().toString().trim();reload.run();})
-                    .setNeutralButton("Clear",(x,y)->{shelfQuery[mode]="";reload.run();})
+                    .setPositiveButton("Search",(x,y)->{shelfQuery[mode]=input.getText().toString().trim();reload.accept(false);})
+                    .setNeutralButton("Clear",(x,y)->{shelfQuery[mode]="";reload.accept(false);})
                     .setNegativeButton("Cancel",null).show();
             });
             d.setOnKeyListener((dialog,key,event)->{
+                if(event.getAction()==KeyEvent.ACTION_DOWN){
+                    // Dialog keys bypass Activity.onUserInteraction.
+                    lastInput=SystemClock.elapsedRealtime();
+                    // A held arrow can scroll the grid, but must stop at the
+                    // first control it reaches instead of bouncing to search.
+                    if(event.getRepeatCount()>0&&(head.hasFocus()||find.hasFocus())&&
+                       (key==KeyEvent.KEYCODE_DPAD_UP||key==KeyEvent.KEYCODE_DPAD_DOWN))return true;
+                    if(head.hasFocus()){
+                        if(key==KeyEvent.KEYCODE_DPAD_UP){find.requestFocus();return true;}
+                        if(key==KeyEvent.KEYCODE_DPAD_DOWN){
+                            (visible.isEmpty()?find:tiles).requestFocus();return true;
+                        }
+                        if((key==KeyEvent.KEYCODE_DPAD_LEFT&&tabs[0].hasFocus())||
+                           (key==KeyEvent.KEYCODE_DPAD_RIGHT&&tabs[modes.length].hasFocus()))return true;
+                    }else if(tiles.hasFocus()){
+                        int pos=tiles.getSelectedItemPosition();
+                        if(key==KeyEvent.KEYCODE_DPAD_UP&&pos<tiles.getNumColumns()){
+                            tabs[mode].requestFocus();return true;
+                        }
+                        if(key==KeyEvent.KEYCODE_DPAD_RIGHT&&(visible.size()==1||pos==visible.size()-1)){
+                            find.requestFocus();return true;
+                        }
+                    }else if(find.hasFocus()){
+                        if(key==KeyEvent.KEYCODE_DPAD_UP){tabs[mode].requestFocus();return true;}
+                        if(key==KeyEvent.KEYCODE_DPAD_DOWN||key==KeyEvent.KEYCODE_DPAD_LEFT){
+                            (visible.isEmpty()?tabs[mode]:tiles).requestFocus();return true;
+                        }
+                    }
+                }
                 if(key==KeyEvent.KEYCODE_MENU){
                     if(event.getAction()==KeyEvent.ACTION_DOWN&&event.getRepeatCount()==0)find.performClick();
                     return true;
@@ -1721,8 +1794,9 @@ public final class Cinema extends Activity {
                 }
                 return false;
             });
-            d.setOnDismissListener(x->{if(browserDialog==d)browserDialog=null;});
-            d.setContentView(sheet);d.show();reload.run();
+            d.setContentView(sheet);
+            if(!d.isShowing())d.show();
+            reload.accept(keepTab);
         }
 
         void collection(LinearLayout bin,String title,String path,boolean liked){

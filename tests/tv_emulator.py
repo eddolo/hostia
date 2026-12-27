@@ -1,6 +1,9 @@
 """Android emulator smoke test. Use a blank disposable emulator with the TV APK installed.
 Pass a Rust test executable built by cargo test --no-run, its local port and the emulator serial.
 Requires adb and FFmpeg on PATH. Uses only synthetic test media and an in-memory account database.
+HOSTIA_TV_SHELF=1 selects the Music shelf regression only. Optionally set
+HOSTIA_TV_SHELF_SHOTS to a new output directory outside the checkout.
+Use HOSTIA_TV_DEEP_SHELF=1 alone for held Up, +10 jumps and folder restoration.
 """
 import hashlib, http.client, json, os, re, subprocess as sp, sys, tempfile, time
 from pathlib import Path
@@ -10,6 +13,10 @@ exe,port,serial=sys.argv[1:]
 assert re.fullmatch('emulator-[0-9]+',serial)
 port=int(port)
 flags=getattr(sp,'CREATE_NO_WINDOW',0)
+shelf_only=os.getenv('HOSTIA_TV_SHELF')=='1'
+deep_shelf_only=os.getenv('HOSTIA_TV_DEEP_SHELF')=='1'
+if shelf_only and deep_shelf_only:
+    raise SystemExit('Choose only one Music shelf test at a time.')
 def adb(*args):
     return sp.check_output(['adb','-s',serial,*args],timeout=20,creationflags=flags).decode().strip()
 def ui():
@@ -264,14 +271,207 @@ def check_party(owner, items):
     print('Party preparation cancelled on TV without publishing a partial video',flush=True)
 
 
+def check_shelf():
+    # The sidebar and Cinema header both contain "Folders". Target the
+    # sidebar action, then drive the shelf with remote keys except text entry.
+    up,down,left,right,ok,back=19,20,21,22,23,4
+    tabs=('Folders','Artists','Albums','Genres','Playlists')
+    shots=os.getenv('HOSTIA_TV_SHELF_SHOTS')
+    if shots:
+        shots=Path(shots).resolve()
+        root=Path(__file__).resolve().parents[1]
+        assert shots!=root and root not in shots.parents
+        shots.mkdir(exist_ok=False)
+
+    def nodes():
+        return [n for n in ui().iter('node') if n.get('package')=='local.hostia.tv']
+    def hit(n):
+        x,y,r,b=map(int,re.findall(r'\d+',n.get('bounds')))
+        adb('shell','input','tap',str((x+r)//2),str((y+b)//2))
+        time.sleep(.45)
+    def shot(name):
+        if not shots:return
+        data=sp.check_output(['adb','-s',serial,'exec-out','screencap','-p'],timeout=20,creationflags=flags)
+        if not data:
+            # Some headless Android 9 images send a zero-byte screencap.
+            # Ask this local emulator for the same display in a fresh folder.
+            with tempfile.TemporaryDirectory(dir=shots) as dest:
+                assert adb('emu','screenrecord','screenshot',dest).strip()=='OK'
+                png,=Path(dest).glob('*.png')
+                data=png.read_bytes()
+        assert data.startswith(b'\x89PNG\r\n\x1a\n')
+        with (shots/(name+'.png')).open('xb') as out:out.write(data)
+    def shelf(active,focus,tiles=None,query=None):
+        # Check focus independently of the selected tab and of any title
+        # text repeated in the counter or card. GridView children do not
+        # consistently expose selected=true on Fire OS.
+        for _ in range(3):
+            visible=nodes()
+            selected=[n.get('content-desc') for n in visible
+                      if n.get('content-desc') in tabs and n.get('selected')=='true']
+            focused=['grid' if n.get('class')=='android.widget.GridView' else n.get('content-desc') or n.get('text')
+                     for n in visible if n.get('focused')=='true']
+            grid=next((n for n in visible if n.get('class')=='android.widget.GridView'),None)
+            find=next((n for n in visible if n.get('content-desc')=='Filter library'),None)
+            if selected==[active] and focused==[focus] and find is not None:break
+            time.sleep(.2)
+        assert selected==[active] and focused==[focus] and find is not None,('expected selected/focus',active,focus,'got',selected,focused)
+        if query is not None:assert find.get('text')==query,('missing filter',active,query)
+        if tiles is not None:
+            if not tiles:
+                assert (grid is None or len(grid)==0) and any(n.get('text','').startswith('No matches') for n in visible),'empty filter did not clear tiles'
+            else:
+                assert grid is not None and len(grid)==len(tiles),('wrong tile count',active,len(tiles))
+                names={n.get('text') for n in grid.iter('node')}
+                assert set(tiles)<=names,('missing tiles',active,tiles)
+    def move(code,*expected):
+        key(code)
+        shelf(*expected)
+    def search(mode):
+        key(ok)
+        expect('Search '+mode)
+        edit,=[n for n in nodes() if n.get('class')=='android.widget.EditText']
+        if edit.get('focused')!='true':hit(edit)
+        adb('shell','input','text','sum')
+        if 'mInputShown=true' in adb('shell','dumpsys','input_method'):key(back)
+        submit,=[n for n in nodes() if n.get('text','').lower()=='search' and n.get('clickable')=='true']
+        hit(submit)
+    def folders():
+        expect('First')
+        sidebar,=[n for n in nodes() if n.get('content-desc')=='Folders']
+        hit(sidebar)
+
+    tap('Music')
+    folders()
+    shelf('Folders','grid',['Records','Summer'])
+    move(up,'Folders','Folders')
+    move(up,'Folders','Filter library')
+    search('Folders')
+    single=('Folders','grid',['Summer'],'sum')
+    shelf(*single)
+    shot('filtered-folder')
+    move(up,'Folders','Folders',['Summer'],'sum')
+    move(right,'Folders','Artists')
+    shot('artists-over-folders')
+    move(ok,'Artists','Artists',['North','Summer'])
+    move(up,'Artists','Filter library')
+    search('Artists')
+    shelf('Artists','grid',['Summer'],'sum')
+    shot('filtered-artist')
+    move(up,'Artists','Artists',['Summer'],'sum')
+    shot('artists-focused')
+    move(right,'Artists','Albums')
+    move(ok,'Albums','Albums',['Journey','Sunroom'])
+    move(right,'Albums','Genres')
+    move(ok,'Genres','Genres',['Jazz','Rock'])
+    move(up,'Genres','Filter library')
+    search('Genres')
+    empty=('Genres','Filter library',[],'sum')
+    shelf(*empty)
+    move(up,'Genres','Genres')
+    move(down,*empty)
+    move(up,'Genres','Genres')
+    shot('empty-genres')
+    move(right,'Genres','Playlists')
+    move(ok,'Playlists','Playlists',['Road trip'])
+    for name in reversed(tabs[:-1]):move(left,'Playlists',name)
+    for name in tabs[1:]:move(right,'Playlists',name)
+    move(right,'Playlists','Close')
+    key(ok)
+    assert not any(n.get('content-desc')=='Filter library' for n in nodes()),'Close did not dismiss the dialog'
+    folders()
+    shelf(*single)
+    move(right,'Folders','Filter library')
+    shot('filter-focused')
+    move(up,'Folders','Folders')
+    move(down,*single)
+    key(ok)
+    expect('Second')
+    entries=nodes()
+    assert any(n.get('content-desc')=='Second' and n.get('focused')=='true' for n in entries),'filtered song did not receive focus'
+    assert not any(n.get('content-desc')=='First' for n in entries),'unrelated song in filtered folder'
+    move(back,*single)
+    shot('back-to-folder')
+    print('Music shelf passed: single result, focused and active tabs, empty filter, Close, selection and Back',flush=True)
+
+
+def check_deep_shelf():
+    up,down,left,right,ok,back,forward=19,20,21,22,23,4,90
+    def nodes():
+        return [n for n in ui().iter('node') if n.get('package')=='local.hostia.tv']
+    def check(active,focus,index=None):
+        for _ in range(3):
+            visible=nodes()
+            selected=[n.get('content-desc') for n in visible if n.get('selected')=='true'
+                      and n.get('content-desc') in ('Folders','Artists','Albums','Genres','Playlists')]
+            focused=['grid' if n.get('class')=='android.widget.GridView' else n.get('content-desc') or n.get('text')
+                     for n in visible if n.get('focused')=='true']
+            grid=next((n for n in visible if n.get('class')=='android.widget.GridView'),None)
+            # The counter outside the GridView reports the actual selection.
+            # Seeing the requested tile somewhere inside the grid isn't enough.
+            cards=set(grid.iter('node')) if grid is not None else set()
+            counter=[n.get('text') for n in visible if n not in cards and re.fullmatch(r'Room \d\d',n.get('text',''))]
+            if selected==[active] and focused==[focus] and (index is None or counter==[f'Room {index:02}']):break
+            time.sleep(.2)
+        assert selected==[active] and focused==[focus],('deep shelf selection/focus',active,focus,selected,focused)
+        if index is not None:
+            expected=f'Room {index:02}'
+            assert counter==[expected] and any(n.get('text')==expected for n in cards),('folder anchor',expected,counter)
+    def move(code,*expected):
+        key(code)
+        check(*expected)
+    def open_last():
+        key(ok)
+        expect('Track 25')
+        songs=[n for n in nodes() if re.fullmatch(r'Track \d\d',n.get('content-desc',''))]
+        assert len(songs)==1 and songs[0].get('content-desc')=='Track 25' and songs[0].get('focused')=='true', \
+            'expected only Track 25 with remote focus'
+
+    tap('Music')
+    expect('Track 00')
+    sidebar,=[n for n in nodes() if n.get('content-desc')=='Folders']
+    x,y,r,b=map(int,re.findall(r'\d+',sidebar.get('bounds')))
+    adb('shell','input','tap',str((x+r)//2),str((y+b)//2))
+    check('Folders','grid')
+    adb('shell','input','keyevent','--longpress','19')
+    check('Folders','Folders')
+    move(down,'Folders','grid',0)
+    move(forward,'Folders','grid',10)
+    move(forward,'Folders','grid',20)
+    move(down,'Folders','grid',25)
+    open_last()
+    move(back,'Folders','grid',25)
+    # Use the last tile's right exit to reach the tabs without moving up
+    # through earlier rows and deliberately changing the folder selection.
+    move(right,'Folders','Filter library')
+    move(up,'Folders','Folders')
+    move(right,'Folders','Artists')
+    move(ok,'Artists','Artists')
+    move(left,'Artists','Folders')
+    move(ok,'Folders','Folders')
+    move(down,'Folders','grid',25)
+    open_last()
+    print('Deep Music shelf passed: held Up, +10 twice, Track 25 after Back and tab changes',flush=True)
+
+
 def test():
     owner=api('login',dict(user='owner',password='dummy-test-pass'))['token']
     info=api('library',token=owner)['network']
     reader=api('login',dict(user='reader',password='dummy-test-pass'))['token']
-    items=api('cinema/media',token=reader)['items']
+    # Browser readiness can precede the first asynchronous media scan.
+    deadline=time.monotonic()+30
+    while True:
+        media=api('cinema/media',token=reader)
+        if media['online'] and not media['scanning'] and media['items']:break
+        assert time.monotonic()<deadline,'fixture media scan did not finish'
+        time.sleep(.25)
+    items=media['items']
     songs=sorted((f for f in items if f['name'].endswith('.mp3')),key=lambda f:f['name'])
-    assert len(songs)==2
-    api('cinema/playlists',dict(action='create',name='Road trip',tracks=[s['id'] for s in songs]),reader)
+    if deep_shelf_only:
+        assert len(songs)==26 and len({s['folder'] for s in songs})==26
+    else:
+        assert len(songs)==2
+        api('cinema/playlists',dict(action='create',name='Road trip',tracks=[s['id'] for s in songs]),reader)
     api('cinema/compatibility',dict(enabled=True),owner)
     start=time.monotonic()
     adb('shell','am','start','-W','-n','local.hostia.tv/.Cinema')
@@ -291,6 +491,12 @@ def test():
     api('tv/requests',dict(**req,action='approve',user='reader',hour=False),owner)
     expect('Music')
     print('Verified fingerprint, matching request and approval to Home in %.1fs'%(time.monotonic()-start),flush=True)
+    if deep_shelf_only:
+        check_deep_shelf()
+        return
+    if shelf_only:
+        check_shelf()
+        return
     if os.getenv('HOSTIA_TV_PARTY'):
         check_party(owner,items)
         return
@@ -518,9 +724,24 @@ with tempfile.TemporaryDirectory() as tmp:
     else:
         ff('-f','lavfi','-i','testsrc2=size=320x180:rate=15:duration=120','-c:v','mpeg4','Harbour.avi')
     (library/'Alpine.en.srt').write_text('1\n00:00:00,000 --> 00:01:59,000\nPortrait sample cue\n')
-    for name in ['First','Second']:
-        ff('-f','lavfi','-i','anullsrc=r=44100:cl=stereo','-t','180','-metadata','artist=North',
-           '-metadata','album=Journey','-metadata','genre=Jazz','-c:a','libmp3lame','Music/Records/'+name+'.mp3')
+    if deep_shelf_only:
+        sample=library.parent/'silent.mp3'
+        ff('-f','lavfi','-i','anullsrc=r=44100:cl=stereo','-t','5','-metadata','artist=North',
+           '-metadata','album=Journey','-metadata','genre=Jazz','-c:a','libmp3lame',str(sample))
+        data=sample.read_bytes()
+        for i in range(26):
+            folder=library/'Music'/f'Room {i:02}'
+            folder.mkdir()
+            (folder/f'Track {i:02}.mp3').write_bytes(data)
+    else:
+        for name in ['First','Second']:
+            if shelf_only and name=='Second':
+                (library/'Music'/'Summer').mkdir()
+                ff('-f','lavfi','-i','anullsrc=r=44100:cl=stereo','-t','20','-metadata','artist=Summer',
+                   '-metadata','album=Sunroom','-metadata','genre=Rock','-c:a','libmp3lame','Music/Summer/Second.mp3')
+                continue
+            ff('-f','lavfi','-i','anullsrc=r=44100:cl=stereo','-t','180','-metadata','artist=North',
+               '-metadata','album=Journey','-metadata','genre=Jazz','-c:a','libmp3lame','Music/Records/'+name+'.mp3')
     env={k:v for k,v in os.environ.items() if not k.startswith('HOSTIA_')}
     env.update(HOSTIA_TEST_TV='1',HOSTIA_TEST_TV_STORE=str(library.parent/'store'),HOSTIA_MEDIA_DIR=str(library),
                HOSTIA_MEDIA_GUEST='reader',LOCALAPPDATA=tmp,XDG_DATA_HOME=tmp)

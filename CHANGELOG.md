@@ -1,5 +1,11 @@
 # Release history
 
+## TV 0.9.3 preview · Music library navigation
+
+- A solid mint highlight shows where the remote is. An underline marks the open category. Moving to the tabs or search removes the outline from the last card.
+- Press Up from the first row to reach the current tab. Press OK to switch and stay on that tab, then Down to browse. Each category keeps its search and position. Empty results leave search and the other tabs accessible.
+- Install over the previous TV app. No hub upgrade is required for this change.
+
 ## 2.0.5 · TV 0.9.2 preview
 
 - Open More → Watch party on TV to pick a film or enter a ten-digit invite. The hub checks access and finds the film. The host chooses when to start.
