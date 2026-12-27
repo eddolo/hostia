@@ -6,15 +6,16 @@ import {useInvitation,Invitation} from "./Invitation";
 import {Nearby} from "./Nearby";
 import {Help} from "./Help";
 import {Manage} from "./Manage";
+import {Sharing,SharingState} from "./Sharing";
 import "./setup.css";
 import React,{useState,useEffect,useRef} from "react";
 import {createRoot} from "react-dom/client";
 import {HostiaMark} from "./HostiaMark";
-import {LockKeyhole, Copy, Activity, RefreshCw, Clock3, Monitor, ArrowRight} from "lucide-react";
+import {Copy, Activity, RefreshCw, Clock3, Monitor, ArrowRight} from "lucide-react";
 import "./app.css";
 import "./alpha.css";
 
-type Hub={pairing:boolean,sharing:boolean,service:string,version:string,address:string,pid:number,platform:string,arch:string,installed?:boolean,uptime:number,configured:boolean,profile:null|{user:string,name:string,role:string,storage:string}};
+type Hub=SharingState&{pairing:boolean,service:string,version:string,address:string,pid:number,platform:string,arch:string,installed?:boolean,uptime:number,profile:null|{user:string,name:string,role:string,storage:string}};
 const remote=location.protocol==="https:" && (/^\d+\.\d+\.\d+\.\d+$/.test(location.hostname)||location.hostname.startsWith("["));
 const url=remote?location.origin:"http://127.0.0.1:47831";
 const dashboardVersion="2.0.0";
@@ -31,7 +32,6 @@ function App(){
  const invite=useInvitation(remote);
  const [joining,join]=useState(()=>remote&&location.hash.startsWith("#instant="));
  const [pairCode,code]=useState(()=>remote?location.hash.match(/^#pair=([0-9a-f]{20})$/i)?.[1]??"":"");
- const [sharing,network]=useState(false);
  const [hub,setHub]=useState<Hub>(),[offline,setOffline]=useState(""),[ms,setMs]=useState(0);
  const [step,setStep]=useState(1),[name,setName]=useState(""),[error,setError]=useState("");
  const [saving,setSaving]=useState(false),[checking,setChecking]=useState(false),[receipt,setReceipt]=useState("");
@@ -90,7 +90,8 @@ function App(){
      }
      if(!info.profile||info.profile.user!==lastPage.current?.user||info.profile.role!==lastPage.current.role)
        lastPage.current=undefined;
-     network(info.sharing);setHub(info);setMs(Math.max(1,Math.round(performance.now()-start)));setOffline("");
+     setHub(info);setMs(Math.max(1,Math.round(performance.now()-start)));setOffline("");
+     return info;
    }catch{
      if(pending.current===controller)setOffline(remote?"The hub is not responding. Check your connection or contact the owner. This page will retry.":"Open Hostia on the host and unlock protected storage if prompted. This window reconnects automatically.");
    }finally{
@@ -183,7 +184,8 @@ function App(){
  }
  const profile=hub?.profile;
  const first=hub&&!hub.configured&&step===1;
- return <><header><div><b><HostiaMark/> Hostia <small className="alpha">2.0</small></b><span><LockKeyhole size={15}/> {remote?"HTTPS guest":offline?"Disconnected":sharing?"Sharing on":"Local dashboard"}</span><Hubs/><Help/></div></header>
+ return <><header><div><b><HostiaMark/> Hostia <small className="alpha">2.0</small></b>
+ <Sharing hub={hub} url={url} remote={remote} offline={!!offline} session={session} refresh={()=>poll(true)}/><Hubs/><Help/></div></header>
  <main className={profile?"inside":""}>
  {profile&&receipt.startsWith("Signed in once.")&&<p role="status">{receipt}</p>}{(!profile||offline)&&<section><div><small>{hub?.configured?"ACCOUNT":"LOCAL SETUP"}</small>
  <h1>{profile?.name||"Local hub"}</h1></div>
@@ -223,7 +225,7 @@ function App(){
  <aside><label><Monitor/> Server process · {hub.platform}</label><strong>PID {hub.pid}</strong></aside></div>
  <footer><section><div><h3>Dashboard address</h3><code>{url}</code></div><button onClick={copy}><Copy size={15}/>{copied||"Copy address"}</button></section>
  {profile.storage&&<p>Database location<br/><code>{profile.storage}</code></p>}
-</footer></>:null} platform={hub.platform} version={hub.version} arch={hub.arch} installed={hub.installed} user={profile.user} url={url} role={profile.role} auth={headers} onNetwork={network}/>
+</footer></>:null} platform={hub.platform} version={hub.version} arch={hub.arch} installed={hub.installed} user={profile.user} url={url} role={profile.role} auth={headers} sharingId={hub.sharingId} sharingPaused={hub.paused} onNetwork={()=>void poll(true)}/>
  {remote&&hub.pairing&&<p>This browser stays paired after sign-out. Ask the owner to revoke access on a shared device.</p>}
 </>}
  <section className="meta"><span>Hostia {hub?"v"+hub.version:""}</span>{(!profile||profile.role==="owner")&&"Checks every 3 seconds"}</section>

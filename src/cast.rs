@@ -19,7 +19,7 @@ fn access<T>(h:&Hub,headers:&HeaderMap,tv:bool,f:impl FnOnce(&mut Rooms)->Result
     }else{owner(h,headers)?;}
     let mut network=h.network.lock().map_err(|_|INTERNAL)?;
     let n=network.as_mut().ok_or(GONE)?;
-    if h.security.locked()||!matches!(n.scope,internet::Scope::Lan(..))||
+    if n.info.paused||h.security.locked()||!matches!(n.scope,internet::Scope::Lan(..))||
        (tv&&headers.get("x-hostia-lan").and_then(|v|v.to_str().ok())!=Some(n.info.fingerprint.as_str())){
         return Err(FORBIDDEN)
     }
@@ -182,7 +182,7 @@ pub async fn companion(State(h):State<Shared>,headers:HeaderMap)->Result<Json<Ve
         .filter(|v|v.len()==64&&v.bytes().all(|b|b.is_ascii_hexdigit())).ok_or(FORBIDDEN)?;
     let join=headers.get("x-hostia-join").is_some_and(|v|v=="1");
     let mut network=h.network.lock().map_err(|_|INTERNAL)?;
-    let n=network.as_mut().filter(|n|n.info.pairing&&matches!(n.scope,internet::Scope::Lan(..))).ok_or(GONE)?;
+    let n=network.as_mut().filter(|n|!n.info.paused&&n.info.pairing&&matches!(n.scope,internet::Scope::Lan(..))).ok_or(GONE)?;
     if h.security.locked(){return Err(FORBIDDEN)}
     let sessions=h.sessions.lock().map_err(|_|INTERNAL)?;
     let mut available=n.cast.0.values_mut().filter(|r|r.seen.elapsed().as_secs()<4&&

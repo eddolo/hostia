@@ -61,8 +61,59 @@ assert call('tv/approve',approval,status=204,remote=True)==(None,None)
 call('tv/approve',approval,status=410,remote=True)
 grant,tv_cookie=call('tv/poll',proof,remote=True)
 assert grant['user']=='reader' and tv_cookie.startswith('__Host-hostia-')
-assert call('status',token=grant['token'],remote=True)[0]['profile']['role']=='viewer'
 viewer=grant['token']
+def pause_home():
+    endpoint='network/pause'
+    pause=dict(paused=True,fingerprint=pin)
+    resume=dict(pause,paused=False)
+    stale=('0' if pin[0]!='0' else '1')+pin[1:]
+    status=call('status',token=admin)[0]
+    assert status['sharing'] and status['paused'] is False and status['sharingId']==pin
+    assert call('status')[0]['sharingId'] is None
+    guest=call('status',token=viewer,remote=True)[0]
+    assert guest['profile']['role']=='viewer' and guest['sharingId'] is None
+    call(endpoint,pause,viewer,404,remote=True)
+    call(endpoint,pause,status=403)
+    member=call('login',dict(user='writer',password='dummy-test-pass'))[0]['token']
+    assert call('status',token=member)[0]['sharingId'] is None
+    call(endpoint,pause,member,403)
+    call('logout',{},member,204)
+    call(endpoint,dict(pause,fingerprint=stale),admin,409)
+    # Leave a QR request and a live authenticated HTTP/1.1 connection open.
+    pending,_=tv_request()
+    assert call('tv/poll',pending,remote=True)==(None,None)
+    assert call('discovery',dict(name='Studio'),admin)[0]['seconds']>0
+    idle=http.client.HTTPSConnection(urlsplit(url).netloc,context=ssl._create_unverified_context(),timeout=5)
+    closed=(ConnectionResetError,ConnectionAbortedError,ssl.SSLEOFError,BrokenPipeError)
+    try:
+        idle.connect()
+        assert hashlib.sha256(idle.sock.getpeercert(True)).digest().hex(':').upper()==pin
+        idle.request('GET','/api/status',headers={'Origin':url,'Authorization':'Bearer '+viewer})
+        response=idle.getresponse()
+        assert response.status==200 and json.loads(response.read())['profile']['user']=='reader'
+        assert idle.sock is not None and not response.will_close
+        call(endpoint,pause,admin,204)
+        # Read the original socket. Another request could silently reconnect.
+        try:assert idle.sock.recv(1)==b''
+        except closed:pass
+    finally:idle.close()
+    call(endpoint,dict(resume,fingerprint=stale),admin,409)
+    paused=call('status',token=admin)[0]
+    assert paused['paused'] is True and paused['sharing'] and paused['sharingId']==pin
+    assert call('library',token=admin)[0]['network']['fingerprint']==pin
+    blocked=http.client.HTTPSConnection(urlsplit(url).netloc,context=ssl._create_unverified_context(),timeout=5)
+    try:blocked.connect()
+    except closed:pass
+    else:raise AssertionError('paused home sharing negotiated TLS')
+    finally:blocked.close()
+    call(endpoint,resume,admin,204)
+    active=call('status',token=admin)[0]
+    assert active['paused'] is False and active['sharing'] and active['sharingId']==pin
+    assert call('discovery',token=admin)[0]['seconds']==0
+    call('tv/poll',pending,status=410,remote=True)
+    assert call('status',token=viewer,remote=True)[0]['profile']['user']=='reader'
+    print('Home pause closed idle TLS, cleared discovery and QR, retained the viewer on resume')
+pause_home()
 # Automatic timers belong to the local owner. Guests can only signal their own activity.
 limits=call("timeouts",token=admin)[0]
 assert limits["owner"]["mode"]==limits["sharing"]["mode"]=="never"
@@ -345,5 +396,8 @@ print('Password reset, remote password change, invitation and pairing revocation
 call('network',dict(ip=None),admin,204)
 call('devices',token=admin,status=409)
 call('discovery',dict(name='Studio'),admin,409)
-assert not call('status',token=admin)[0]['sharing']
+off=call('status',token=admin)[0]
+assert not off['sharing'] and off['paused'] is False and off['sharingId'] is None
+for value in (True,False):
+    call('network/pause',dict(paused=value,fingerprint=pin),admin,409)
 print('Single use, cancellation, password, cookie scope, role change, revoke and sharing shutdown passed')

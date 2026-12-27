@@ -59,7 +59,9 @@ const LIMIT:Failure=(StatusCode::TOO_MANY_REQUESTS,"Too many attempts. Wait a mi
 #[derive(Serialize)]
 struct Status {
     service:&'static str,version:&'static str,uptime:u64,address:&'static str,
-    platform:&'static str,arch:&'static str,installed:bool,pid:u32,sharing:bool,pairing:bool,configured:bool,profile:Option<Profile>,
+    platform:&'static str,arch:&'static str,installed:bool,pid:u32,sharing:bool,paused:bool,pairing:bool,configured:bool,profile:Option<Profile>,
+    #[serde(rename="sharingId")]
+    sharing_id:Option<String>,
 }
 #[derive(Serialize)]
 struct Profile { name:String, user:String, storage:String,role:String }
@@ -99,6 +101,7 @@ async fn status(State(h):State<Shared>,headers:HeaderMap)->Result<Json<Status>,F
     let db=h.db.lock().map_err(|_|INTERNAL)?;
     let name:Option<String>=db.query_row("SELECT name FROM owner",[],|r|r.get(0)).optional().map_err(|_|INTERNAL)?;
     let configured=name.is_some();
+    let local_owner=me.as_ref().is_some_and(|p|!p.remote&&p.role=="owner");
     let profile=me.map(|p|Profile{
         name:name.unwrap_or_default(),user:p.user,
         storage:if p.role=="owner"{db.path().unwrap_or_default().into()}else{String::new()},role:p.role
@@ -107,7 +110,8 @@ async fn status(State(h):State<Shared>,headers:HeaderMap)->Result<Json<Status>,F
     Ok(Json(Status{service:"hostia-hub",version:env!("CARGO_PKG_VERSION"),uptime:h.started.elapsed().as_secs(),
         address:ADDR,platform:std::env::consts::OS,arch:std::env::consts::ARCH,
         installed:cfg!(windows)&&std::env::current_exe().is_ok_and(|exe|exe.with_file_name("Uninstall.exe").is_file()),
-        pid:std::process::id(),sharing:net.is_some(),pairing:net.as_ref().is_some_and(|n|n.info.pairing),configured,
+        pid:std::process::id(),sharing:net.is_some(),paused:net.as_ref().is_some_and(|n|n.info.paused),
+        sharing_id:net.as_ref().filter(|_|local_owner).map(|n|n.info.fingerprint.clone()),pairing:net.as_ref().is_some_and(|n|n.info.pairing),configured,
         profile}))
 }
 #[derive(Deserialize)]
@@ -176,7 +180,7 @@ async fn authenticate(h:Shared,input:Credentials,setup:bool,headers:HeaderMap)->
         let ip=internet::source_ip(&headers);
         if remote{
             let n=net.as_mut().ok_or(FORBIDDEN)?;
-            if headers.get("x-hostia-lan").and_then(|v|v.to_str().ok())!=Some(n.info.fingerprint.as_str()){return Err(FORBIDDEN)}
+            if n.info.paused||headers.get("x-hostia-lan").and_then(|v|v.to_str().ok())!=Some(n.info.fingerprint.as_str()){return Err(FORBIDDEN)}
             if n.info.guest.is_some(){
                 let guest=n.info.guests.iter().find(|g|Some(g.ip)==ip).ok_or(FORBIDDEN)?;
                 if guest.viewer{role="viewer".into()}
@@ -422,6 +426,7 @@ fn router(h:Shared,lan:Option<(String,internet::Gate,String)>)->Router{
             .route("/api/forget-local",post(local_login::forget))
             .route("/api/timeouts",get(timeouts::read).post(timeouts::save))
             .route("/api/network",post(network::switch))
+            .route("/api/network/pause",post(network::pause))
             .route("/api/discovery",get(discovery::status).post(discovery::change))
             .route("/api/devices",get(pairing::list).post(pairing::issue))
             .route("/api/revoke",post(pairing::remove))

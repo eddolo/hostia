@@ -40,7 +40,7 @@ pub fn resume(h:&Hub,headers:&HeaderMap)->Result<(),Failure>{
     if bearer.strip_prefix("tv-").unwrap_or(bearer).len()!=64||!headers.contains_key("x-hostia-lan")||internet::source_ip(headers).is_some(){return Ok(())}
     let db=h.db.lock().map_err(|_|INTERNAL)?;
     let net=h.network.lock().map_err(|_|INTERNAL)?;
-    let Some(n)=net.as_ref().filter(|n|n.identity.is_some()&&n.info.pairing&&matches!(n.scope,internet::Scope::Lan(..))) else{return Ok(())};
+    let Some(n)=net.as_ref().filter(|n|!n.info.paused&&n.identity.is_some()&&n.info.pairing&&matches!(n.scope,internet::Scope::Lan(..))) else{return Ok(())};
     if headers.get("x-hostia-lan").and_then(|v|v.to_str().ok())!=Some(&n.info.fingerprint)||h.security.locked(){return Ok(())}
     let t=i64::try_from(now()).map_err(|_|INTERNAL)?;
     let row:Option<(String,String,i64)>=db.query_row(
@@ -215,6 +215,7 @@ pub async fn issue(State(h):State<Shared>,headers:HeaderMap,Json(input):Json<Iss
     if !valid{return Err((StatusCode::BAD_REQUEST,"Select an enabled member or viewer."))}
     let mut net=h.network.lock().map_err(|_|INTERNAL)?;
     let n=net.as_mut().filter(|n|n.info.pairing).ok_or(GONE)?;
+    if n.info.paused{return Err((StatusCode::CONFLICT,"Resume sharing before inviting another device."))}
     let remaining=n.scope.remaining().as_secs();
     if remaining==0{return Err(GONE)}
     let ip=match n.info.guests.as_slice(){

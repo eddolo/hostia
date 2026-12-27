@@ -2,6 +2,7 @@
 
 ## 2.0.0 · Hostia TV 0.2.0
 
+- Local owners can pause or resume sharing from the dashboard or Windows tray. Pausing cuts active remote connections and keeps valid sign-ins.
 - Home guides owners through pairing. Hub check links to local advice, resource usage, active streams and backup status. Manage expiry and revocation for each saved owner profile.
 - Choose optional Windows sign-in startup, a dashboard landing screen and daily release checks. The dashboard rechecks the session on reconnect. Database setup rolls back on failure.
 - Set backup schedules and retention, rehearse restoration and recover to a separate database on desktop. Verify a backup before upgrading from 1.1.

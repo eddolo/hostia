@@ -4,8 +4,8 @@ use internet::Scope;
 use axum_server::{Handle,tls_rustls::RustlsConfig};
 use sha2::{Digest,Sha256};
 #[derive(Clone,Serialize)]
-pub struct Info {pub guests:Vec<internet::Guest>,pub persistent:bool,pub forwarding:Option<pcp::Status>,pub behind_router:bool,pub url:String,pub fingerprint:String,pub pairing:bool,pub guest:Option<IpAddr>,pub bind:IpAddr,pub remaining:Option<u64>}
-pub struct Network {pub identity:Option<(Vec<u8>,Vec<u8>)>,pub timer:timeouts::Timer,pub public:IpAddr,pub lease:Option<pcp::Forwarding>,pub scope:Scope,pub announcement:Option<discovery::Announcement>,pub info:Info,pub registry:pairing::Registry,pub cast:cast::Rooms,pub tv:tv_login::Requests,stop:Handle<SocketAddr>}
+pub struct Info {pub paused:bool,pub guests:Vec<internet::Guest>,pub persistent:bool,pub forwarding:Option<pcp::Status>,pub behind_router:bool,pub url:String,pub fingerprint:String,pub pairing:bool,pub guest:Option<IpAddr>,pub bind:IpAddr,pub remaining:Option<u64>}
+pub struct Network {pub interrupt:Arc<tokio::sync::Notify>,pub identity:Option<(Vec<u8>,Vec<u8>)>,pub timer:timeouts::Timer,pub public:IpAddr,pub lease:Option<pcp::Forwarding>,pub scope:Scope,pub announcement:Option<discovery::Announcement>,pub info:Info,pub registry:pairing::Registry,pub cast:cast::Rooms,pub tv:tv_login::Requests,stop:Handle<SocketAddr>}
 #[derive(Deserialize)]
 pub struct Switch {ip:Option<Ipv4Addr>,pairing:Option<bool>}
 pub fn adapters()->Vec<if_addrs::Ifv4Addr>{
@@ -23,6 +23,44 @@ pub fn shutdown(net:Network)->Option<pcp::Forwarding>{
     net.stop.shutdown();
     net.lease
 }
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Pause { paused:bool, fingerprint:String }
+
+fn adapter_unchanged(n:&Network)->bool {
+    #[cfg(test)]
+    if n.info.bind.is_loopback(){return true}
+    match n.scope {
+        Scope::Lan(ip,mask)=>adapters().iter().any(|a|a.ip==ip && a.netmask==mask),
+        _=>if_addrs::get_if_addrs().is_ok_and(|list|list.iter().any(|i|i.ip()==n.info.bind)),
+    }
+}
+
+// Keep the listening address reserved. Pausing cuts the existing connections and
+// closes admission before TLS, without extending session, lease or sharing timers.
+pub async fn pause(State(h):State<Shared>,headers:HeaderMap,Json(change):Json<Pause>)->Result<StatusCode,Failure>{
+    owner(&h,&headers)?;
+    let mut net=h.network.lock().map_err(|_|INTERNAL)?;
+    let changed=(StatusCode::CONFLICT,"Sharing changed or ended. Check the current connection first.");
+    let n=net.as_mut().filter(|n|n.info.fingerprint==change.fingerprint).ok_or(changed)?;
+    if h.security.locked(){return Err(security::BLOCKED)}
+    if !n.timer.live()||n.scope.remaining().is_zero(){return Err(changed)}
+    if n.info.paused==change.paused{return Ok(StatusCode::NO_CONTENT)}
+    if !change.paused&&!adapter_unchanged(n){
+        return Err((StatusCode::CONFLICT,"The network changed. Stop sharing and select the current adapter."))
+    }
+    let mut sessions=h.sessions.lock().map_err(|_|INTERNAL)?;
+    if !sessions.get(token(&headers)).is_some_and(|p|p.live()&&!p.remote&&p.role=="owner"){return Err(FORBIDDEN)}
+    n.info.paused=change.paused;
+    if change.paused {
+        n.interrupt.notify_waiters();
+        n.announcement=None;
+        n.cast=Default::default();
+        n.tv.cancel_pending(&mut sessions);
+    }
+    Ok(StatusCode::NO_CONTENT)
+}
+
 pub async fn switch(State(h):State<Shared>,headers:HeaderMap,Json(change):Json<Switch>)->Result<StatusCode,Failure>{
     owner(&h,&headers)?;
     let Some(ip)=change.ip else{
@@ -71,7 +109,7 @@ pub async fn listen(h:Shared,ip:IpAddr,public:IpAddr,scope:Scope,port:u16,pairin
     let listener=std::net::TcpListener::bind((ip,port)).map_err(|_|(StatusCode::CONFLICT,"Cannot bind this address. Check the adapter and port."))?;
     listener.set_nonblocking(true).map_err(|_|INTERNAL)?;
     let host=SocketAddr::new(public,listener.local_addr().map_err(|_|INTERNAL)?.port()).to_string();
-    let info=Info{guests:scope.guest().into_iter().map(|ip|internet::Guest{ip,viewer}).collect(),persistent:matches!(scope,Scope::Persistent{..}),forwarding:None,behind_router:ip!=public,url:format!("https://{host}"),fingerprint:fingerprint.clone(),pairing,guest:scope.guest(),bind:ip,remaining:None};
+    let info=Info{paused:false,guests:scope.guest().into_iter().map(|ip|internet::Guest{ip,viewer}).collect(),persistent:matches!(scope,Scope::Persistent{..}),forwarding:None,behind_router:ip!=public,url:format!("https://{host}"),fingerprint:fingerprint.clone(),pairing,guest:scope.guest(),bind:ip,remaining:None};
     let gate=internet::Gate(Arc::downgrade(&h),fingerprint.clone());
     let app=router(h.clone(),Some((host,gate.clone(),fingerprint.clone())));
     let stop=Handle::new();
@@ -93,7 +131,7 @@ pub async fn listen(h:Shared,ip:IpAddr,public:IpAddr,scope:Scope,port:u16,pairin
     }
     let registry=if home{pairing::Registry::load(&db,&der)?}else{pairing::clear(&db)?;Default::default()};
     timeouts::monitor(&h,fingerprint.clone());
-    *guard=Some(Network{timer:timeouts::Timer::new(limit),public,lease:None,scope,announcement:None,info,stop,registry,identity:home.then_some((der,private)),cast:Default::default(),tv:Default::default()});
+    *guard=Some(Network{interrupt:Default::default(),timer:timeouts::Timer::new(limit),public,lease:None,scope,announcement:None,info,stop,registry,identity:home.then_some((der,private)),cast:Default::default(),tv:Default::default()});
     let state=h.clone();
     tokio::spawn(async move{
         let _=server.serve(app.into_make_service_with_connect_info::<SocketAddr>()).await;

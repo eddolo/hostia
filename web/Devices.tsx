@@ -5,11 +5,11 @@ import './devices.css';
 
 type Ticket={instant:boolean,ip?:string,code:string,id:string,until:number,user:string,label:string};
 type Row={delegate:boolean,remembered:boolean,trusted:boolean,eligible:boolean,sessions:number,seen:number|null,ip?:string,label:string,user:string,id:string,paired:boolean,seconds:number};
-type Props={guests?:string[],url:string,users:{user:string,enabled:boolean,role?:string}[],request:(path:string,init?:RequestInit)=>Promise<Response>};
+type Props={paused:boolean,guests?:string[],url:string,users:{user:string,enabled:boolean,role?:string}[],request:(path:string,init?:RequestInit)=>Promise<Response>};
 const post=(body:object)=>({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
 const problem=(e:unknown)=>e instanceof Error?e.message:'Check the connection.';
 const display=(code:string)=>code.match(/.{1,4}/g)?.join('-').toUpperCase();
-export function Devices({url,users,request,guests}:Props){
+export function Devices({url,users,request,guests,paused}:Props){
  const [rows,show]=useState<Row[]>([]),[ticket,set]=useState<Ticket>(),[busy,wait]=useState(false);
  const [error,fail]=useState(''),[note,tell]=useState(''),[confirm,ask]=useState('');
  const [query,search]=useState(""),[filter,pick]=useState("all"),[updated,stamp]=useState(0);
@@ -86,10 +86,10 @@ export function Devices({url,users,request,guests}:Props){
     [r.user,r.label,r.ip??""].some(s=>s.toLowerCase().includes(query.trim().toLowerCase())));
  const secs=ticket?Math.max(0,Math.ceil((ticket.until-now)/1000)):0;
  return <div className="devices">
-   <section><h3><MonitorSmartphone size={18}/>Browser pairing</h3><button aria-label="Refresh browsers" onClick={load}><RefreshCw size={15}/></button></section>
-   <p>Pair one browser per invitation. Stopping sharing clears approvals. Only remembered home viewers can resume after a restart.</p>
+   <section><h3><MonitorSmartphone size={18}/>{paused?"Paired devices":"Browser pairing"}</h3><button aria-label="Refresh browsers" onClick={load}><RefreshCw size={15}/></button></section>
+   {!paused&&<p>Pair one browser per invitation. Stopping sharing clears approvals. Only remembered home viewers can resume after a restart.</p>}
    {error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
-   {ticket&&secs>0?<div className="qr">
+   {!paused&&<>{ticket&&secs>0?<div className="qr">
      <QRCodeSVG value={link} size={220} marginSize={4} level="M" title="Hostia pairing invitation"/>
      <div><h3>{ticket.label} · {ticket.user}</h3>
      {ticket.ip&&<p>Guest IP · {ticket.ip}</p>}
@@ -111,7 +111,7 @@ export function Devices({url,users,request,guests}:Props){
       <label>Browser label<input name="label" maxLength={40} placeholder="Sam’s phone" required/></label>
       <button className="primary" disabled={busy}><QrCode size={17}/>{viewer?"Create invitation":"Create pairing code"}</button>
    </form>:<p>Enable or create a Member or Viewer in People first.</p>}
-   <p>Instant access signs in the first person to open the QR or link with the selected Viewer’s permissions. It expires in five minutes. Members and two-step accounts require a password. Password invitations expire in {guests?.length?"up to five":"30"} minutes. Hiding a code leaves it valid. Cancel invitations you no longer need.</p>
+   <p>Instant access signs in the first person to open the QR or link with the selected Viewer’s permissions. It expires in five minutes. Members and two-step accounts require a password. Password invitations expire in {guests?.length?"up to five":"30"} minutes. Hiding a code leaves it valid. Cancel invitations you no longer need.</p></>}
    <div className="activity">
     <h3>Guest activity</h3>
     <p>{fresh?"Updated "+new Date(updated).toLocaleTimeString()+" · Refreshes every 4 seconds":updated?"Last update is stale. Refresh browsers to check.":"Waiting for a browser update…"}</p>
@@ -130,14 +130,14 @@ export function Devices({url,users,request,guests}:Props){
      <div><b>{r.label} · {r.user}</b><p>{r.ip&&r.ip+' · '}{r.paired?'Paired browser':'Waiting for sign-in'}</p>
        {fresh&&r.paired&&<p className={recent(r)?"recent":""}>{r.sessions?(recent(r)?"Recent":"Quiet")+" · "+r.sessions+" session"+(r.sessions===1?"":"s")+" · Last request "+age(r)+"s ago":"No current session"}</p>}
      </div>
-     {fresh&&r.paired&&(r.delegate||!r.id.startsWith("tv-")&&r.sessions===1&&users.some(u=>u.user===r.user&&("role" in u&&u.role==="viewer")))&&
+     {fresh&&r.paired&&(r.delegate||!paused&&!r.id.startsWith("tv-")&&r.sessions===1&&users.some(u=>u.user===r.user&&("role" in u&&u.role==="viewer")))&&
        (r.delegate?<button disabled={busy} onClick={()=>delegate(r)}>Stop TV approvals</button>:confirm==="delegate-"+r.id?
        <div className="group"><p>Only allow a private phone browser. Anyone using it can approve TVs as {r.user} while this session is active. Revoke any approved TVs separately.</p>
        <button onClick={()=>ask("")}>Cancel</button><button disabled={busy} onClick={()=>delegate(r)}>Allow this phone</button></div>:
        <button disabled={busy} onClick={()=>ask("delegate-"+r.id)}>Allow TV approvals</button>)}
      {fresh&&r.remembered&&<p>Remembered across restarts · up to 30 days</p>}
      {fresh&&!r.remembered&&r.trusted&&<p>Trusted viewer · no hourly timeout</p>}
-     {fresh&&r.eligible&&!r.remembered&&r.sessions===1&&(confirm==="trust-"+r.id?
+     {!paused&&fresh&&r.eligible&&!r.remembered&&r.sessions===1&&(confirm==="trust-"+r.id?
       <div className="group"><p>Anyone with the remote can use this account. Trust this session lasts until sharing stops or the hub restarts. Remember for 30 days also works after a restart on the same address. Select Stay signed in on the TV first. End sessions or Revoke clears remembered access.</p>
       <button disabled={busy} onClick={()=>trust(r)}>Trust this session</button><button disabled={busy} onClick={()=>trust(r,true)}>Remember for 30 days</button><button onClick={()=>ask("")}>Cancel</button></div>:
       <button disabled={busy} onClick={()=>ask("trust-"+r.id)}>Keep viewer signed in</button>)}

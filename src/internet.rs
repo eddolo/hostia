@@ -36,23 +36,87 @@ impl Scope {
 #[derive(Clone)]
 pub struct Gate(pub std::sync::Weak<Hub>,pub String);
 impl Gate {
+    fn admitted(&self,n:&network::Network,ip:IpAddr)->bool{
+        !n.info.paused && n.info.fingerprint==self.1 && if n.info.guest.is_some(){
+            !n.scope.remaining().is_zero() && n.info.guests.iter().any(|g|g.ip==ip)
+        }else{n.scope.allows(ip)}
+    }
     pub fn allows(&self,ip:IpAddr)->bool{
-        self.0.upgrade().is_some_and(|h|h.network.lock().is_ok_and(|net|net.as_ref().is_some_and(|n|{
-            n.info.fingerprint==self.1 && if n.info.guest.is_some(){
-                !n.scope.remaining().is_zero() && n.info.guests.iter().any(|g|g.ip==ip)
-            }else{n.scope.allows(ip)}
-        })))
+        self.0.upgrade().is_some_and(|h|h.network.lock().is_ok_and(|net|net.as_ref().is_some_and(|n|self.admitted(n,ip))))
+    }
+    fn admit(&self,stream:TcpStream)->io::Result<GuestStream>{
+        let ip=stream.peer_addr()?.ip();
+        let h=self.0.upgrade().ok_or(io::ErrorKind::PermissionDenied)?;
+        let guard=h.network.lock().map_err(|_|io::ErrorKind::PermissionDenied)?;
+        let n=guard.as_ref().filter(|n|self.admitted(n,ip)).ok_or(io::ErrorKind::PermissionDenied)?;
+        // Subscribe under the admission lock. notify_waiters reaches existing
+        // subscriptions even before the first poll, including during TLS setup.
+        Ok(GuestStream{stream,interrupt:Box::pin(n.interrupt.clone().notified_owned())})
     }
 }
 impl<S> axum_server::accept::Accept<TcpStream,S> for Gate{
-    type Stream=TcpStream;
+    type Stream=GuestStream;
     type Service=S;
-    type Future=Ready<io::Result<(TcpStream,S)>>;
+    type Future=Ready<io::Result<(GuestStream,S)>>;
     fn accept(&self,stream:TcpStream,service:S)->Self::Future{
-        ready(if stream.peer_addr().is_ok_and(|p|self.allows(p.ip())){
-            Ok((stream,service))
-        }else{Err(io::ErrorKind::PermissionDenied.into())})
+        ready(self.admit(stream).map(|stream|(stream,service)))
     }
+}
+
+// Checking admission alone would let a large response finish after a pause.
+// Each connection has its own notification so an immediate resume cannot
+// revive an old response. Clients must make a new, authorised TLS connection.
+use std::{pin::Pin,task::{Context,Poll}};
+use tokio::io::{AsyncRead,AsyncWrite,ReadBuf};
+pub struct GuestStream {
+    stream:TcpStream,
+    interrupt:Pin<Box<tokio::sync::futures::OwnedNotified>>,
+}
+impl GuestStream {
+    fn socket(&mut self,cx:&mut Context<'_>)->io::Result<Pin<&mut TcpStream>>{
+        if self.interrupt.as_mut().poll(cx).is_ready(){return Err(io::ErrorKind::ConnectionAborted.into())}
+        Ok(Pin::new(&mut self.stream))
+    }
+}
+impl AsyncRead for GuestStream {
+    fn poll_read(mut self:Pin<&mut Self>,cx:&mut Context<'_>,buf:&mut ReadBuf<'_>)->Poll<io::Result<()>>{
+        self.socket(cx)?.poll_read(cx,buf)
+    }
+}
+impl AsyncWrite for GuestStream {
+    fn poll_write(mut self:Pin<&mut Self>,cx:&mut Context<'_>,buf:&[u8])->Poll<io::Result<usize>>{
+        self.socket(cx)?.poll_write(cx,buf)
+    }
+    fn is_write_vectored(&self)->bool{self.stream.is_write_vectored()}
+    fn poll_write_vectored(mut self:Pin<&mut Self>,cx:&mut Context<'_>,bufs:&[io::IoSlice<'_>])->Poll<io::Result<usize>>{
+        self.socket(cx)?.poll_write_vectored(cx,bufs)
+    }
+    fn poll_flush(mut self:Pin<&mut Self>,cx:&mut Context<'_>)->Poll<io::Result<()>>{
+        self.socket(cx)?.poll_flush(cx)
+    }
+    fn poll_shutdown(mut self:Pin<&mut Self>,cx:&mut Context<'_>)->Poll<io::Result<()>>{
+        Pin::new(&mut self.stream).poll_shutdown(cx)
+    }
+}
+
+#[tokio::test]
+async fn pause_invalidates_an_existing_transfer_before_the_next_write(){
+    use tokio::io::{AsyncReadExt,AsyncWriteExt};
+    let listener=tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let mut client=TcpStream::connect(listener.local_addr().unwrap()).await.unwrap();
+    let (stream,_)=listener.accept().await.unwrap();
+    let interrupt=Arc::new(tokio::sync::Notify::new());
+    let mut old=GuestStream{stream,interrupt:Box::pin(interrupt.clone().notified_owned())};
+    old.write_all(b"first").await.unwrap();
+    let mut bytes=[0;5];
+    client.read_exact(&mut bytes).await.unwrap();
+    assert_eq!(&bytes,b"first");
+    interrupt.notify_waiters();
+    let mut fresh=Box::pin(interrupt.clone().notified_owned());
+    assert_eq!(old.write_all(b"later").await.unwrap_err().kind(),io::ErrorKind::ConnectionAborted);
+    assert!(futures_util::FutureExt::now_or_never(fresh.as_mut()).is_none());
+    drop(old);
+    assert_eq!(client.read(&mut bytes).await.unwrap(),0);
 }
 
 fn shared(ip:Ipv4Addr)->bool{matches!(ip.octets(),[100,64..=127,_,_])}

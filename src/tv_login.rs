@@ -21,6 +21,11 @@ struct Grant{user:String,token:String,cookie:Option<axum::http::HeaderValue>}
 #[derive(Serialize)]
 pub struct Ticket{id:String,secret:String,digits:String,seconds:u64}
 impl Requests{
+    pub fn cancel_pending(&mut self,sessions:&mut HashMap<String,Principal>){
+        for (_,p) in self.0.drain(){
+            if let Some(g)=p.grant{sessions.remove(&g.token);}
+        }
+    }
     pub fn forget_user(&mut self,user:&str,sessions:&HashMap<String,Principal>){
         self.0.retain(|_,p|!p.grant.as_ref().is_some_and(|g|g.user==user));
         self.1.retain(|id,_|!sessions.values().any(|p|p.user==user&&p.browser.as_ref()==Some(id)));
@@ -38,7 +43,7 @@ pub struct Answer{user:String,token:String}
 fn access<T>(h:&Hub,headers:&HeaderMap,f:impl FnOnce(&mut Requests)->Result<T,Failure>)->Result<T,Failure>{
     let mut guard=h.network.lock().map_err(|_|INTERNAL)?;
     let n=guard.as_mut().ok_or(UNAVAILABLE)?;
-    if h.security.locked()||
+    if n.info.paused||h.security.locked()||
         headers.get("x-hostia-lan").and_then(|v|v.to_str().ok())!=Some(n.info.fingerprint.as_str()){
         return Err(UNAVAILABLE)
     }

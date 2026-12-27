@@ -26,7 +26,7 @@ import './manage.css';
 type Person={user:string,role:string,enabled:boolean};
 type Item={id:number,name:string,author:string,size:number};
 type Guest={ip:string,viewer:boolean};
-type Library={incoming:number,locked:boolean,files:Item[],users:Person[],used:number,quota:number,adapters:string[],network:null|{guests:Guest[],persistent:boolean,behind_router:boolean,forwarding:null|{router:string,seconds:number,failed:boolean,renewals:number},guest:string|null,bind:string,remaining:number|null,pairing:boolean,url:string,fingerprint:string}};
+type Library={incoming:number,locked:boolean,files:Item[],users:Person[],used:number,quota:number,adapters:string[],network:null|{paused:boolean,guests:Guest[],persistent:boolean,behind_router:boolean,forwarding:null|{router:string,seconds:number,failed:boolean,renewals:number},guest:string|null,bind:string,remaining:number|null,pairing:boolean,url:string,fingerprint:string}};
 const size=(n:number)=>n<1024?n+" B":n<1048576?(n/1024).toFixed(1)+" KiB":(n/1048576).toFixed(2)+" MiB";
 const apps=[
  {title:"Cinema",icon:Clapperboard,caption:"Movies, series & music",color:"plum"},
@@ -37,7 +37,7 @@ const apps=[
  {title:"Files",icon:Files,caption:"Shared with everyone",color:"amber"}
 ];
 const controls=["People","Connect","Network","Internet","Backups","Settings"];
-export function Manage({resume,rememberPage,changed,logout,name,overview,url,user,role,auth,onNetwork,platform,version,arch,installed}:{resume?:string,rememberPage:(page:string)=>void,changed:()=>void,version:string,arch:string,installed?:boolean,logout:()=>void,name:string,overview:React.ReactNode,platform:string,user:string,url:string,role:string,auth:()=>Record<string,string>,onNetwork:(x:boolean)=>void}){
+export function Manage({resume,rememberPage,changed,logout,name,overview,url,user,role,auth,onNetwork,sharingId,sharingPaused,platform,version,arch,installed}:{resume?:string,rememberPage:(page:string)=>void,changed:()=>void,version:string,arch:string,installed?:boolean,logout:()=>void,name:string,overview:React.ReactNode,platform:string,user:string,url:string,role:string,auth:()=>Record<string,string>,onNetwork:()=>void,sharingId:string|null,sharingPaused:boolean}){
  const cinemaQueue=React.useRef(Promise.resolve());
  const history=React.useRef<History>(new Map());
  const owner=role==="owner";
@@ -49,19 +49,24 @@ export function Manage({resume,rememberPage,changed,logout,name,overview,url,use
  const [page,select]=useState(()=>resume??startScreen(localOwner)),[lib,set]=useState<Library>(),[busy,wait]=useState(false);
  const [error,fail]=useState(""),[notice,tell]=useState(""),[ip,address]=useState("");
  const locked=owner&&lib?.locked;
- const wizard=page==="Connect"&&!locked;
+ const paused=localOwner&&!!(sharingPaused||lib?.network?.paused);
+ const wizard=page==="Connect"&&!locked&&!paused;
  const count=lib?.users.filter(u=>u.enabled&&(!tvSetup||u.role==="viewer")).length??0;
  const step=lib?.network?(tvSetup&&lib.network.pairing&&!count?2:4):!path?1:!ready||!count?2:3;
- const tab=locked&&["Connect","Network","Internet"].includes(page)?"Security":!wizard?page:step===4?"Network":step===3?path:step===2?"People":"Connect";
+ const tab=locked&&["Connect","Network","Internet"].includes(page)?"Security":paused&&page==="Connect"?"Network":!wizard?page:step===4?"Network":step===3?path:step===2?"People":"Connect";
  async function request(path:string,init:RequestInit={}){
    const r=await fetch(url+"/api/"+path,{...init,headers:{...auth(),...init.headers},signal:path==="cinema/folder"?init.signal:init.signal?AbortSignal.any([init.signal,AbortSignal.timeout(10000)]):AbortSignal.timeout(30000)});
    if(!r.ok)throw Error(r.status===413?"This file exceeds 8 MiB.":await r.text()||"Unable to complete request.");
    return r;
  }
  useActivity(request);
+ const loading=React.useRef(0);
  async function load(){
+   const generation=++loading.current;
    const data:Library=await (await request("library")).json();
-   set(data);if(owner)onNetwork(!!data.network);
+   if(generation!==loading.current)return;
+   set(data);
+   if(localOwner&&((data.network?.fingerprint??null)!==(sharingId??null)||!!data.network?.paused!==!!sharingPaused))onNetwork();
  }
  async function run(fn:()=>Promise<void>,message=""){
    if(busy)return;
@@ -71,10 +76,16 @@ export function Manage({resume,rememberPage,changed,logout,name,overview,url,use
  }
  useEffect(()=>{run(load)},[]);
  useEffect(()=>{
+   if(localOwner&&lib){
+     if(sharingPaused)tell("");
+     void load().catch(()=>fail("Refresh the list to check sharing status."));
+   }
+ },[sharingId,sharingPaused]);
+ useEffect(()=>{
    if(!lib?.network||busy)return;
    const id=setInterval(()=>load().catch(()=>fail("Sharing status may be stale. Refresh the list or check the hub.")),10000);
    return ()=>clearInterval(id)
- },[lib?.network?.fingerprint,busy]);
+ },[lib?.network?.fingerprint,busy,sharingId,sharingPaused]);
  async function stopDirect(){
    if(busy)return;
    wait(true);fail("");tell("");
@@ -125,7 +136,7 @@ export function Manage({resume,rememberPage,changed,logout,name,overview,url,use
  const home=page==="Home",admin=owner&&(controls.includes(page)||page==="Control Centre");
  return <div className={"manage shell"+(home?" landing":"")} onKeyDown={e=>{if(e.key==="Escape"&&menu){e.preventDefault();closePicker()}}}>
  <div className="identity"><div><small>{home?(owner?"YOUR HUB":"CONNECTED TO"):name}</small><h1>{home?name:page}</h1></div><div className="userBadge"><span>{user} · {role}</span><button onClick={logout}><LogOut size={15}/>Sign out</button></div></div>
- {owner&&<TVRequests request={request}/>}
+ {owner&&!paused&&<TVRequests request={request}/>}
  {localOwner&&<Reminder version={version} platform={platform} open={()=>go("Settings")}/>}
  <div className="switcher">
  <nav aria-label="Hub navigation">
@@ -140,9 +151,10 @@ export function Manage({resume,rememberPage,changed,logout,name,overview,url,use
   {!matches.length&&<p role="status">No matching apps. Try a different name.</p>}
   <div className="quickApps">{matches.map(({title,icon:Icon})=><button disabled={busy} key={title} onClick={()=>go(title)} aria-pressed={page===title}><Icon size={17}/>{title}</button>)}</div></>}</div>
  </div>
+ {paused&&<p className="pausedNotice">Guest access is paused. Pairings and signed-in sessions remain until they expire. Cast and discovery have ended. Use Resume sharing at the top to let guests reconnect.</p>}
  {home&&!menu&&<>
  <div className="homeIntro"><h2>Welcome, {user}</h2><p>{role==="viewer"?"Browse what’s shared with you.":"Choose an app to get started."}</p></div>
- {owner&&url.startsWith("http:")&&lib&&!locked&&<div className="deviceStart">
+ {localOwner&&lib&&!locked&&!paused&&<div className="deviceStart">
    <div><b>{lib.network?"Connect another device":"Connect a device"}</b><p>{lib.network?"Review access before inviting anyone.":"Sharing is off. You can keep using this hub privately."}</p></div>
    <button disabled={busy} onClick={()=>go("Connect",true)}>Set up TV</button>
    <button disabled={busy} onClick={()=>go("Connect")}>Phone or browser</button>
@@ -156,12 +168,12 @@ export function Manage({resume,rememberPage,changed,logout,name,overview,url,use
  </>}
  {admin&&<nav className="centre" aria-label="Control Centre">{controls.map((t,i)=>{
    const Icon=[Users,Route,Wifi,Globe,Database,SlidersHorizontal][i];
-   return <button key={t} aria-pressed={page===t} disabled={busy||!!locked&&["Connect","Network","Internet"].includes(t)} onClick={()=>go(t)}><Icon size={17}/>{t}</button>
+   return <button key={t} aria-pressed={page===t} disabled={busy||paused&&t==="Connect"||!!locked&&["Connect","Network","Internet"].includes(t)} onClick={()=>go(t)}><Icon size={17}/>{t}</button>
  })}</nav>}
  {owner&&page==="Settings"&&<>{localOwner&&<Startup windows={platform==="windows"} installed={!!installed}/>}<Timers request={request}/><Updates version={version} platform={platform} arch={arch} installed={installed}/></>}
  {page==="Control Centre"&&overview}
- {owner&&url.startsWith("http:")&&page==="Control Centre"&&<><Resources request={request}/><HubCheck request={request} go={go} busy={busy}/></>}
- {owner&&lib&&page==="Control Centre"&&<details className="firstSteps" open={!lib.files.length&&!lib.users.length}>
+ {owner&&url.startsWith("http:")&&page==="Control Centre"&&<><Resources request={request}/><HubCheck key={String(paused)} request={request} go={go} busy={busy}/></>}
+ {owner&&lib&&page==="Control Centre"&&!paused&&<details className="firstSteps" open={!lib.files.length&&!lib.users.length}>
  <summary>Get started with Hostia</summary>
  <p>Try Hostia with test data. Keep originals and a separate backup. Sharing starts off.</p>
  <div>{[["Drive","01","Store a private file"],["Security","02","Protect your account"],["Backups","03","Make a backup"],["Connect","04","Invite someone"]].map(([t,n,title])=><button key={t} type="button" disabled={busy||!!locked&&t==="Connect"} onClick={()=>{go(t)}}><small>{n}</small>{title}</button>)}</div>
@@ -172,7 +184,7 @@ export function Manage({resume,rememberPage,changed,logout,name,overview,url,use
  {lib&&!home&&<fieldset disabled={busy}>
  {tab==="Security"&&<Passwords user={user} owner={owner&&url.startsWith("http:")} request={request} changed={changed}/>}
  {tab==="Security"&&<Factor request={request} user={user}/>}
- {owner&&tab==="Security"&&<Security request={request} reload={load}/>}
+ {owner&&tab==="Security"&&<Security paused={paused} request={request} reload={load}/>}
  {wizard&&<div className="wizard">
    <div className="wizardTop"><b>{tvSetup?"TV setup":"Connection setup"}</b><span>Step {step} of 4</span></div>
    <ol>{["Route","Accounts","Sharing","Guests"].map((name,i)=><li key={name} aria-current={step===i+1?"step":undefined} className={step>=i+1?"filled":""}>{name}</li>)}</ol>
@@ -205,7 +217,7 @@ export function Manage({resume,rememberPage,changed,logout,name,overview,url,use
      <p>Stopping sharing disconnects all guests and clears approvals.</p>
    </>}
  </div>}
- {(tab==="Cinema"||tab==="Music")&&<Cinema startMusic={tab==="Music"} rememberPage={rememberPage} exit={()=>go("Home")} queue={cinemaQueue} owner={owner} request={request} url={url} history={history.current} drive={()=>go("Drive")} viewer={role==="viewer"}/>}
+ {(tab==="Cinema"||tab==="Music")&&<Cinema paused={paused} startMusic={tab==="Music"} rememberPage={rememberPage} exit={()=>go("Home")} queue={cinemaQueue} owner={owner} request={request} url={url} history={history.current} drive={()=>go("Drive")} viewer={role==="viewer"}/>}
  {tab==="Photos"&&<Photos initial={destination} showDrive={id=>go("Drive",false,id)} request={request} user={user} viewer={role==="viewer"}/>}
  {tab==="Drive"&&<Drive initial={destination} showPhotos={id=>go("Photos",false,id)} request={request} user={user} viewer={role==="viewer"}/>}
  {tab==="Sites"&&<Sites url={url} owner={owner} request={request}/>}
@@ -249,30 +261,30 @@ export function Manage({resume,rememberPage,changed,logout,name,overview,url,use
  <div className="group"><select aria-label={"Role for "+u.user} value={u.role} onChange={e=>save("accounts",{...u,role:e.target.value},"Role updated")}><option value="viewer">Viewer</option><option value="member">Member</option></select>
  <button onClick={()=>save("accounts",{...u,enabled:!u.enabled},"Access updated")}>{u.enabled?"Disable":"Enable"}</button></div></section>)}
  </>}
- {owner&&tab==="Internet"&&!lib.network&&<Internet request={request} reload={load} accounts={lib.users.some(u=>u.enabled)}/>}
- {owner&&tab==="Internet"&&lib.network&&!lib.network.guest&&<p>Local sharing is running. To use direct access, go to Network and stop sharing first. This disconnects local guests.</p>}
+ {owner&&!paused&&tab==="Internet"&&!lib.network&&<Internet request={request} reload={load} accounts={lib.users.some(u=>u.enabled)}/>}
+ {owner&&tab==="Internet"&&lib.network&&!lib.network.guest&&<p>Local sharing is {paused?"paused":"running"}. To use direct access, go to Network and stop sharing first. This disconnects local guests.</p>}
  {owner&&(tab==="Internet"||tab==="Network")&&lib.network?.guest&&<>
  <h3>Direct access · {lib.network.persistent?"Until stopped":Math.ceil((lib.network.remaining??0)/60)+" min left"}</h3>
- <div className="directNotice"><p>Listening on {lib.network.bind} for {lib.network.guests.length} guest {lib.network.guests.length===1?"address":"addresses"}. Check Guest activity for authenticated requests from invited browsers.</p>
+ <div className="directNotice">{!paused&&<><p>Listening on {lib.network.bind} for {lib.network.guests.length} guest {lib.network.guests.length===1?"address":"addresses"}. Check Guest activity for authenticated requests from invited browsers.</p>
  <p>Guest address</p><code>{lib.network.url}</code>
  <p>Compare this SHA-256 fingerprint with the guest over a trusted channel before sign-in.</p>
- <code>{lib.network.fingerprint}</code>
- <Guests key={lib.network.fingerprint} list={lib.network.guests} locked={!!lib.network.forwarding}
+ <code>{lib.network.fingerprint}</code></>}
+ <Guests paused={paused} key={lib.network.fingerprint} list={lib.network.guests} locked={!!lib.network.forwarding}
    change={(action,g)=>save("internet/guests",{action,...g,fingerprint:lib.network?.fingerprint},action==="add"?"Guest address added. Check the source restriction on your firewall.":"Guest access updated. Sessions and browser approvals for this address were cleared.")}/>
  {lib.network.behind_router&&lib.network.guests.length===1&&(lib.network.forwarding?
  lib.network.forwarding.failed?<p role="alert">Forwarding renewal failed. The listener is still on. Stop direct access, check TCP 47834 on the router and verify both addresses before starting again.</p>:
  <p role="status">PCP · {lib.network.forwarding.router} · {lib.network.forwarding.seconds>0?Math.ceil(lib.network.forwarding.seconds/60)+" min estimated lease remaining":"Lease time elapsed. Check the router and restart direct access if needed."}{lib.network.persistent&&" · Auto-renewal on · Renewals "+lib.network.forwarding.renewals}</p>:
- <Forwarding persistent={lib.network.persistent} key={lib.network.fingerprint} guest={lib.network.guest} bind={lib.network.bind} apply={router=>save("internet/forward",{router,fingerprint:lib.network?.fingerprint,confirm:true,renew:!!lib.network?.persistent},"Router accepted temporary forwarding. Test from the guest’s network.")}/>)}
+ !paused&&<Forwarding persistent={lib.network.persistent} key={lib.network.fingerprint} guest={lib.network.guest} bind={lib.network.bind} apply={router=>save("internet/forward",{router,fingerprint:lib.network?.fingerprint,confirm:true,renew:!!lib.network?.persistent},"Router accepted temporary forwarding. Test from the guest’s network.")}/>)}
  <button onClick={stopDirect}>Stop direct access</button>
- <p>{lib.network.persistent?"Sharing stays on until you stop it or the hub exits.":"The listener closes automatically."} Remove any forwarding or firewall rule you added.</p></div>
- <Devices guests={lib.network.guests.map(g=>g.ip)} key={lib.network.fingerprint} url={lib.network.url} users={lib.users} request={request}/></>}
+ <p>{lib.network.persistent?"The listener stays open until you stop it or the hub exits.":"The listener closes automatically."} Remove any forwarding or firewall rule you added.</p></div>
+ <Devices paused={paused} guests={lib.network.guests.map(g=>g.ip)} key={lib.network.fingerprint+paused} url={lib.network.url} users={lib.users} request={request}/></>}
  {owner&&tab==="Network"&&!lib.network?.guest&&<>
  <h3>Local network access</h3>
- {lib.network?<><p>Share this address with members and viewers on the same subnet. The owner signs in on this PC only.</p>
+ {lib.network?<>{!paused&&<><p>Share this address with members and viewers on the same subnet. The owner signs in on this PC only.</p>
  <code>{lib.network.url}</code><p>Before signing in, compare the certificate’s SHA-256 fingerprint on the other device with the value below. If you cannot verify it, do not continue.</p>
- <code>{lib.network.fingerprint}</code><button onClick={()=>save("network",{ip:null},"Network access stopped")}>Stop sharing</button>
- <Visibility key={"visibility"+lib.network.fingerprint} request={request}/>{lib.network.pairing?<Devices key={lib.network.fingerprint} url={lib.network.url} users={lib.users} request={request}/>:<p>Password-only access is on. Stop sharing and turn on browser pairing to manage devices.</p>}</>:
- <><p>Off by default. Choose your trusted private network. This enables HTTPS on port 47832 until you stop sharing or restart the hub. No firewall or router settings are changed. With pairing off, members and viewers can sign in using their password alone.</p>
+ <code>{lib.network.fingerprint}</code></>}<button onClick={()=>save("network",{ip:null},"Network access stopped")}>Stop sharing</button>
+ {!paused&&<Visibility key={"visibility"+lib.network.fingerprint} request={request}/>}{lib.network.pairing?<Devices paused={paused} key={lib.network.fingerprint+paused} url={lib.network.url} users={lib.users} request={request}/>:!paused&&<p>Password-only access is on. Stop sharing and turn on browser pairing to manage devices.</p>}</>:
+ !paused&&<><p>Off by default. Choose your trusted private network. This enables HTTPS on port 47832 until you stop sharing or restart the hub. No firewall or router settings are changed. With pairing off, members and viewers can sign in using their password alone.</p>
  {lib.adapters.length?<form onSubmit={e=>{e.preventDefault();save("network",{ip,pairing:wizard||new FormData(e.currentTarget).has("pairing")},"Sharing enabled")}}><label>Local address<select value={ip} required onChange={e=>address(e.target.value)}><option value="">Choose an adapter</option>{lib.adapters.map(a=><option key={a}>{a}</option>)}</select></label><label className="pairOption"><input type="checkbox" name="pairing" disabled={wizard} defaultChecked/>Require browser pairing</label><button className="primary">Start sharing</button></form>:<p>No private IPv4 adapter found. Connect to your local network and refresh.</p>}</>}
  </>}
  {owner&&tab==="Backups"&&<Backups platform={platform} url={url} auth={auth}/>}
@@ -292,7 +304,7 @@ function Forwarding({persistent,guest,bind,apply}:{persistent:boolean,guest:stri
  </details>
 }
 
-function Guests({list,locked,change}:{list:Guest[],locked:boolean,change:(action:string,g:Guest)=>void}){
+function Guests({list,locked,paused,change}:{list:Guest[],locked:boolean,paused:boolean,change:(action:string,g:Guest)=>void}){
  const [ip,edit]=useState(""),[viewer,limit]=useState(true);
  const [pending,confirm]=useState<{action:string,guest:Guest}>();
  useEffect(()=>{confirm(undefined);edit("");limit(true)},[JSON.stringify(list)]);
@@ -306,7 +318,7 @@ function Guests({list,locked,change}:{list:Guest[],locked:boolean,change:(action
      <div className="group"><button onClick={()=>confirm({action:"permission",guest:{ip:g.ip,viewer:!g.viewer}})}>{g.viewer?"Use account permissions":"Limit to Viewer"}</button>
      {list.length>1&&<button onClick={()=>confirm({action:"remove",guest:g})}>Revoke network</button>}</div>}
    </div>)}
-   {locked?<p>Automatic forwarding supports one address. Stop direct access and restart with manual rules to add more.</p>:list.length<8&&<>
+   {!paused&&(locked?<p>Automatic forwarding supports one address. Stop direct access and restart with manual rules to add more.</p>:list.length<8&&<>
     <p>Use a separate restricted router or firewall rule for each public IP. Adding a guest here changes only Hostia. Everyone sharing that address can reach sign-in.</p>
     <form onSubmit={e=>{e.preventDefault();if(ip.trim())change("add",{ip:ip.trim(),viewer})}}>
      <label>Additional guest IP<input required value={ip} autoComplete="off" onChange={e=>edit(e.target.value.trim())}/></label>
@@ -314,6 +326,6 @@ function Guests({list,locked,change}:{list:Guest[],locked:boolean,change:(action
        <option value="viewer">Viewer only</option><option value="account">Account permissions</option></select></label>
      <button disabled={!ip.trim()||list.some(g=>g.ip===ip)}>Add guest IP</button>
     </form>
-   </>}
+   </>)}
  </div>
 }

@@ -16,7 +16,7 @@ type Disk={settings?:{phone:boolean,compatible:boolean,native:boolean,path:strin
 export type Movie=Item & {ep?:Episode,subs:Sidecar[],manage:boolean,key:string,title:string,folder:string,source:"drive"|"files"|"disk",location:string};
 type Position={seconds:number,length:number};
 export type History=Map<string,Position>;
-type Options={startMusic:boolean,rememberPage:(page:string)=>void,exit:()=>void,queue:React.MutableRefObject<Promise<void>>,request:Props["request"],url:string,history:History,drive:()=>void,viewer:boolean,owner:boolean};
+type Options={paused:boolean,startMusic:boolean,rememberPage:(page:string)=>void,exit:()=>void,queue:React.MutableRefObject<Promise<void>>,request:Props["request"],url:string,history:History,drive:()=>void,viewer:boolean,owner:boolean};
 const supported=(f:Item)=>f.size>0&&/\.(mp4|m4v|mov|webm|ogv|mkv|avi|mpg|mpeg|ts|m2ts|flv|wmv|3gp)$/i.test(f.name);
 const clock=(v:number)=>Math.floor(v/60)+":"+String(Math.floor(v%60)).padStart(2,"0");
 function movie(f:Item,folder:string,location:string,manage:boolean,files:Item[]):Movie{
@@ -225,7 +225,7 @@ function QuickCard({item,poster,progress,play,details,saved,save}:{item:Movie,po
  </div>
 }
 
-export function Cinema({startMusic,rememberPage,exit,queue,request,url,history,owner}:Options){
+export function Cinema({paused,startMusic,rememberPage,exit,queue,request,url,history,owner}:Options){
  const [syncError,report]=useState(""),[clearing,lock]=useState(false);
  async function clear(){
    lock(true);
@@ -460,7 +460,7 @@ export function Cinema({startMusic,rememberPage,exit,queue,request,url,history,o
      <button aria-pressed={previews} onClick={()=>{try{localStorage.setItem("cinema.stills",previews?"off":"on")}catch{}toggle(!previews)}}>{previews?"Hide previews":"Show previews"}</button>
      <button onClick={refresh} disabled={busy}><RefreshCw size={16}/>Refresh Cinema</button>
     </div>
-    {owner&&<Cast request={request}/>}
+    {owner&&(paused?<p>Sharing paused. Resume sharing from the dashboard before starting Cast.</p>:<Cast request={request}/>)}
    {disk?.configured?<div className="diskStatus">
     <span>{disk.scanning?"Scanning… Refresh Cinema in a moment.":!disk.online?"Linked folder offline · reconnect the drive, check folder permissions and scan again":linkedCount+" linked video"+(linkedCount===1?"":"s")+" · read only"}{owner&&(disk.guest?" · Shared with "+disk.guest:" · Only you")}</span>
     {disk.partial&&disk.online&&<span>Some files were skipped. Check file access and scan limits in Help.</span>}

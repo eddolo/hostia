@@ -19,6 +19,7 @@ Run Hostia Setup on Windows x64 to install for your account. Launch **Hostia** f
 ### What's new in Hostia 2.0
 
 - Start phone or TV setup from Home. **Control Centre → Hub check** explains sharing, storage and backup issues and opens the relevant offline help. Inspect live media traffic and resources, and label, expire or revoke a saved owner sign-in.
+- **Pause sharing** disconnects guests while the local dashboard and scheduled backups stay available. Resume from the local owner dashboard or the Windows tray. Session and sharing timers still apply.
 - Choose a landing screen, opt into update reminders or let Windows Setup launch Hostia at sign-in. After an outage the dashboard can reopen the same section for the same account.
 - Set automatic backups from every six hours to weekly, keep 3–30 local copies and rehearse a restore. Desktop owners can save a recovered database separately.
 - Search Apps or open Music directly. Browse by artist, album, genre or folder. Make private playlists on desktop or phone and play them on TV. Press Menu on TV to focus the timeline. Use Left or Right to preview, OK to seek and Back to cancel.

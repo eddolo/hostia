@@ -1,6 +1,6 @@
 # Hostia 2.0 · Built-in apps working together
 
-1.2 through 1.5 are checkpoints. Finish with a verified 2.0 upgrade from 1.1, consistent navigation and permissions across devices, clear recovery paths and a documented release for each supported platform. Record test evidence, performance measurements, hardware gaps and the result of checking published downloads and update feeds.
+See [the 2.0 release evidence](CHECKS-2.0.md) for packaged upgrades from 1.1, browser and emulator checks, measurements and hardware gaps. The numbered checkpoints below are part of the same 2.0 release.
 
 ## Scope
 
@@ -9,10 +9,10 @@ Hostia focuses on built-in apps. There is no third-party app platform or promise
 ## 1.2 · Everyday use
 
 - [ ] Help a first-time owner get from installation to a paired device in five minutes without a terminal. Test on clean devices.
-- [ ] Show the local owner what needs attention and link each issue to the right control and offline help. Distinguish local checks from a successful guest connection.
-- [ ] Add clear startup and update choices, trusted-device controls and simple access expiry.
+- [x] Show the local owner what needs attention and link each issue to the right control and offline help. Distinguish local checks from a successful guest connection.
+- [x] Add clear startup and update choices, trusted-device controls and simple access expiry.
 - [ ] Show resource usage and active streams. Test recovery after sleep, network changes, interrupted transfers and missing drives.
-- [ ] Make backup scheduling, retention, checking and restoration usable through the dashboard. Keep a verified copy before changes.
+- [x] Make backup scheduling, retention, checking and restoration usable through the dashboard. Keep a verified copy before changes.
 - [ ] Carry forward the physical device checks below.
 
 ### Development evidence · 27 December 2026
@@ -49,11 +49,12 @@ Hostia focuses on built-in apps. There is no third-party app platform or promise
 
 - [TV app test on Android 9](CHECKS-2.0.md) verified pairing, viewer playlists, remote seeking, subtitle display, two-step Back and AVI conversion on a prepared isolated hub. A pointer-to-remote focus bug was found and fixed. Physical device qualification remains open.
 
-## Later milestones
+## 1.3 to 1.5 · Included in 2.0
 
-- **1.3** Improve Cinema and Music metadata, subtitles, playlists, Cast controls and playback on real TVs.
-- **1.4** Add file synchronisation, automatic photo backup, gallery improvements and expiring transfers.
-- **1.5** Improve mobile use and expand built-in apps based on everyday tasks.
+- [x] **1.3** Updated Music categories, personal playlists, TV navigation, subtitle refresh and Cast remote status. See the TV emulator and browser results above.
+- [x] **1.4** Added private Drive folder sync, automatic photo backup, a continuous gallery and expiring transfers. Desktop folder access requires a compatible browser. Its recurring checks run only while the page stays open.
+- [x] **1.5** Linked Drive and Photos, surfaced pending transfers on Home, added app search and direct Music entry, and checked mobile layouts and reconnects.
+- [ ] Check physical Fire TV sound, playback, Cast timing and remote input. Measure setup from installation through first connection on clean hardware. Confirm Android ARM camera access, sleep and battery behaviour. Record results separately from emulator and headless runs.
 
 # Hostia 1.1
 

@@ -1,4 +1,18 @@
-# Hostia 2.0 development checks
+# Hostia 2.0 release checks
+
+## Signed TV update and Android packages · 27 December 2026
+
+The Windows build host assembled and verified TV 0.2.0 (code 24) and Android hub 2.0.0 (code 200). Both APKs match the previous release certificate and contain the reviewed standalone guide. The TV APK fits the 8 MiB updater limit. The Android hub includes optimized, stripped binaries for ARM64, ARMv7 and x86-64.
+
+On a headless, read-only Android 9 x86-64 emulator at 1280 × 720, paired a synthetic viewer on the published TV 0.1.22 APK from 54e9860. After an in-place update to 0.2.0 followed by a cold start, exactly one remembered viewer session remained. A private playlist created after the update appeared without a second sign-in.
+
+With fresh app data the signed build reached Home in 18.5 seconds on a prepared fixture after matching the fingerprint and approving the request. This excludes initial hub setup. The TV retained access during an interrupted Music refresh, displayed a new playlist after reconnecting and returned to sign-in on revocation. Timeline seeking, playlist navigation, portrait playback with subtitles, Back and AVI conversion passed. Two empty accessibility snapshots retried during the run.
+
+## Linux and Docker
+
+[Package and upgrade runs](https://github.com/eddolo/hostia/actions/runs/52111828010) passed from the published 1.1.0 baselines on Ubuntu 24.04 x86-64 and ARM64, including plain and protected recovery. The x86-64 job also loaded the new Docker archive and upgraded a 1.1.0 volume. Both Linux archives and the separate CI guide matched the locally built standalone HTML byte for byte.
+
+## Earlier development checks
 
 ## Session recovery and photo scans · 27 December 2026
 

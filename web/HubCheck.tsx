@@ -3,7 +3,7 @@ import {Activity,DatabaseBackup,HardDrive,Users,Wifi} from "lucide-react";
 import "./hubCheck.css";
 
 type Library={locked:boolean,used:number,quota:number,users:{enabled:boolean}[],adapters:string[],
- network:null|{guest:string|null,bind:string,pairing:boolean,forwarding:null|{failed:boolean}}};
+ network:null|{paused:boolean,guest:string|null,bind:string,pairing:boolean,forwarding:null|{failed:boolean}}};
 type Security={remote_sessions:number,local_guests:number};
 type Backups={running:boolean,error:string|null,daily:boolean,schedule_error?:string|null,entries:{time:number}[]};
 type Result={library?:Library,security?:Security,backups?:Backups,at:string};
@@ -12,6 +12,7 @@ type Props={request:(path:string,init?:RequestInit)=>Promise<Response>,go:(page:
 export function connection(l:Library){
  const n=l.network;
  if(l.locked)return ["Locked","Guest access is blocked. Only unlock sharing if you intend to let guests in.","Security"];
+ if(n?.paused)return ["Sharing paused","Guests cannot use the hub until you resume sharing. Expiry timers continue.",n.guest?"Internet":"Network"];
  if(n?.forwarding?.failed)return ["Check router","The router did not renew the forwarding rule. Review the rule before inviting guests.","Internet"];
  if(n&&!n.guest&&!l.adapters.includes(n.bind))return ["Address changed","The sharing address is missing. Check Wi-Fi or Ethernet before restarting sharing. Stopping disconnects guests.","Network"];
  if(!l.users.some(u=>u.enabled))return [n?"No guest accounts":"Local only","Create or enable a viewer or member before inviting a guest.","People"];

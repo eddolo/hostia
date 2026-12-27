@@ -6,9 +6,9 @@ type Report={
  locked:boolean,encrypted:boolean,mode:string,pairing:boolean,addresses:number,
  forwarding:boolean,remote_sessions:number,local_guests:number,failed_remote_logins:number
 };
-type Props={request:(path:string,init?:RequestInit)=>Promise<Response>,reload:()=>Promise<void>};
+type Props={paused:boolean,request:(path:string,init?:RequestInit)=>Promise<Response>,reload:()=>Promise<void>};
 
-export function Security({request,reload}:Props){
+export function Security({request,reload,paused}:Props){
  const [report,show]=useState<Report>(),[confirm,ask]=useState(false),[busy,wait]=useState(false);
  const [error,warn]=useState(""),[status,tell]=useState(""),[stale,mark]=useState(false);
  const [checked,stamp]=useState(""),[retry,offer]=useState(false);
@@ -68,7 +68,7 @@ export function Security({request,reload}:Props){
   </div>
   {report&&<>
    <dl className="securityFacts">
-    <div><dt>Sharing</dt><dd>{report.mode}{report.addresses>0?" · "+report.addresses+" IPs":""}</dd></div>
+    <div><dt>Sharing</dt><dd>{paused?"Paused":report.mode}{report.addresses>0?" · "+report.addresses+" IPs":""}</dd></div>
     <div><dt>Browser pairing</dt><dd>{report.mode==="Off"?"Inactive":report.pairing?"Required":"Password only"}</dd></div>
     <div><dt>Remote sessions</dt><dd>{report.remote_sessions}</dd></div>
     <div><dt>Local guest sessions</dt><dd>{report.local_guests}</dd></div>
@@ -78,7 +78,7 @@ export function Security({request,reload}:Props){
    <p>Sessions can outlast an open tab. Failures count rejected credentials or pairing attempts since startup, including typing errors. They do not count all connection attempts.</p>
    {report.forwarding&&<p>Router forwarding was requested. Verify the rule on your router.</p>}
    {!report.encrypted&&<p>To protect stored data, open Help and search for encryption. Back up first.</p>}
-   {report.mode!=="Off"&&!report.pairing&&<p>To require browser approval, stop sharing and start again with Connect.</p>}
+   {!paused&&report.mode!=="Off"&&!report.pairing&&<p>To require browser approval, stop sharing and start again with Connect.</p>}
   </>}
  </div>
 }

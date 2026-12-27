@@ -55,6 +55,7 @@ pub async fn change(State(h):State<Shared>,headers:HeaderMap,Json(c):Json<Change
     owner(&h,&headers)?;
     let mut guard=h.network.lock().map_err(|_|INTERNAL)?;
     let network=guard.as_mut().ok_or(OFF)?;
+    if network.info.paused{return Err((StatusCode::CONFLICT,"Resume sharing before announcing this hub."))}
     let internet::Scope::Lan(ip,_)=network.scope else{return Err(FORBIDDEN)};
     let Some(name)=c.name else{
         network.announcement=None;

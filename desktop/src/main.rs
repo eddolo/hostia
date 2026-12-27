@@ -14,7 +14,8 @@ fn log(event:&str) {
 }
 #[path="../../src/tray_event.rs"]
 mod tray_event;
-use tauri::{Manager,menu::{Menu,MenuItem},tray::{TrayIconBuilder,TrayIconEvent,MouseButton,MouseButtonState}};
+use std::sync::Mutex;
+use tauri::{Manager,ipc::Channel,menu::{Menu,MenuItem},tray::{TrayIconBuilder,TrayIconEvent,MouseButton,MouseButtonState}};
 fn show(app:&tauri::AppHandle,max:bool){
     if let Some(w)=app.get_webview_window("main"){
         let _=w.show();
@@ -23,13 +24,52 @@ fn show(app:&tauri::AppHandle,max:bool){
         let _=w.set_focus();
     }
 }
+// The tray only reports the requested direction to the dashboard that set its label.
+// Authentication, listener identity and the actual request stay in the dashboard.
+struct SharingTray {
+    item:MenuItem<tauri::Wry>,
+    intent:Mutex<Option<(bool,Channel<bool>)>>,
+}
+#[tauri::command]
+fn sharing_tray(window:tauri::WebviewWindow,state:tauri::State<'_,SharingTray>,mode:String,intent:Channel<bool>,show:bool)->Result<(),String>{
+    let url=window.url().map_err(|_|"Unavailable dashboard")?;
+    if window.label()!="main"||url.origin().ascii_serialization()!="http://tauri.localhost"{
+        return Err("Local dashboard required".into())
+    }
+    let (text,enabled,target)=match mode.as_str(){
+        "pause"=>("Pause sharing",true,Some(true)),
+        "resume"=>("Resume sharing",true,Some(false)),
+        "signin"=>("Sign in to manage sharing…",true,None),
+        "owner"=>("Sharing · owner only",false,None),
+        "off"=>("Sharing off",false,None),
+        "busy"=>("Updating sharing…",false,None),
+        "unavailable"=>("Sharing unavailable",false,None),
+        _=>return Err("Invalid sharing state".into())
+    };
+    *state.intent.lock().map_err(|_|"Tray unavailable")?=None;
+    state.item.set_text(text).map_err(|_|"Tray unavailable")?;
+    state.item.set_enabled(enabled).map_err(|_|"Tray unavailable")?;
+    *state.intent.lock().map_err(|_|"Tray unavailable")?=target.map(|paused|(paused,intent));
+    if show{crate::show(window.app_handle(),false)}
+    Ok(())
+}
+fn sharing_action(app:&tauri::AppHandle){
+    let action=app.try_state::<SharingTray>().and_then(|s|s.intent.lock().ok()?.clone());
+    if let Some((paused,channel))=action{
+        if channel.send(paused).is_ok(){return}
+        log("Sharing control unavailable. Opening dashboard");
+    }
+    show(app,false)
+}
 fn install_tray(app:&tauri::App)->tauri::Result<()>{
     let item=|id:&str,title:&str|MenuItem::with_id(app,id,title,true,None::<&str>);
     let open=item("open","Open dashboard")?;
     let full=item("full","Maximise dashboard")?;
     let quit=item("quit","Exit dashboard only")?;
+    let sharing=item("sharing","Sharing unavailable")?;
+    sharing.set_enabled(false)?;
     let stop=item("stop","Stop hub and exit…")?;
-    let menu=Menu::with_items(app,&[&open,&full,&quit,&stop])?;
+    let menu=Menu::with_items(app,&[&open,&full,&quit,&sharing,&stop])?;
     let Some(icon)=app.default_window_icon() else{return Ok(())};
     if let Some(window)=app.get_webview_window("main"){window.set_icon(icon.clone())?;}
     TrayIconBuilder::with_id("hostia").icon(icon.clone()).tooltip("Hostia dashboard")
@@ -42,6 +82,7 @@ fn install_tray(app:&tauri::App)->tauri::Result<()>{
             "open"=>show(app,false),
             "full"=>show(app,true),
             "quit"=>app.exit(0),
+            "sharing"=>sharing_action(app),
             "stop"=>{
                 use windows_sys::Win32::UI::WindowsAndMessaging::*;
                 show(app,false);
@@ -57,6 +98,7 @@ fn install_tray(app:&tauri::App)->tauri::Result<()>{
             }
             _=>{}
         }).build(app)?;
+    app.manage(SharingTray{item:sharing,intent:Mutex::new(None)});
     if let Some(event)=tray_event::listen("open"){
         let handle=app.handle().clone();
         std::thread::spawn(move||while tray_event::triggered(&event,u32::MAX){show(&handle,false)});
@@ -71,7 +113,7 @@ fn main(){
     log("Desktop started");
     tauri::Builder::default()
         .manage(nearby::Recent::default())
-        .invoke_handler(tauri::generate_handler![nearby::nearby_hubs,nearby::open_nearby,nearby::open_bookmark,nearby::download_windows,nearby::open_startup_settings])
+        .invoke_handler(tauri::generate_handler![nearby::nearby_hubs,nearby::open_nearby,nearby::open_bookmark,nearby::download_windows,nearby::open_startup_settings,sharing_tray])
         .setup(|app|{
             if let Err(e)=install_tray(app){log(&format!("Tray unavailable: {e}"))}
             Ok(())

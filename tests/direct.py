@@ -87,6 +87,48 @@ call(path,dict(rule2,fingerprint='old'),admin,409)
 call(path,dict(rule2,ip="10.1.1.1"),admin,400)
 call(path,rule2,admin,204)
 call(path,rule2,admin,409)
+def pause_direct():
+    # Both timed and persistent fixtures run this with two allowed source IPs.
+    endpoint='network/pause'
+    pause=dict(paused=True,fingerprint=pin)
+    client=resp['token']
+    guest=call('status',token=client,remote=True)[0]
+    assert guest['profile']['user']=='writer' and guest['sharingId'] is None
+    call(endpoint,pause,client,404,remote=True)
+    pending=call('tv/request',{},remote=True)[0]
+    assert [r['id'] for r in call('tv/requests',token=admin)[0]['rows']]==[pending['id']]
+    before=call('library',token=admin)[0]['network']
+    closed=(ConnectionResetError,ConnectionAbortedError,ssl.SSLEOFError,BrokenPipeError)
+    # Leave TLS idle before the first HTTP request, unlike the keep-alive in pairing.py.
+    idle=http.client.HTTPSConnection(urlsplit(url).netloc,context=ssl._create_unverified_context(),timeout=5)
+    try:
+        idle.connect()
+        assert hashlib.sha256(idle.sock.getpeercert(True)).digest().hex(':').upper()==pin
+        call(endpoint,pause,admin,204)
+        try:assert idle.sock.recv(1)==b''
+        except closed:pass
+    finally:idle.close()
+    paused=call('status',token=admin)[0]
+    assert paused['sharing'] and paused['paused'] is True and paused['sharingId']==pin
+    for source in ([None] if os.name=='nt' else [None,(rule2['ip'],0)]):
+        blocked=http.client.HTTPSConnection(urlsplit(url).netloc,context=ssl._create_unverified_context(),
+                                          source_address=source,timeout=5)
+        try:blocked.connect()
+        except closed:pass
+        else:raise AssertionError('paused direct sharing negotiated TLS')
+        finally:blocked.close()
+    call(endpoint,dict(pause,paused=False),admin,204)
+    active=call('status',token=admin)[0]
+    assert active['sharing'] and active['paused'] is False and active['sharingId']==pin
+    after=call('library',token=admin)[0]['network']
+    assert after['guests']==before['guests'] and after['persistent']==before['persistent']
+    if before['persistent']:assert after['remaining'] is None
+    else:assert 0<after['remaining']<=before['remaining']
+    assert not call('tv/requests',token=admin)[0]['rows']
+    call('tv/poll',pending,remote=True,status=410)
+    call('library',token=client,remote=True)
+    print('Direct pause cleared TV requests and retained permissions, expiry and signed-in client')
+pause_direct()
 call("internet/forward",dict(rule,renew=info['persistent']),admin,409)
 call('devices',dict(user='writer',label='Missing IP'),admin,409)
 second=call('devices',dict(user='writer',label='Guest 2',ip=rule2['ip']),admin)[0]
