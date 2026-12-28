@@ -165,6 +165,7 @@ public final class Cinema extends Activity {
         return mark;
     }
     private void layout(int state,String title){
+        cancelReconnect();
         cancelWait=null;
         if(lounge!=null){lounge.endTrailer();browser.removeCallbacks(lounge.motionStart);browser.removeCallbacks(lounge.fetchArt);lounge=null;}
         scanningPoster=false;attempted.clear();
@@ -195,7 +196,7 @@ public final class Cinema extends Activity {
     private void connect(){
         connect(prefs.getString("address",""),false);
     }
-    private void connect(String draft,boolean retry){
+    private EditText connect(String draft,boolean retry){
         layout(CONNECT,"Watch your own library");
         if(username.isEmpty())hub=null;
         line("Enter the address shown in the owner’s Network or Internet screen.",16,MUTED);
@@ -208,6 +209,7 @@ public final class Cinema extends Activity {
         line("Home Wi-Fi uses port 47832. For direct Internet access include :47834. For a temporary Cloudflare or ngrok link, enter the HTTPS address only.",15,MUTED);
         LinearLayout actions=row();
         TextView next=button(actions,"Connect",()->{
+            cancelReconnect();retries=0;
             String address=input.getText().toString();
             try{Hub.normalize(address);}catch(java.io.IOException invalid){
                 warn(invalid instanceof Hub.Rejected?invalid.getMessage():"Check the IP address.");
@@ -225,6 +227,7 @@ public final class Cinema extends Activity {
             if(retry)input.requestFocus();else{next.setFocusableInTouchMode(true);next.requestFocus();}
         }else input.requestFocus();
         line("Use a member or viewer account. For a shared TV, ask the owner for a dedicated viewer.",15,MUTED);
+        return input;
     }
     private void nearby(EditText input){
         int current=revision;
@@ -266,13 +269,43 @@ public final class Cinema extends Activity {
         });
     }
     private int retries;
+    // A pending retry belongs to this Connect screen and this saved viewer.
+    // Backgrounding suspends it. Navigating or editing the address cancels it.
+    private Runnable reconnect;
+    private TextView retryNote;
+    private void cancelReconnect(){
+        if(reconnect==null)return;
+        browser.removeCallbacks(reconnect);
+        reconnect=null;
+        retryNote.setVisibility(View.GONE);retryNote=null;
+    }
     private void retryHome(String address){
-        connect(address,true);
-        if(!prefs.contains("session")||!address.equals(prefs.getString("address",""))||++retries>8)return;
-        int current=revision;long inputAtFailure=lastInput;
-        browser.postDelayed(()->{
-            if(!paused&&revision==current&&page==CONNECT&&lastInput==inputAtFailure&&prefs.contains("session"))openHub(address);
-        },Math.min(12000,1500*retries));
+        EditText field=connect(address,true);
+        SharedPreferences saved=prefs;
+        if(!saved.contains("session")||!address.equals(saved.getString("address","")))return;
+        if(++retries>8){
+            line("Automatic retries stopped. Check Wi-Fi, then choose Connect.",15,MUTED);
+            return;
+        }
+        int current=revision;
+        retryNote=text("Reconnecting automatically. Edit the address to stop.",15,MINT);
+        panel.addView(retryNote,panel.indexOfChild(message)+1);
+        reconnect=()->{
+            if(paused)return;
+            cancelReconnect();
+            if(!isFinishing()&&!isDestroyed()&&page==CONNECT&&revision==current&&prefs==saved&&
+                    saved.contains("session")&&address.equals(saved.getString("address",""))&&
+                    address.contentEquals(field.getText()))openHub(address);
+        };
+        // A TV keyboard can commit text without sending an Activity key event.
+        field.addTextChangedListener(new android.text.TextWatcher(){
+            public void beforeTextChanged(CharSequence s,int start,int count,int after){}
+            public void onTextChanged(CharSequence s,int start,int before,int count){
+                if(revision==current)cancelReconnect();
+            }
+            public void afterTextChanged(android.text.Editable s){}
+        });
+        if(!paused)browser.postDelayed(reconnect,1500L*retries);
     }
     private void openHub(String address){
         if(!username.isEmpty())clearViewer();
@@ -3822,7 +3855,19 @@ private Showcase lounge;
         if(page==CONNECT){super.onBackPressed();return;}
         logout();
     }
+    public boolean dispatchTouchEvent(MotionEvent e){
+        if(e.getActionMasked()==MotionEvent.ACTION_DOWN)cancelReconnect();
+        return super.dispatchTouchEvent(e);
+    }
     public boolean dispatchKeyEvent(KeyEvent e){
+        if(reconnect!=null&&e.getAction()==KeyEvent.ACTION_DOWN){
+            switch(e.getKeyCode()){
+                case KeyEvent.KEYCODE_DPAD_UP:case KeyEvent.KEYCODE_DPAD_DOWN:
+                case KeyEvent.KEYCODE_DPAD_LEFT:case KeyEvent.KEYCODE_DPAD_RIGHT:
+                case KeyEvent.KEYCODE_DPAD_CENTER:case KeyEvent.KEYCODE_ENTER:
+                case KeyEvent.KEYCODE_BACK:cancelReconnect();break;
+            }
+        }
         if(removal!=null){
             if(e.getKeyCode()==KeyEvent.KEYCODE_MENU)return true;
             return super.dispatchKeyEvent(e);
@@ -3883,12 +3928,37 @@ private Showcase lounge;
         }
     };
     public void onUserInteraction(){super.onUserInteraction();lastInput=SystemClock.elapsedRealtime();}
-    protected void onPause(){if(lounge!=null)lounge.endTrailer();if(lounge!=null&&preview!=null)preview.close();if(page==PREPARE)preparationBack.run();browser.removeCallbacks(activityPulse);paused=true;pauseAudio();if(page==NEXT)details();if(page==CAST)endCast();if(pending!=null)cancelPhone();browser.removeCallbacks(poll);if(player!=null)player.finish(false);super.onPause();}
-    protected void onResume(){super.onResume();paused=false;browser.postDelayed(activityPulse,10000);if(updates!=null)updates.resume();schedulePoll();if(lounge!=null)browser.postDelayed(lounge.fetchArt,300);browser.postDelayed(fillPosters,300);}
+    protected void onPause(){
+        paused=true;
+        if(reconnect!=null)browser.removeCallbacks(reconnect);
+        if(lounge!=null)lounge.endTrailer();
+        if(lounge!=null&&preview!=null)preview.close();
+        if(page==PREPARE)preparationBack.run();
+        browser.removeCallbacks(activityPulse);
+        pauseAudio();
+        if(page==NEXT)details();
+        if(page==CAST)endCast();
+        if(pending!=null)cancelPhone();
+        browser.removeCallbacks(poll);
+        if(player!=null)player.finish(false);
+        super.onPause();
+    }
+    protected void onResume(){
+        super.onResume();paused=false;
+        if(reconnect!=null){
+            browser.removeCallbacks(reconnect);
+            browser.post(reconnect);
+        }
+        browser.postDelayed(activityPulse,10000);
+        if(updates!=null)updates.resume();
+        schedulePoll();
+        if(lounge!=null)browser.postDelayed(lounge.fetchArt,300);
+        browser.postDelayed(fillPosters,300);
+    }
     public void onTrimMemory(int level){
         super.onTrimMemory(level);
         if(level>=TRIM_MEMORY_UI_HIDDEN||level==TRIM_MEMORY_RUNNING_CRITICAL)covers.evictAll();
         else if(level>=TRIM_MEMORY_RUNNING_LOW)covers.trimToSize(covers.maxSize()/2);
     }
-    protected void onDestroy(){if(browserDialog!=null)browserDialog.dismiss();stopAudio();if(preview!=null)preview.close();lounge=null;revision++;tasks.shutdown();images.shutdownNow();super.onDestroy();}
+    protected void onDestroy(){cancelReconnect();if(browserDialog!=null)browserDialog.dismiss();stopAudio();if(preview!=null)preview.close();lounge=null;revision++;tasks.shutdown();images.shutdownNow();super.onDestroy();}
 }

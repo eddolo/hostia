@@ -5,6 +5,15 @@ two disposable Viewer accounts with different libraries. Use the supplied remote
 Record the APK hash, hub version, device model, OS build, date, network and any
 failures. Remove credentials, addresses, pairing codes and personal data from evidence.
 
+## 0.9.5 preview
+
+TV code 32, SHA-256
+`505cb5d10be24feb833f42b1550bb7a2d90d455373b53a4370c290b259b789f4`. Hub 2.0.5.
+
+- The Android 9 emulator installed the signed 0.9.5 APK over the published 0.9.4 APK. The remembered viewer loaded a playlist created after the update. The hub still listed exactly one TV session.
+- `tests/tv_upgrade.py --wake` disconnected only the disposable emulator’s test route. Deleting one digit in the hub address cancelled the retry and preserved the edit when the route returned. On a second launch without the route, the emulator pressed Home during a pending retry. After the retry deadline passed, the test restored the route and brought the same activity and process forward. Home and the expected video appeared without pressing Connect, changing the viewer or requesting approval.
+- The test uses an emulator background transition. Hardware sleep and real Wi-Fi recovery remain open. Dashboard Help, offline and disconnected Help, and site checks passed at five viewport sizes.
+
 ## 0.9.4 preview
 
 TV code 31, SHA-256

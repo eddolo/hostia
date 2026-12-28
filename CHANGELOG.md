@@ -1,5 +1,10 @@
 # Release history
 
+## TV 0.9.5 preview · Reconnect after sleep
+
+- If the hub is unavailable when you open a remembered profile, the TV now shows when it will retry. A pending attempt resumes when you return to Hostia after sleep or pressing Home.
+- Moving around the form or editing the address stops automatic retries. Choose Connect to try again. Temporary links and revoked sessions still require a new sign-in.
+
 ## TV 0.9.4 preview · Music playback and library status
 
 - Release Menu in a Music category to focus the search field. The remote finishes the button press before the field opens.

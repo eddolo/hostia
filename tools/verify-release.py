@@ -6,7 +6,7 @@ python tools/verify-release.py --packages PATH --tv-packages TV_PATH --guide dis
 
 PATH contains the published Hub 2.0.5 and Mac downloads, flat or in hub/ and
 mac/ subdirectories. These include the original TV 0.9.2 APK and hub guide.
-TV_PATH contains the separate TV 0.9.4 APK, .sha256 file and updated guide.
+TV_PATH contains the separate TV 0.9.5 APK, .sha256 file and updated guide.
 Use --pages to compare both releases with Pages and the unchanged hub feed.
 APK verification requires Java and Android SDK build-tools 35.0.1, or an
 explicit --build-tools directory.
@@ -85,13 +85,13 @@ def sources(v, tv):
     check(f'const dashboardVersion="{v}"' in text("web/app.tsx"), "Dashboard version")
     check(f"Hostia {v}" in text("android/Home.java"), "Android footer")
     check(re.search(r"(?m)^\s*image:\s*hostia-hub:" + re.escape(v) + r"\s*$", text("compose.yaml")), "Compose image")
-    previous_tv = 28 if tv == RETAINED_TV[1] else 30
+    previous_tv = 28 if tv == RETAINED_TV[1] else 31
     ids = [manifest("android", "local.hostia.hub", v, 204),
            manifest("tv", "local.hostia.tv", tv, previous_tv)]
     if v == RETAINED_HUB:
         check(ids[0][2] == "205", "Android hub 2.0.5 must use versionCode 205")
-    if tv == "0.9.4":
-        check(ids[1][2] == "31", "TV preview 0.9.4 must use versionCode 31")
+    if tv == "0.9.5":
+        check(ids[1][2] == "32", "TV preview 0.9.5 must use versionCode 32")
     if tv == RETAINED_TV[1]:
         check(ids[1] == RETAINED_TV, "Retained TV 0.9.2 must use versionCode 29")
     check(SIGNER in text("tools/MOBILE-BUILD.md"), "Android signing identity documentation")
@@ -315,7 +315,7 @@ def page_links(directory, v, tv):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--version", default="2.0.5")
-    parser.add_argument("--tv", default="0.9.4")
+    parser.add_argument("--tv", default="0.9.5")
     parser.add_argument("--guide", type=Path, help="Optional build output to check against reviewed source and downloads")
     parser.add_argument("--packages", type=Path, help="Directory containing the downloaded or staged package set")
     parser.add_argument("--tv-packages", type=Path, help="Standalone TV release alongside the original 2.0.5 --packages")

@@ -351,6 +351,58 @@ def run(args, tmp):
                 and re.search(r"\bversionCode="+str(code)+r"\b", package), "wrong installed version")
         shell("am","force-stop",PKG)
         shell("am","start","-W","-n",PKG+"/.Cinema")
+    def wake_retry():
+        nonlocal routed
+        component, route = PKG+"/.Cinema", "tcp:47832"
+        # UI Automator can take longer than the first 1.5s retry. On a cold
+        # start with saved credentials the editor only appears after failure.
+        def activity(resumed, editor=False):
+            until = time.monotonic()+8
+            while time.monotonic()<until:
+                state = shell("dumpsys","activity",component)
+                record = re.search(r"ACTIVITY local\.hostia\.tv/\S+ \w+ pid=\d+",state)
+                if (record and "mResumed="+str(resumed).lower() in state and
+                        (not editor or "android.widget.EditText{" in state)):
+                    return record.group()
+                time.sleep(.08)
+            raise RuntimeError("missing offline Connect editor" if editor else "unexpected TV lifecycle state")
+
+        for edit in (True,False):
+            step("Checking address edits cancel retries" if edit else "Backgrounding during remembered retry")
+            require(avd() and routed and any(row.split()[-2:]==[route,route]
+                    for row in adb("reverse","--list").splitlines()), "missing test reverse mapping")
+            adb("reverse","--remove",route)
+            routed = False
+            try:
+                shell("am","force-stop",PKG)
+                shell("am","start","-n",component)
+                instance = activity(True,editor=True)
+                if edit:
+                    shell("input","keyevent","67")  # Edit the last digit, never submit.
+                else:
+                    shell("input","keyevent","3")
+                    require(activity(False)==instance, "Home did not pause the original activity")
+                    time.sleep(3.2)  # Covers even a 3s retry on a slow AVD.
+                    require(activity(False)==instance, "activity lost during paused retry")
+            finally:
+                require(avd(), "AVD changed during offline retry")
+                guard_listeners(hub)
+                adb("reverse","--no-rebind",route,route)
+                routed = True
+            if edit:
+                time.sleep(1.7)
+                tree,_ = expect("https://127.0.0.1:4783")
+                require(not any(n.get("text","").startswith("Reconnecting automatically")
+                                for n in tree.iter("node")), "retry notice survived address edit")
+                continue
+            shell("am","start","-W","--activity-reorder-to-front","--activity-single-top","-n",component)
+            expect("Home")
+            expect("Alpine")
+            require(activity(True)==instance, "a cold launch masked the wake retry")
+            row = device()
+            require(row["id"]==previous and row["remembered"] and not api("tv/requests",token=owner)["rows"],
+                    "wake changed pairing or session")
+            print("PASS edit cancelled retry, same activity and viewer reconnected automatically",flush=True)
     def public_upgrade():
         require(avd() and shell("getprop","ro.build.version.sdk")=="28", "use a disposable Android 9 AVD")
         require("allow" not in shell("appops","get",PKG,"REQUEST_INSTALL_PACKAGES"), "installer already allowed")
@@ -533,6 +585,8 @@ def run(args, tmp):
         row = device()
         require(row["id"]==previous and row["remembered"] and not api("tv/requests",token=owner)["rows"],
                 "pairing or session changed")
+        if args.wake:
+            wake_retry()
         if args.soak or args.finish or args.short:
             soak_playback(hub, reader, avd, device, previous, shell, tap, ui, expect,
                           RESUME_AT if args.finish else 0, duration)
@@ -614,6 +668,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--public-update", action="store_true", help="Exercise More → Updates with the live Pages APK on API 28")
+    mode.add_argument("--wake", action="store_true", help="Check address edits and automatic reconnect after a backgrounded retry")
     mode.add_argument("--stress", action="store_true", help="Also test two viewers and 2,049 videos across 128 subfolders")
     mode.add_argument("--finish", action="store_true", help="Resume and verify the final three minutes of a synthetic film")
     mode.add_argument("--short", action="store_true", help="Play a complete three-minute synthetic film after upgrading")
