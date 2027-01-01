@@ -19,7 +19,7 @@ type Hub=SharingState&{pairing:boolean,service:string,version:string,address:str
 // HTTPS pages always use their own guest origin, including provider hostnames.
 const remote=location.protocol==="https:";
 const url=remote?location.origin:"http://127.0.0.1:47831";
-const dashboardVersion="2.0.5";
+const dashboardVersion="2.0.6";
 const duration=(s:number)=>[Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(n=>String(n).padStart(2,"0")).join(":");
 
 import {Forgot} from "./Passwords";
@@ -233,7 +233,9 @@ function App(){
  <section className="meta"><span>Hostia {displayedVersion}</span>{(!profile||profile.role==="owner")&&"Checks every 3 seconds"}</section>
  </main></>
 }
+import {TabSender} from "./Cast";
+const ticket=location.origin===url?location.hash.match(/^#cast=([a-f0-9]{64})$/)?.[1]:undefined;
 const tv=remote?location.hash.match(/^#tv=([a-f0-9]{32})$/)?.[1]:undefined;
 const party=remote?location.hash.match(/^#party=([0-9]{10}\.[a-f0-9]{48})$/)?.[1]:undefined;
-if(tv||party) history.replaceState(null,"",location.pathname);
-createRoot(document.getElementById("root")!).render(party?<Companion invite={party}/>:tv?<TVApproval id={tv}/>:<App/>);
+if(ticket||tv||party) history.replaceState(null,"",location.pathname);
+createRoot(document.getElementById("root")!).render(ticket?<TabSender ticket={ticket}/>:party?<Companion invite={party}/>:tv?<TVApproval id={tv}/>:<App/>);

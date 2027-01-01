@@ -1,5 +1,8 @@
 # Release history
 
+**2.0.6 · Windows Cast** — In Cinema → More → Hostia Cast, choose Chrome or Edge and select **Choose tab** beside a ready TV. The browser opens a Cast-only page with audio, Change tab and Stop casting. No second owner login is needed. Window sharing remains available.
+
+
 ## TV 0.9.5 preview · Reconnect after sleep
 
 - If the hub is unavailable when you open a remembered profile, the TV now shows when it will retry. A pending attempt resumes when you return to Hostia after sleep or pressing Home.

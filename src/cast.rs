@@ -6,7 +6,9 @@ use rand::Rng;
 
 #[derive(Default)]
 pub struct Rooms(HashMap<String,Room>);
+struct TabGrant { owner:String,issued:Instant,ticket:Option<String>,key:Option<String> }
 struct Room {
+    tab:Option<TabGrant>,
     interactive:bool,label:String,control:Option<browser::Control>,
     tv:String, sender:Option<String>, opened:Instant, seen:Instant,
     remote:Option<MirrorRemote>,
@@ -61,7 +63,7 @@ fn create(h:Shared,headers:HeaderMap,interactive:bool)->Result<Json<String>,Fail
         if rooms.0.len()>=16{return Err(LIMIT)}
         let code=if interactive{pairing::random(16)}else{format!("{:08}",OsRng.gen_range(0..100000000u32))};
         if rooms.0.contains_key(&code){return Err(LIMIT)}
-        rooms.0.insert(code.clone(),Room{interactive,label,remote:None,control:None,tv:tv.into(),sender:None,opened:Instant::now(),seen:Instant::now(),audio:Vec::new(),frame:None});
+        rooms.0.insert(code.clone(),Room{tab:None,interactive,label,remote:None,control:None,tv:tv.into(),sender:None,opened:Instant::now(),seen:Instant::now(),audio:Vec::new(),frame:None});
         Ok(code)
     })?;
     let weak=Arc::downgrade(&h);
@@ -80,10 +82,60 @@ fn create(h:Shared,headers:HeaderMap,interactive:bool)->Result<Json<String>,Fail
     });
     Ok(Json(code))
 }
-pub async fn send(State(h):State<Shared>,headers:HeaderMap,Path(code):Path<String>,body:Bytes)->Result<Response,Failure>{
+// Only the authenticated Windows dashboard may open the fixed loopback page.
+pub async fn launch(State(h):State<Shared>,headers:HeaderMap,Path((code,engine)):Path<(String,String)>)->Result<StatusCode,Failure>{
+    if headers.get(header::ORIGIN).and_then(|v|v.to_str().ok())!=Some(DESKTOP)||!cfg!(windows){return Err(FORBIDDEN)}
+    owner(&h,&headers)?;
+    let file=match engine.as_str(){
+        "chrome"=>"Google/Chrome/Application/chrome.exe",
+        "edge"=>"Microsoft/Edge/Application/msedge.exe",
+        _=>return Err(FORBIDDEN)
+    };
+    let exe=["ProgramW6432","ProgramFiles","ProgramFiles(x86)","LOCALAPPDATA"].iter()
+        .filter_map(std::env::var_os).map(|p|std::path::PathBuf::from(p).join(file))
+        .find(|p|p.is_file()).ok_or((StatusCode::NOT_FOUND,"Browser unavailable"))?;
+    let ticket=pairing::random(32);
     access(&h,&headers,false,|rooms|{
         let room=rooms.0.get_mut(&code).ok_or(GONE)?;
-        if room.sender.as_deref().is_some_and(|s|s!=token(&headers)){return Err(FORBIDDEN)}
+        if room.sender.is_some()||room.control.is_some()||room.tab.as_ref().is_some_and(|t|t.owner!=token(&headers)&&t.issued.elapsed().as_secs()<120){return Err(FORBIDDEN)}
+        std::process::Command::new(exe).arg(format!("{LOCAL}/#cast={ticket}")).spawn().map_err(|_|INTERNAL)?;
+        room.tab=Some(TabGrant{owner:token(&headers).into(),issued:Instant::now(),ticket:Some(ticket),key:None});
+        Ok(StatusCode::NO_CONTENT)
+    })
+}
+pub async fn claim(State(h):State<Shared>,headers:HeaderMap)->Result<Json<serde_json::Value>,Failure>{
+    if headers.get(header::ORIGIN).and_then(|v|v.to_str().ok())!=Some(LOCAL){return Err(FORBIDDEN)}
+    let mut net=h.network.lock().map_err(|_|INTERNAL)?;
+    let n=net.as_mut().filter(|n|!n.info.paused&&!h.security.locked()).ok_or(GONE)?;
+    for (id,r) in &mut n.cast.0{
+        if let Some(t)=r.tab.as_mut(){
+            if t.ticket.as_deref()==Some(token(&headers))&&t.issued.elapsed().as_secs()<120&&r.sender.is_none(){
+                t.ticket=None;
+                let key=pairing::random(32);
+                t.key=Some(key.clone());
+                return Ok(Json(serde_json::json!({"id":id,"name":r.label,"key":key})))
+            }
+        }
+    }
+    Err(GONE)
+}
+pub async fn send(State(h):State<Shared>,headers:HeaderMap,Path(code):Path<String>,body:Bytes)->Result<Response,Failure>{
+    // Resolve a scoped sender only here. Recheck the key under the room lock
+    // after normal owner/session verification, including on every frame.
+    let mut auth=headers.clone();
+    let scoped=headers.get(header::AUTHORIZATION).and_then(|v|v.to_str().ok()).and_then(|v|v.strip_prefix("Cast "));
+    if let Some(key)=scoped{
+        if headers.get(header::ORIGIN).and_then(|v|v.to_str().ok())!=Some(LOCAL){return Err(FORBIDDEN)}
+        let net=h.network.lock().map_err(|_|INTERNAL)?;
+        let t=net.as_ref().and_then(|n|n.cast.0.get(&code)).and_then(|r|r.tab.as_ref()).filter(|t|t.key.as_deref()==Some(key)).ok_or(GONE)?;
+        auth.insert(header::AUTHORIZATION,format!("Bearer {}",t.owner).parse().map_err(|_|INTERNAL)?);
+    }
+    access(&h,&auth,false,|rooms|{
+        let room=rooms.0.get_mut(&code).ok_or(GONE)?;
+        if let Some(key)=scoped{
+            if !room.tab.as_ref().is_some_and(|t|t.key.as_deref()==Some(key)&&t.owner==token(&auth)&&(room.frame.is_some()||t.issued.elapsed().as_secs()<120)){return Err(GONE)}
+        }else if !body.is_empty()&&room.sender.is_none(){room.tab=None}
+        if room.sender.as_deref().is_some_and(|s|s!=token(&auth)){return Err(FORBIDDEN)}
         if body.is_empty(){rooms.0.remove(&code);}
         else{
             if room.control.is_some(){return Err(FORBIDDEN)}
@@ -105,7 +157,7 @@ pub async fn send(State(h):State<Shared>,headers:HeaderMap,Path(code):Path<Strin
                     room.remote=Some(MirrorRemote{pointer:false,key:None,last:Instant::now(),queue:Default::default()});
                 }
             }else{room.remote=None}
-            room.sender=Some(token(&headers).into());
+            room.sender=Some(token(&auth).into());
             room.frame=Some((Instant::now(),body));
         }
         let state=rooms.0.get(&code).and_then(|r|r.remote.as_ref()).map_or("off",MirrorRemote::status);

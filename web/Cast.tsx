@@ -2,9 +2,35 @@ import React,{useEffect,useRef,useState} from "react";
 
 type Request=(path:string,init?:RequestInit)=>Promise<Response>;
 const desktop=location.hostname==="tauri.localhost";
-export function Cast({request}:{request:Request}){
+type Target={id:string,name:string};
+export function TabSender({ticket}:{ticket:string}){
+ const [grant,set]=useState<(Target&{key:string})|null>(null);
+ const [message,show]=useState("Connecting to your TV…");
+ useEffect(()=>{
+   document.title="Hostia · Share a tab";
+   fetch("/api/cast/claim",{method:"POST",headers:{Authorization:"Bearer "+ticket}})
+    .then(r=>{if(!r.ok)throw Error();return r.json()}).then(set)
+    .catch(()=>show("This link expired or was already used. Return to Hostia on the desktop and choose the TV again."));
+ },[]);
+ return <main style={{maxWidth:720,margin:"8vh auto",padding:24}}>
+  <h1>Hostia Cast</h1>
+  {grant?<Cast target={grant} request={(path,init)=>fetch("/api/"+path,{...init,headers:{...init?.headers,Authorization:"Cast "+grant.key}})}/>:<p role="status">{message}</p>}
+ </main>
+}
+export function Cast({request,target}:{request:Request,target?:Target}){
+ const [engine,select]=useState("chrome");
+ const [finished,endTab]=useState(false);
+ const [launching,lock]=useState(false);
+ async function launch(id:string){
+   lock(true);show("Opening the tab picker…");
+   try{
+     const r=await request("cast/launch/"+id+"/"+engine,{method:"POST"});
+     show(r.ok?"Continue in "+(engine==="chrome"?"Chrome":"Edge")+". Click Choose tab, select your tab and press Share. Change or stop sharing there.":r.status===404?"Browser unavailable. Select the other browser and try again.":"Reopen More → Cast on the TV and choose it again.")
+   }catch{show("Could not open the browser. Check the hub connection.")}
+   finally{lock(false)}
+ }
  const [code,change]=useState(""),[busy,running]=useState(false),[message,show]=useState("");
- const [audio,include]=useState(false);
+ const [audio,include]=useState(!!target);
  const [controls,allow]=useState(false);
  const [connection,status]=useState("waiting");
  const enabled=useRef(false);
@@ -14,7 +40,7 @@ export function Cast({request}:{request:Request}){
   return ()=>{window.removeEventListener("pagehide",end);end()};},[]);
  const [opened,expand]=useState(false),[devices,list]=useState<{name:string,id:string}[]>([]),[available,support]=useState(false);
  useEffect(()=>{
-   if(!opened||busy)return;
+   if(target||!opened||busy)return;
    let gone=false,timer=0;
    async function poll(){
      try{
@@ -63,6 +89,7 @@ export function Cast({request}:{request:Request}){
   const finish=(reason:string)=>{
    if(done)return;
    done=true;measure(0);toggleRemote(false);clearTimeout(timer);pending?.close();active?.close();
+   if(target&&sending)endTab(true);
    if(sending)void request(path,{method:"POST",keepalive:true}).catch(()=>{});
    running(false);shared(false);pick(false);show(reason);change("");list([]);
   };
@@ -153,8 +180,7 @@ export function Cast({request}:{request:Request}){
  }
  const canCapture=location.protocol==="http:"&&!!navigator.mediaDevices?.getDisplayMedia;
  const canShare=canCapture&&!desktop;
- return <details className="firstSteps" onToggle={e=>{expand(e.currentTarget.open);if(!e.currentTarget.open)stop.current()}}>
-  <summary>Hostia Cast · TV browser and tab sharing</summary>
+ const panel=<div style={target?{background:"#102c32",color:"white",padding:24,borderRadius:18}:undefined}>
   {busy?<div>
    {sharing&&<><canvas width="320" height="180" ref={preview} aria-label="Shared tab preview" style={{display:"block",maxWidth:"100%",maxHeight:220,objectFit:"contain",height:"auto",marginBottom:10}}/>
     <p>Check the preview before opening private content. Canceling a change keeps the previous source live.</p>
@@ -163,25 +189,35 @@ export function Cast({request}:{request:Request}){
    {sharing&&<><p>{desktop?"Window":"Tab"} capture · PC sending · {rate} fps · up to 60 when moving</p><label><input type="checkbox" style={{width:"auto"}} checked={controls} onChange={e=>toggleRemote(e.target.checked)}/> Allow TV playback controls · pointer optional in extension</label>
     {controls?<p role="status" style={{color:"#fff"}}>{connection==="pointer"?"Page pointer connected · Arrows move, OK clicks, Menu opens options. Stop before opening private content.":connection==="connected"?"TV controls connected · OK pauses or resumes. Only the approved page accepts controls.":"Waiting for the extension. Open the video tab in Chrome or Edge, click the puzzle piece, then open Hostia Cast Remote and select Page pointer or Playback only within 90 seconds. Look for ON."}</p>:
      (connection==="expired"||connection==="disconnected")&&<p role="alert" style={{color:"#fff"}}>{connection==="expired"?"No extension connected within 90 seconds.":"The browser extension disconnected."} Check Allow TV playback controls again, then click Hostia Cast Remote on the video tab.</p>}</>}</div>:<>
+   {finished?<p>Return to the desktop app to start a new cast.</p>:target?<><h2 style={{color:"white"}}>{target.name||"Your TV"}</h2>
+    <p>Select a tab in this browser and press Share. Keep this page open while casting.</p>
+    {canShare?<><label><input type="checkbox" style={{width:"auto"}} checked={audio} onChange={e=>include(e.target.checked)}/> Include tab audio</label>
+    <button onClick={()=>start(target.id)}>Choose tab</button></>:<p>Open Cast in a supported version of Chrome or Edge.</p>}</>:<>
    <p>On your paired TV, open More → Cast. Select only the TV in front of you. Keep this panel open.</p>
    {desktop&&canCapture&&<p><strong>Mirror your PC browser</strong><br/>Select only the Chrome or Edge window you want to show. Everything visible in it, including the address bar and every tab you switch to, appears on the TV. Keep it open and unminimized. </p>}
    {desktop&&canCapture&&<label><input type="checkbox" style={{width:"auto"}} checked={audio} onChange={e=>include(e.target.checked)}/> Include system audio if available · other apps and notifications may be heard</label>}
-   {canShare?<label><input type="checkbox" style={{width:"auto"}} checked={audio} onChange={e=>include(e.target.checked)}/> Include tab audio</label>:
+   {desktop?<><label>Share a single tab with <select aria-label="Tab browser" value={engine} onChange={e=>select(e.target.value)}><option value="chrome">Chrome</option><option value="edge">Edge</option></select></label>
+   <p>Choose tab opens the selected browser with optional tab audio. No second sign-in required.</p>
+   {!devices.length&&<button disabled>Choose tab · waiting for TV</button>}</>:canShare?<label><input type="checkbox" style={{width:"auto"}} checked={audio} onChange={e=>include(e.target.checked)}/> Include tab audio</label>:
     <p>For one tab with sound, open http://127.0.0.1:47831 in the same Chrome or Edge profile and sign in as owner. Go to Cinema → More → Hostia Cast → Choose tab.</p>}
    {!devices.length&&<p>Waiting for a paired TV on your home network…</p>}
    {devices.map(d=><div key={d.id} className="cineBar">
      <strong>{d.name}</strong>
      {desktop&&canCapture&&<button onClick={()=>start(d.id,true)}>Share browser window</button>}
+     {desktop&&<button disabled={launching} onClick={()=>launch(d.id)}>Choose tab</button>}
      {canShare&&<button onClick={()=>start(d.id)}>Choose tab</button>}
      {available&&<button onClick={()=>browse(d.id)}>Start TV browser · separate session</button>}
    </div>)}
    {available&&<p>TV browser gives the remote control of a temporary, silent Edge or Chrome session. Public HTTPS sites only. Avoid sensitive information. Mirroring starts with TV controls off.</p>}
-   {canShare&&<details><summary>Older TV with an eight-digit code</summary>
+   {(canShare||desktop)&&<details><summary>Older TV with an eight-digit code</summary>
     <input aria-label="TV Cast code" placeholder="8-digit TV code" inputMode="numeric" value={code} onChange={e=>change(e.target.value.replace(/\D/g,"").slice(0,8))}/>
-    <button disabled={code.length!==8} onClick={()=>start(code)}>Choose tab</button></details>}
+    <button disabled={launching||code.length!==8} onClick={()=>desktop?launch(code):start(code)}>Choose tab</button></details>}
+   </>}
   </>}
-  <p role="status" style={{color:"#fff",fontWeight:600}}>{message}</p>
- </details>
+  <p role="status" style={{color:"white",fontWeight:600}}>{message}</p>
+ </div>;
+ return target?panel:<details className="firstSteps" onToggle={e=>{expand(e.currentTarget.open);if(!e.currentTarget.open)stop.current()}}>
+  <summary>Hostia Cast · TV browser and tab sharing</summary>{panel}</details>
 }
 
 // Read tab frames directly so switching focus to the captured tab cannot

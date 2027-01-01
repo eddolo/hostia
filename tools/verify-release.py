@@ -133,6 +133,16 @@ def checksum(path, entries):
         check(values[name] == expected, f"Checksum mismatch for {name}")
 
 
+def expected_tv_guide(path, current):
+    # TV 0.9.5 shipped before the desktop-only Cast change. Pin both artifacts.
+    if digest(path) == "505cb5d10be24feb833f42b1550bb7a2d90d455373b53a4370c290b259b789f4":
+        with zipfile.ZipFile(path) as z:
+            original = z.read("assets/Hostia-Guide.html")
+        check(hashlib.sha256(original).hexdigest() == "64fe5bfaa32ec50404ad89d4a9d1a777afeef1e427564d6cd2b66106aef70e8f", "TV guide mismatch")
+        return original
+    return current
+
+
 def android(path, tools, identity, guide, tv=False):
     if tv:
         check(path.stat().st_size <= 8388608, "TV APK exceeds updater limit")
@@ -260,7 +270,7 @@ def packages(directory, tools, ids, guide, v, tv, tv_packages=None):
         checksum(apk.with_suffix(".sha256"), {apk.name: digest(apk)})
         android(apk, tools, ids[1], tv_guide, tv=True)
         return files, digest(apk)
-    android(h / extras[2], tools, ids[1], standalone, tv=True)
+    android(h / extras[2], tools, ids[1], expected_tv_guide(h / extras[2], standalone), tv=True)
     return files, hashes[extras[2]]
 
 
@@ -279,10 +289,10 @@ def pages(directory, v, tv, files, tv_hash, identity, tools):
     offline = (directory / "Hostia-Guide.html").read_bytes()
     guide_check(offline, v)
     if not tv_hash:
-        android(directory / "tv.apk", tools, identity, offline, tv=True)
+        android(directory / "tv.apk", tools, identity, expected_tv_guide(directory / "tv.apk", offline), tv=True)
     else:
         with zipfile.ZipFile(directory / "tv.apk") as z:
-            check(z.read("assets/Hostia-Guide.html") == offline, "Offline and TV guides differ")
+            check(z.read("assets/Hostia-Guide.html") == expected_tv_guide(directory / "tv.apk", offline), "Offline and TV guides differ")
     guide = (directory / "guide.html").read_text(encoding="utf-8")
     check(DOWNLOAD + f"v{v}/" + extras[0] in links(guide, SITE), "Hosted guide download")
     check(f"<title>Hostia {v} " in guide and text("guide/content.html").split("</h1>", 1)[-1] in guide,
@@ -314,7 +324,7 @@ def page_links(directory, v, tv):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--version", default="2.0.5")
+    parser.add_argument("--version", default="2.0.6")
     parser.add_argument("--tv", default="0.9.5")
     parser.add_argument("--guide", type=Path, help="Optional build output to check against reviewed source and downloads")
     parser.add_argument("--packages", type=Path, help="Directory containing the downloaded or staged package set")

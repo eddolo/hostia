@@ -494,6 +494,8 @@ fn router(h:Shared,lan:Option<(String,internet::Gate,String)>)->Router{
         .route("/api/party",post(party::update).layer(DefaultBodyLimit::max(32768)))
         .route("/api/files",post(storage::upload).layer(DefaultBodyLimit::max(storage::MAX_FILE)));
     if !remote {app=app.route("/api/cast/receivers",get(cast::receivers))
+        .route("/api/cast/launch/{code}/{engine}",post(cast::launch))
+        .route("/api/cast/claim",post(cast::claim))
         .route("/api/cast/companion",get(cast::companion))
         .route("/api/cast/browser/{code}",post(cast::browser::start))
         .route("/api/cast/pulse/{code}",post(cast::browser::pulse))
