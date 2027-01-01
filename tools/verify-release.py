@@ -324,7 +324,7 @@ def page_links(directory, v, tv):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--version", default="2.0.7")
+    parser.add_argument("--version", default="2.0.8")
     parser.add_argument("--tv", default="0.9.5")
     parser.add_argument("--guide", type=Path, help="Optional build output to check against reviewed source and downloads")
     parser.add_argument("--packages", type=Path, help="Directory containing the downloaded or staged package set")

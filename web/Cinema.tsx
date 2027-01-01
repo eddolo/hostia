@@ -541,7 +541,7 @@ export function Cinema({network,blocked,startMusic,rememberPage,exit,queue,reque
     </div>
     <PlaybackHelp/>
    </section>}
-   {busy?<p role="status">Finding videos…</p>:error?<p role="alert">Could not load the library. Check your connection and refresh Cinema.</p>:!items.length?
+   {busy?<p role="status">Finding videos…</p>:error?<p role="alert">Could not load the library. Check your connection and refresh Cinema.</p>:!items.length&&panel!=="more"?
    <div className="cineWelcome"><h3>Your first screening</h3><p>{!owner?"Ask the owner to share the linked Cinema folder with you.":"Link your Cinema folder. Put songs in its Music subfolder."}</p>
    {owner&&!panel&&<button onClick={()=>go("Home","more")}>Link a video folder</button>}</div>:<>
 

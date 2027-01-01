@@ -48,6 +48,12 @@ module.exports=async function testStillCast(p,btn){
  await p.waitForResponse(r=>r.url().endsWith('/api/status'));
  await btn('More',p.locator('.theater')).click();
  await p.getByRole('heading',{name:'Hostia Cast'}).waitFor();
+ const previews=p.locator('.preferences button').last();
+ const wasEnabled=await previews.getAttribute('aria-pressed')==='true';
+ if(!wasEnabled)await previews.click();
+ await p.mouse.move(0,0);
+ assert.equal(await previews.evaluate(el=>getComputedStyle(el).backgroundColor),'rgba(0, 0, 0, 0)');
+ if(!wasEnabled)await previews.click();
  await p.getByLabel('Include tab audio').check();
  await btn('Choose tab').click();
  await p.waitForFunction(()=>packets.length===1);

@@ -1,6 +1,6 @@
 # Hostia
 
-**2.0.7 · Cinema → More** — Choose Browser tab, Window or TV browser in Hostia Cast. The TV panel shows sharing status and offers a shortcut to Sharing settings when needed. Playback switches and video folder controls sit below Cast.
+**2.0.8 · Cinema → More** — The browser picker keeps its dark background and only the switch changes colour when a playback option is enabled. Choose Browser tab, Window or TV browser in Hostia Cast. The TV panel shows sharing status and offers a shortcut to Sharing settings when needed. Playback switches and video folder controls sit below Cast.
 
 **Windows Cast** — In Cinema → More → Hostia Cast, choose Chrome or Edge and select **Choose tab** beside a ready TV. The browser opens a Cast-only page with audio, Change tab and Stop casting. No second owner login is needed. Window sharing remains available.
 
@@ -9,7 +9,7 @@ Self-host a personal media library, files and backups on Windows, Linux, Docker 
 
 **[Mac preview downloads and setup](https://eddolo.github.io/hostia/#mac)** · macOS 15 or later on Apple silicon or Intel. Move Hostia to Applications and launch it. The menu bar controls the hub and opens the browser dashboard. This preview lacks Apple notarization and database encryption. Use test data. [Illustrated Mac guide](https://eddolo.github.io/hostia/guide.html#mac).
 
-**Personal edition · Hub 2.0.7 · [TV 0.9.5 preview](https://github.com/eddolo/hostia/releases/tag/tv-v0.9.5) · Cast Remote 0.2.1**
+**Personal edition · Hub 2.0.8 · [TV 0.9.5 preview](https://github.com/eddolo/hostia/releases/tag/tv-v0.9.5) · Cast Remote 0.2.1**
 
 **Check your version** — The badge beside Hostia and the dashboard footer show the full version, including the patch number. On a narrow screen, look in the footer. While disconnected, both show the dashboard build.
 
@@ -23,13 +23,13 @@ The TV app fits more covers on Home and Movies, illustrates missing artwork and 
 
 **Sharing status** — On the local owner’s Home screen, Sharing shows whether the hub accepts guest connections. Remembered devices counts approvals saved across restarts. Guest activity counts sessions that contacted the hub in the last 15 seconds, including background checks. After a restart, open **Sharing settings**, select the same home address, keep pairing enabled and choose **Start sharing** when ready.
 
-[Website](https://eddolo.github.io/hostia/) · [Hub downloads and checksums](https://github.com/eddolo/hostia/releases/tag/v2.0.7) · [Fire TV APK](https://eddolo.github.io/hostia/tv.apk) · [TV installation and Cast](https://eddolo.github.io/hostia/tv/) · [Latest offline guide](https://eddolo.github.io/hostia/Hostia-Guide.html) · [Hub 2.0.7 guide](https://github.com/eddolo/hostia/releases/download/v2.0.7/Hostia-Guide-2.0.7.html)
+[Website](https://eddolo.github.io/hostia/) · [Hub downloads and checksums](https://github.com/eddolo/hostia/releases/tag/v2.0.8) · [Fire TV APK](https://eddolo.github.io/hostia/tv.apk) · [TV installation and Cast](https://eddolo.github.io/hostia/tv/) · [Latest offline guide](https://eddolo.github.io/hostia/Hostia-Guide.html) · [Hub 2.0.8 guide](https://github.com/eddolo/hostia/releases/download/v2.0.8/Hostia-Guide-2.0.8.html)
 
 For Fire TV, enter **eddolo.github.io/hostia/tv.apk** in Downloader. Keep the app installed when updating. The Android hub APK runs a server and is a separate download.
 
 ### Windows setup
 
-[Download Windows Setup](https://github.com/eddolo/hostia/releases/download/v2.0.7/Hostia-2.0.7-Setup.exe) · [Verify SHA-256](https://github.com/eddolo/hostia/releases/download/v2.0.7/Hostia-2.0.7-Setup.sha256)
+[Download Windows Setup](https://github.com/eddolo/hostia/releases/download/v2.0.8/Hostia-2.0.8-Setup.exe) · [Verify SHA-256](https://github.com/eddolo/hostia/releases/download/v2.0.8/Hostia-2.0.8-Setup.sha256)
 
 Run Hostia Setup on Windows x64 to install for your account. Launch **Hostia** from Start or the desktop. The server runs in the background. Use the H beside the clock to reopen the dashboard or stop the hub. A protected hub asks for its storage passphrase in a dialog. The original portable 1.0.0 ZIP uses Start Hostia.cmd and keeps a console open.
 
@@ -70,7 +70,7 @@ The connected-drive H now appears across the dashboard, Cinema, Music and Help. 
 
 - Viewer invitations now default to single-use instant sign-in. Share the QR or link privately. It expires after five minutes.
 - Cast a Windows browser window or a single Chrome or Edge tab. Switch sources, check the preview and adjust audio sync from the TV remote.
-- [Cast Remote](https://github.com/eddolo/hostia/releases/download/v2.0.7/Hostia-Cast-Remote.zip) adds optional playback controls and a page pointer. For pages that ignore scripted input, the separate [Browser Input](https://eddolo.github.io/hostia/browser-input.html) extension uses Chromium debugging permission. Only use it on a trusted page. Install one extension at a time.
+- [Cast Remote](https://github.com/eddolo/hostia/releases/download/v2.0.8/Hostia-Cast-Remote.zip) adds optional playback controls and a page pointer. For pages that ignore scripted input, the separate [Browser Input](https://eddolo.github.io/hostia/browser-input.html) extension uses Chromium debugging permission. Only use it on a trusted page. Install one extension at a time.
 
 ### Cinema setup
 
@@ -82,7 +82,7 @@ On Android servers, Import video or song makes an app-private copy outside hub e
 
 An owner may explicitly extend a single paired LAN viewer session until it ends. Revoke it from Guest activity.
 
-**Watch together** with up to six players. In TV 0.9.5, open **More → Watch party**. Choose **Change video** to search by title or folder, then **Start watch party**. Share the ten digits privately. Friends on the same hub enter them under **Join party**. Hub 2.0.7 finds the video if they already have access. Choose **Play together** when ready.
+**Watch together** with up to six players. In TV 0.9.5, open **More → Watch party**. Choose **Change video** to search by title or folder, then **Start watch party**. Share the ten digits privately. Friends on the same hub enter them under **Join party**. Hub 2.0.8 finds the video if they already have access. Choose **Play together** when ready.
 
 Press Down for live **Chat** and reactions, or **Connect phone** for a private 90-second QR. Keep that QR to yourself. It lets the phone act as your TV in the party. See [phone controls, calls and browser setup](https://eddolo.github.io/hostia/guide.html#watch-party).
 
@@ -107,7 +107,7 @@ Windows release builds install pinned dependencies under tools/browser. The TV-B
 | --- | --- |
 | Windows x64 | Run Setup, then open Hostia. For encryption from the first launch, deselect Launch Hostia and run `Protect Hostia.cmd` from the installation folder first. The original ZIP uses `Start Hardened.cmd` or `Start Hostia.cmd` and keeps a console open. The dashboard uses WebView2. |
 | Linux x86-64 or ARM64 | Extract the matching archive on a compatible Ubuntu 24.04 system. Run `./hostia-hub --protect` for encryption, then `./hostia-hub`. |
-| Docker on Linux amd64 | Run `docker load -i Hostia-2.0.7-Docker-amd64.tar.gz`. Save the supplied Compose file as `compose.yaml`. Run `docker compose run --rm hub --protect` for encryption and then `docker compose run --rm hub`. Preserve the named volume. |
+| Docker on Linux amd64 | Run `docker load -i Hostia-2.0.8-Docker-amd64.tar.gz`. Save the supplied Compose file as `compose.yaml`. Run `docker compose run --rm hub --protect` for encryption and then `docker compose run --rm hub`. Preserve the named volume. |
 | Android 7+ | Verify the APK, install it and create a storage phrase. Tap **Start hub** and **Open dashboard** on the phone. This is a separately signed preview. |
 
 1. Open http://127.0.0.1:47831 on the host. Use **Open dashboard** for first setup on Android. Choose a hub name and create the owner.
