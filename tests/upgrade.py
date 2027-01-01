@@ -19,7 +19,7 @@ parser.add_argument("baseline", type=Path)
 parser.add_argument("candidate", type=Path)
 parser.add_argument("--plain", action="store_true", help="upgrade before enabling encryption")
 parser.add_argument("--port", type=int, default=47831)
-parser.add_argument("--version", default="2.0.6")
+parser.add_argument("--version", default="2.0.7")
 parser.add_argument("--from-version", choices=["1.0.0","1.1.0","2.0.0","2.0.1","2.0.2","2.0.3","2.0.4"], default="1.1.0")
 args = parser.parse_args()
 if not __debug__:

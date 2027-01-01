@@ -3,7 +3,7 @@ import {Music, song} from "./Music";
 import {Together} from "./Together";
 import {Cast} from "./Cast";
 import React,{useEffect,useState,useRef} from "react";
-import {Ellipsis,Folder,X,Play,RefreshCw,ArrowLeft,Search,SkipForward,Square} from "lucide-react";
+import {Clapperboard,FolderOpen,ChevronsRight,Image as Picture,Ellipsis,Folder,X,Play,RefreshCw,ArrowLeft,Search,SkipForward,Square} from "lucide-react";
 import {fmt,type Props} from "./Drive";
 import "./cinema.css";
 import {Bookmark,BookmarkCheck} from "lucide-react";
@@ -16,7 +16,7 @@ type Disk={settings?:{phone:boolean,compatible:boolean,native:boolean,path:strin
 export type Movie=Item & {ep?:Episode,subs:Sidecar[],manage:boolean,key:string,title:string,folder:string,source:"drive"|"files"|"disk",location:string};
 type Position={seconds:number,length:number};
 export type History=Map<string,Position>;
-type Options={paused:boolean,startMusic:boolean,rememberPage:(page:string)=>void,exit:()=>void,queue:React.MutableRefObject<Promise<void>>,request:Props["request"],url:string,history:History,drive:()=>void,viewer:boolean,owner:boolean};
+type Options={network:()=>void,blocked?:string,startMusic:boolean,rememberPage:(page:string)=>void,exit:()=>void,queue:React.MutableRefObject<Promise<void>>,request:Props["request"],url:string,history:History,drive:()=>void,viewer:boolean,owner:boolean};
 const supported=(f:Item)=>f.size>0&&/\.(mp4|m4v|mov|webm|ogv|mkv|avi|mpg|mpeg|ts|m2ts|flv|wmv|3gp)$/i.test(f.name);
 const clock=(v:number)=>Math.floor(v/60)+":"+String(Math.floor(v%60)).padStart(2,"0");
 function movie(f:Item,folder:string,location:string,manage:boolean,files:Item[]):Movie{
@@ -263,7 +263,7 @@ function QuickCard({item,poster,progress,play,details,saved,save}:{item:Movie,po
  </div>
 }
 
-export function Cinema({paused,startMusic,rememberPage,exit,queue,request,url,history,owner}:Options){
+export function Cinema({network,blocked,startMusic,rememberPage,exit,queue,request,url,history,owner}:Options){
  const [syncError,report]=useState(""),[clearing,lock]=useState(false);
  async function clear(){
    lock(true);
@@ -490,15 +490,22 @@ export function Cinema({paused,startMusic,rememberPage,exit,queue,request,url,hi
  {syncError&&<p role="alert">{syncError}</p>}
  {music?null:active?<Screening auto={auto} describe={describe} queue={queue} report={report} save={save} key={active.key} item={active} request={request} url={url} history={history} close={back} next={index>=0&&index+1<queueItems.length?()=>open(queueItems[index+1]):undefined}/>:<>
    {!selected&&panel==="more"&&<section className="cineTools">
-    <div className="cineBar"><h3>More</h3><button onClick={()=>go("Home")}>Done</button></div>
-    <div className="cineTabs">
-     <button onClick={()=>go("Watchlist")}>Watchlist · {saved.length}</button>
-     {disk?.configured&&<button onClick={()=>go("On disk")}>On disk</button>}
-     <button aria-pressed={auto} disabled={setting} onClick={changeAuto}>Autoplay {auto?"on":"off"}</button>
-     <button aria-pressed={previews} onClick={()=>{try{localStorage.setItem("cinema.stills",previews?"off":"on")}catch{}toggle(!previews)}}>{previews?"Hide previews":"Show previews"}</button>
+    <div className="moreTitle"><h2>More</h2>
+     <button onClick={()=>go("Watchlist")}><Bookmark size={16}/>Watchlist · {saved.length}</button>
+     {disk?.configured&&<button onClick={()=>go("On disk")}><Folder size={16}/>On disk</button>}
      <button onClick={refresh} disabled={busy}><RefreshCw size={16}/>Refresh Cinema</button>
+     <button className="done" onClick={()=>go("Home")}>Done</button>
     </div>
-    {owner&&(paused?<p>Sharing paused. Resume sharing from the dashboard before starting Cast.</p>:<Cast request={request}/>)}
+    {owner&&<Cast request={request} blocked={blocked} network={network}/>}
+    <div className="moreCards">
+    <div className="preferences">
+     <h3><Clapperboard size={20}/>Playback</h3>
+     <button aria-label={auto?"Autoplay on":"Autoplay off"} aria-pressed={auto} disabled={setting} onClick={changeAuto}><ChevronsRight size={20}/>Autoplay next video<i/></button>
+     <button aria-label={previews?"Hide previews":"Show previews"} aria-pressed={previews} onClick={()=>{try{localStorage.setItem("cinema.stills",previews?"off":"on")}catch{}toggle(!previews)}}><Picture size={18}/>Video previews<i/></button>
+     <p>Previews use up to 512 KiB per title for the first 24 matches. Progress syncs to your account.</p>
+    </div>
+    {(disk?.configured||owner&&settings)&&<div className="mediaFolder">
+    <h3><FolderOpen size={21}/>Video folder</h3>
    {disk?.configured?<div className="diskStatus">
     <span>{disk.scanning?"Scanning… Refresh Cinema in a moment.":!disk.online?"Linked folder offline · reconnect the drive, check folder permissions and scan again":linkedCount+" linked video"+(linkedCount===1?"":"s")+" · read only"}{owner&&(disk.guest?" · Shared with "+disk.guest:" · Only you")}</span>
     {disk.partial&&disk.online&&<span>Some files were skipped. Check file access and scan limits in Help.</span>}
@@ -507,18 +514,18 @@ export function Cinema({paused,startMusic,rememberPage,exit,queue,request,url,hi
    {owner&&settings&&<details className="diskSetup" onToggle={()=>{notice("");confirmDisconnect(false)}}>
      <summary>{disk?.configured?"Manage video folder":"Link a video folder"}</summary>
      <fieldset disabled={!!saving||busy||scanning}>
-       {settings.path&&<p><strong>Linked folder</strong> · {settings.path}</p>}
-       <p>Stream videos and captions from one folder and its subfolders. Put audio in Music directly inside this folder. Music and video share the same permissions. Files stay on disk, outside Hostia backups and encryption. Choosing a folder starts private and replaces any existing link.</p>
+       <div>{settings.path&&<p><b>Linked folder</b><br/>{settings.path}</p>}
+       <p>Videos and subtitles include subfolders. Put songs in the Music subfolder. Files stay outside Hostia backups and encryption. A new folder replaces the current link and starts private.</p>
        <div className="cineBar">
          {!settings.native&&<label>Folder on this server <input aria-label="Folder on this server" placeholder="/mnt/movies" value={path} onChange={e=>setPath(e.target.value)}/></label>}
          {settings.phone?<><p>Use Import video or song in the Android hub app.</p>{!disk?.configured&&<button onClick={()=>configure("link")}>Link app Cinema folder</button>}</>:<button className="linkVideo" disabled={!settings.native&&!path.startsWith("/")} onClick={()=>configure("link")}>{settings.native?(disk?.configured?"Change folder":"Choose folder"):(disk?.configured?"Change folder":"Link folder")}</button>}
        </div>
        {!settings.native&&<p>Use an absolute path. For Docker, enter the mounted folder inside the container.</p>}
-       {disk?.configured&&<>
-         {!settings.phone&&<><p><b>Compatible playback</b> · {settings.compatible?"On":"Off"}. Allow viewers to prepare unsupported linked videos with local FFmpeg. Cached MP4 files use up to 8 GiB on the hub outside encryption and backups. Turning this off deletes cached copies and interrupts those streams.</p>
+       </div>{disk?.configured&&<div>
+         {!settings.phone&&<><p><b>Compatible playback · {settings.compatible?"On":"Off"}</b> Allow viewers to prepare unsupported linked videos with local FFmpeg. Cached MP4 files use up to 8 GiB on the hub outside encryption and backups. Turning this off deletes cached copies and interrupts those streams.</p>
          <button onClick={compatible}>{settings.compatible?"Disable and clear cache":"Enable compatible playback"}</button>
          </>}
-         <p>Sharing gives one account access to current and future videos, subtitles and songs here. Viewers can save copies.</p>
+         <p><b>Folder access</b>One account can see current and future videos, subtitles and songs. Viewers can save copies.</p>
          <div className="cineBar">
            {settings.people.length?<><select aria-label="Share video folder with" value={sharing} onChange={e=>share(e.target.value)}>
              <option value="">Choose an account</option>{settings.people.map(u=><option key={u}>{u}</option>)}
@@ -526,11 +533,13 @@ export function Cinema({paused,startMusic,rememberPage,exit,queue,request,url,hi
            {disk.guest&&<button onClick={()=>configure("share")}>Stop sharing</button>}
          </div>
          <div className="cineBar">{disconnect?<><span>Remove this link for everyone? Files stay on disk.</span><button onClick={()=>configure("disconnect")}>Confirm disconnect</button><button onClick={()=>confirmDisconnect(false)}>Cancel</button></>:<button onClick={()=>confirmDisconnect(true)}>Disconnect folder</button>}</div>
-       </>}
+       </div>}
      </fieldset>
      {(saving||message)&&<p role="status">{saving?(saving==="link"&&settings.native?"Choose a folder on the host computer…":"Saving…"):message}</p>}
    </details>}
-    <p>Video stills use up to 512 KiB per title for the first 24 matches. Your progress syncs to this account.</p>
+    </div>}
+    </div>
+    <PlaybackHelp/>
    </section>}
    {busy?<p role="status">Finding videos…</p>:error?<p role="alert">Could not load the library. Check your connection and refresh Cinema.</p>:!items.length?
    <div className="cineWelcome"><h3>Your first screening</h3><p>{!owner?"Ask the owner to share the linked Cinema folder with you.":"Link your Cinema folder. Put songs in its Music subfolder."}</p>
@@ -574,9 +583,9 @@ export function Cinema({paused,startMusic,rememberPage,exit,queue,request,url,hi
       {!!related.length&&<Shelf title="In this folder">{cards(related.slice(0,12))}</Shelf>}
      </div>
    </TitleSheet>}
-   <details className="convertHelp"><summary>Video won’t play?</summary><p>For a linked video, the owner can open Manage video folder on the host and enable Compatible playback with FFmpeg on Windows or Linux. Keep the drive connected until preparation finishes. For a manual conversion, search Help for “convert video”.</p></details>
-
+   {panel!=="more"&&<PlaybackHelp/>}
    </>}
  </>}
  </Theater>
 }
+function PlaybackHelp(){return <details className="convertHelp"><summary>Video won’t play?</summary><p>For a linked video, the owner can open Manage video folder on the host and enable Compatible playback with FFmpeg on Windows or Linux. Keep the drive connected until preparation finishes. For a manual conversion, search Help for “convert video”.</p></details>}

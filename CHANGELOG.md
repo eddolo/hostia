@@ -1,5 +1,7 @@
 # Release history
 
+**2.0.7 · Cinema** — Redesigned More with a source picker, TV status, a shortcut to Sharing settings and separate playback and folder controls. Fixed narrow columns and clipped browser selection.
+
 **2.0.6 · Windows Cast** — In Cinema → More → Hostia Cast, choose Chrome or Edge and select **Choose tab** beside a ready TV. The browser opens a Cast-only page with audio, Change tab and Stop casting. No second owner login is needed. Window sharing remains available.
 
 

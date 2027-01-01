@@ -242,7 +242,7 @@ export function Manage({resume,rememberPage,changed,logout,name,overview,url,use
      <p>Stopping sharing disconnects all guests and clears approvals.</p>
    </>)}
  </div>}
- {(tab==="Cinema"||tab==="Music")&&<Cinema paused={paused} startMusic={tab==="Music"} rememberPage={rememberPage} exit={()=>go("Home")} queue={cinemaQueue} owner={owner} request={request} url={url} history={history.current} drive={()=>go("Drive")} viewer={role==="viewer"}/>}
+ {(tab==="Cinema"||tab==="Music")&&<Cinema network={()=>go("Network")} blocked={paused?"Sharing is paused":!sharingOn?"Home sharing is off":lib?.network?.guest?"Cast needs home sharing":undefined} startMusic={tab==="Music"} rememberPage={rememberPage} exit={()=>go("Home")} queue={cinemaQueue} owner={owner} request={request} url={url} history={history.current} drive={()=>go("Drive")} viewer={role==="viewer"}/>}
  {tab==="Photos"&&<Photos initial={destination} showDrive={id=>go("Drive",false,id)} request={request} user={user} viewer={role==="viewer"}/>}
  {tab==="Drive"&&<Drive initial={destination} showPhotos={id=>go("Photos",false,id)} request={request} user={user} viewer={role==="viewer"}/>}
  {tab==="Sites"&&<Sites url={url} owner={owner} request={request}/>}

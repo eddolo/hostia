@@ -2,6 +2,27 @@ import React,{useEffect,useRef,useState} from "react";
 
 type Request=(path:string,init?:RequestInit)=>Promise<Response>;
 const desktop=location.hostname==="tauri.localhost";
+import {Cast as CastIcon, PanelsTopLeft, Monitor, Globe2, Tv, ChevronRight, KeyRound, Radio, Check, ArrowRight} from "lucide-react";
+import "./cast.css";
+
+function Screens(){
+ return <svg className="castArt" viewBox="0 0 280 114" fill="none" aria-hidden="true">
+  <defs><linearGradient id="castSky" x2=".85" y2="1"><stop stopColor="#293961"/><stop offset=".6" stopColor="#467e87"/><stop offset="1" stopColor="#79dec1"/></linearGradient></defs>
+  <ellipse cx="145" cy="103" rx="128" ry="6" fill="#071415" opacity=".42"/>
+  <path d="M202 84v14m-25 1h50" stroke="#74999a" strokeWidth="4" strokeLinecap="round"/>
+  <rect x="129" y="6" width="146" height="84" rx="7" fill="#0b1b20" stroke="#a0cdc6" strokeWidth="2"/>
+  <rect x="135" y="12" width="134" height="72" rx="3" fill="url(#castSky)"/>
+  <circle cx="229" cy="39" r="15" fill="#ffe4ae"/>
+  <path d="M135 62l32-29 41 28 21-11 40 23v11H135" fill="#215365"/>
+  <path d="M135 68l24-14 44 17 45-31 21 13v31H135" fill="#113645"/>
+  <path d="M135 75l35-9 51 12 48-19v25H135" fill="#0e2633"/>
+  <rect x="14" y="45" width="85" height="54" rx="5" fill="#10252b" stroke="#8bb8b7" strokeWidth="2"/>
+  <rect x="19" y="50" width="75" height="44" rx="2" fill="url(#castSky)"/>
+  <path d="M50 62l15 10-15 10z" fill="#b9ffe6"/>
+  <path d="M7 100h99" stroke="#9fc7c5" strokeWidth="5" strokeLinecap="round"/>
+  <path d="M66 35q15-31 51-14m-4-8 6 9-10 3" stroke="#85f7cf" strokeWidth="2.5" strokeDasharray="4 5" strokeLinecap="round"/>
+ </svg>
+}
 type Target={id:string,name:string};
 export function TabSender({ticket}:{ticket:string}){
  const [grant,set]=useState<(Target&{key:string})|null>(null);
@@ -17,7 +38,9 @@ export function TabSender({ticket}:{ticket:string}){
   {grant?<Cast target={grant} request={(path,init)=>fetch("/api/"+path,{...init,headers:{...init?.headers,Authorization:"Cast "+grant.key}})}/>:<p role="status">{message}</p>}
  </main>
 }
-export function Cast({request,target}:{request:Request,target?:Target}){
+export function Cast({request,target,network,blocked}:{request:Request,target?:Target,network?:()=>void,blocked?:string}){
+ const [mode,setMode]=useState("tab");
+ const [failed,fail]=useState(false);
  const [engine,select]=useState("chrome");
  const [finished,endTab]=useState(false);
  const [launching,lock]=useState(false);
@@ -26,7 +49,7 @@ export function Cast({request,target}:{request:Request,target?:Target}){
    try{
      const r=await request("cast/launch/"+id+"/"+engine,{method:"POST"});
      show(r.ok?"Continue in "+(engine==="chrome"?"Chrome":"Edge")+". Click Choose tab, select your tab and press Share. Change or stop sharing there.":r.status===404?"Browser unavailable. Select the other browser and try again.":"Reopen More → Cast on the TV and choose it again.")
-   }catch{show("Could not open the browser. Check the hub connection.")}
+   }catch(e){show(e instanceof Error&&e.message.includes("Browser unavailable")?"Browser unavailable. Select the other browser and try again.":"Reopen More → Cast on your TV and try again.")}
    finally{lock(false)}
  }
  const [code,change]=useState(""),[busy,running]=useState(false),[message,show]=useState("");
@@ -38,21 +61,21 @@ export function Cast({request,target}:{request:Request,target?:Target}){
  const stop=useRef<()=>void>(()=>{});
  useEffect(()=>{const end=()=>stop.current();window.addEventListener("pagehide",end);
   return ()=>{window.removeEventListener("pagehide",end);end()};},[]);
- const [opened,expand]=useState(false),[devices,list]=useState<{name:string,id:string}[]>([]),[available,support]=useState(false);
+ const [devices,list]=useState<{name:string,id:string}[]>([]),[available,support]=useState(false);
  useEffect(()=>{
-   if(target||!opened||busy)return;
+   if(target||blocked||busy)return;
    let gone=false,timer=0;
    async function poll(){
      try{
        const r=await request("cast/receivers",{signal:AbortSignal.timeout(4000)});
        if(!r.ok)throw Error();
        const data=await r.json();
-       if(!gone){list(data.devices);support(data.browser)}
-     }catch{if(!gone){list([]);support(false)}}
+       if(!gone){fail(false);list(data.devices);support(data.browser)}
+     }catch{if(!gone){fail(true);list([])}}
      if(!gone)timer=window.setTimeout(poll,1800)
    }
    poll();return ()=>{gone=true;clearTimeout(timer)}
- },[opened,busy]);
+ },[blocked,busy]);
  async function browse(id:string){
    let ended=false,timer=0;
    const finish=(why:string)=>{
@@ -180,7 +203,14 @@ export function Cast({request,target}:{request:Request,target?:Target}){
  }
  const canCapture=location.protocol==="http:"&&!!navigator.mediaDevices?.getDisplayMedia;
  const canShare=canCapture&&!desktop;
- const panel=<div style={target?{background:"#102c32",color:"white",padding:24,borderRadius:18}:undefined}>
+ const sources=[
+  ...desktop||canShare?[{key:"tab",title:"Browser tab",icon:PanelsTopLeft}]:[],
+  ...desktop&&canCapture?[{key:"window",title:"Window",icon:Monitor}]:[],
+  ...available?[{key:"private",title:"TV browser",icon:Globe2}]:[]
+ ];
+ const selected=sources.find(s=>s.key===mode)?.key??sources[0]?.key;
+ const tab=selected==="tab",win=selected==="window";
+ const panel=<div className="castBody">
   {busy?<div>
    {sharing&&<><canvas width="320" height="180" ref={preview} aria-label="Shared tab preview" style={{display:"block",maxWidth:"100%",maxHeight:220,objectFit:"contain",height:"auto",marginBottom:10}}/>
     <p>Check the preview before opening private content. Canceling a change keeps the previous source live.</p>
@@ -193,31 +223,42 @@ export function Cast({request,target}:{request:Request,target?:Target}){
     <p>Select a tab in this browser and press Share. Keep this page open while casting.</p>
     {canShare?<><label><input type="checkbox" style={{width:"auto"}} checked={audio} onChange={e=>include(e.target.checked)}/> Include tab audio</label>
     <button onClick={()=>start(target.id)}>Choose tab</button></>:<p>Open Cast in a supported version of Chrome or Edge.</p>}</>:<>
-   <p>On your paired TV, open More → Cast. Select only the TV in front of you. Keep this panel open.</p>
-   {desktop&&canCapture&&<p><strong>Mirror your PC browser</strong><br/>Select only the Chrome or Edge window you want to show. Everything visible in it, including the address bar and every tab you switch to, appears on the TV. Keep it open and unminimized. </p>}
-   {desktop&&canCapture&&<label><input type="checkbox" style={{width:"auto"}} checked={audio} onChange={e=>include(e.target.checked)}/> Include system audio if available · other apps and notifications may be heard</label>}
-   {desktop?<><label>Share a single tab with <select aria-label="Tab browser" value={engine} onChange={e=>select(e.target.value)}><option value="chrome">Chrome</option><option value="edge">Edge</option></select></label>
-   <p>Choose tab opens the selected browser with optional tab audio. No second sign-in required.</p>
-   {!devices.length&&<button disabled>Choose tab · waiting for TV</button>}</>:canShare?<label><input type="checkbox" style={{width:"auto"}} checked={audio} onChange={e=>include(e.target.checked)}/> Include tab audio</label>:
-    <p>For one tab with sound, open http://127.0.0.1:47831 in the same Chrome or Edge profile and sign in as owner. Go to Cinema → More → Hostia Cast → Choose tab.</p>}
-   {!devices.length&&<p>Waiting for a paired TV on your home network…</p>}
-   {devices.map(d=><div key={d.id} className="cineBar">
-     <strong>{d.name}</strong>
-     {desktop&&canCapture&&<button onClick={()=>start(d.id,true)}>Share browser window</button>}
-     {desktop&&<button disabled={launching} onClick={()=>launch(d.id)}>Choose tab</button>}
-     {canShare&&<button onClick={()=>start(d.id)}>Choose tab</button>}
-     {available&&<button onClick={()=>browse(d.id)}>Start TV browser · separate session</button>}
-   </div>)}
-   {available&&<p>TV browser gives the remote control of a temporary, silent Edge or Chrome session. Public HTTPS sites only. Avoid sensitive information. Mirroring starts with TV controls off.</p>}
-   {(canShare||desktop)&&<details><summary>Older TV with an eight-digit code</summary>
-    <input aria-label="TV Cast code" placeholder="8-digit TV code" inputMode="numeric" value={code} onChange={e=>change(e.target.value.replace(/\D/g,"").slice(0,8))}/>
-    <button disabled={launching||code.length!==8} onClick={()=>desktop?launch(code):start(code)}>Choose tab</button></details>}
+   <div className="castSplit">
+    <div className="castSource">
+     <h4>What do you want to share?</h4>
+     <div className="sourceChoices">{sources.map(({key,title,icon:Icon})=>
+      <button key={key} aria-pressed={selected===key} onClick={()=>{setMode(key);show("")}}>
+       <Icon size={23}/>{title}{selected===key&&<Check size={14}/>}
+      </button>)}</div>
+     {tab?<>{desktop?<><p>Share just one tab with optional sound. Other tabs stay private.</p>
+      <label className="browserChoice">Open in<select aria-label="Tab browser" value={engine} onChange={e=>select(e.target.value)}><option value="chrome">Google Chrome</option><option value="edge">Microsoft Edge</option></select></label></>:
+      <><p>Pick one tab in this browser. Select Share in the picker to start.</p><label><input type="checkbox" checked={audio} onChange={e=>include(e.target.checked)}/> Include tab audio</label></>}</>:
+      win?<><p>Everyone sees the entire window, including the address bar and any tab you switch to. Keep it unminimized.</p>
+       <label><input type="checkbox" checked={audio} onChange={e=>include(e.target.checked)}/> Include system audio if available</label><p>Other apps and notifications may be heard.</p></>:
+      selected?<p>Browse public HTTPS sites with the TV remote in a separate, silent session. Avoid entering sensitive information.</p>:<p>Open the local dashboard in Chrome or Edge to share a tab.</p>}
+    </div>
+    <div className="castDestination">
+     {!blocked&&!failed&&devices.length&&selected?<><h4>Select your TV</h4>
+      {devices.map(d=><div className="castDevice" key={d.id}><Tv size={22}/><b>{d.name}</b>
+       <button className="castPrimary" disabled={launching} onClick={()=>tab?(desktop?launch(d.id):start(d.id)):win?start(d.id,true):browse(d.id)}>
+        {tab?"Choose tab":win?"Share browser window":"Start TV browser"}<ArrowRight size={16}/>
+       </button></div>)}
+       <p>Check the TV name before sharing. Keep the Cast page open.</p></>:
+      <><Screens/><h4>{blocked|| (failed?"Can’t reach Cast":"Waiting for a TV")}</h4>
+      {blocked?<button className="castPrimary" onClick={network}>Sharing settings <ArrowRight size={16}/></button>:<p>{failed?"Check home sharing and the hub connection. Retrying automatically.":<>Open <b>More → Cast</b> on your paired TV.<br/>Keep both devices on the same home network.</>}</p>}</>}
+    </div>
+   </div>
+   {tab&&!blocked&&<details className="castCode"><summary><KeyRound size={16}/> Older TV with an eight-digit code <ChevronRight size={15}/></summary>
+    <div><input aria-label="TV Cast code" placeholder="8-digit TV code" inputMode="numeric" value={code} onChange={e=>change(e.target.value.replace(/\D/g,"").slice(0,8))}/>
+    <button className="castPrimary" disabled={launching||code.length!==8} onClick={()=>desktop?launch(code):start(code)}>Choose tab</button></div></details>}
    </>}
   </>}
-  <p role="status" style={{color:"white",fontWeight:600}}>{message}</p>
+  {message&&<p className="castMessage" role="status">{message}</p>}
  </div>;
- return target?panel:<details className="firstSteps" onToggle={e=>{expand(e.currentTarget.open);if(!e.currentTarget.open)stop.current()}}>
-  <summary>Hostia Cast · TV browser and tab sharing</summary>{panel}</details>
+ return <div className="castPanel">
+  {!target&&<div className="castHead"><CastIcon size={23}/><h3>Hostia Cast</h3>
+   <span className={busy||(!blocked&&!failed&&devices.length)?"isReady":""}><Radio size={16}/>{busy?"Casting":blocked?"Unavailable":failed?"Reconnecting":devices.length?"TV ready":"Searching"}</span>
+  </div>}{panel}</div>
 }
 
 // Read tab frames directly so switching focus to the captured tab cannot

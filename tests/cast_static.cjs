@@ -41,8 +41,13 @@ module.exports=async function testStillCast(p,btn){
    async close(){}
   };
  });
+ await p.route('**/api/status',async route=>{
+  const response=await route.fetch();
+  await route.fulfill({response,json:{...await response.json(),sharing:true}});
+ });
+ await p.waitForResponse(r=>r.url().endsWith('/api/status'));
  await btn('More',p.locator('.theater')).click();
- await p.locator('summary').filter({hasText:'Hostia Cast'}).click();
+ await p.getByRole('heading',{name:'Hostia Cast'}).waitFor();
  await p.getByLabel('Include tab audio').check();
  await btn('Choose tab').click();
  await p.waitForFunction(()=>packets.length===1);
