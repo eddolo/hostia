@@ -4,9 +4,9 @@ python tools/verify-release.py
 python tools/verify-release.py --packages PATH
 python tools/verify-release.py --packages PATH --tv-packages TV_PATH --guide dist/Hostia-Guide.html --pages docs
 
-PATH contains the published Hub 2.0.5 and Mac downloads, flat or in hub/ and
-mac/ subdirectories. These include the original TV 0.9.2 APK and hub guide.
-TV_PATH contains the separate TV 0.9.5 APK, .sha256 file and updated guide.
+PATH contains the published Hub 2.0.8 and Mac downloads, flat or in hub/ and
+mac/ subdirectories. These include the original TV 0.9.5 APK and hub guide.
+TV_PATH contains the separate TV 0.9.6 APK, .sha256 file and updated guide.
 Use --pages to compare both releases with Pages and the unchanged hub feed.
 APK verification requires Java and Android SDK build-tools 35.0.1, or an
 explicit --build-tools directory.
@@ -29,12 +29,13 @@ from xml.etree import ElementTree
 ROOT = Path(__file__).resolve().parents[1]
 SIGNER = "81d9bae2d245d7b64f207168c5b720da032b383b1ec9a430f245fdf47308b013"
 # The TV hotfix leaves the published hub and Mac packages byte-for-byte intact.
-RETAINED_HUB = "2.0.5"
-RETAINED_TV = ("local.hostia.tv", "0.9.2", "29")
-RETAINED_APK_SHA256 = "b905d0b13edf7f88bbc26ee84563d0132d60ae9c74a3fd986eb085fa2a4e32dc"
-RETAINED_GUIDE_SHA256 = "5939388043c502a63a4d2dd50f7cf97f03809ccb9a795eeae230c74edb146407"
-HUB_SUMS_SHA256 = "79e964192ba3a2c2b69c23afe6b134c7b28d0be1ce0b1b3239d3bf8488c80a69"
-MAC_SUMS_SHA256 = "849b22dc68a3033b475d6e57b57f29344dc2256195873c09cf5bb6156af95861"
+RETAINED_HUB = "2.0.8"
+RETAINED_TV = ("local.hostia.tv", "0.9.5", "32")
+RETAINED_APK_SHA256 = "505cb5d10be24feb833f42b1550bb7a2d90d455373b53a4370c290b259b789f4"
+RETAINED_TV_GUIDE_SHA256 = "64fe5bfaa32ec50404ad89d4a9d1a777afeef1e427564d6cd2b66106aef70e8f"
+RETAINED_GUIDE_SHA256 = "7788ec50fb5e388510597fdc6a9281e964d5c51b17901e502ab349cfda40bded"
+HUB_SUMS_SHA256 = "790f0db60fbfde658f441b761de4b947fcd141a286087256bbc293060a925f75"
+MAC_SUMS_SHA256 = "ecf690f9ab25874e34df36d965b7c2ae4398595186b50295a2e7899e0213e99a"
 DOWNLOAD = "https://github.com/eddolo/hostia/releases/download/"
 SITE = "https://eddolo.github.io/hostia/"
 
@@ -85,15 +86,15 @@ def sources(v, tv):
     check(f'const dashboardVersion="{v}"' in text("web/app.tsx"), "Dashboard version")
     check(f"Hostia {v}" in text("android/Home.java"), "Android footer")
     check(re.search(r"(?m)^\s*image:\s*hostia-hub:" + re.escape(v) + r"\s*$", text("compose.yaml")), "Compose image")
-    previous_tv = 28 if tv == RETAINED_TV[1] else 31
+    previous_tv = 31 if tv == RETAINED_TV[1] else 32
     ids = [manifest("android", "local.hostia.hub", v, 204),
            manifest("tv", "local.hostia.tv", tv, previous_tv)]
     if v == RETAINED_HUB:
-        check(ids[0][2] == "205", "Android hub 2.0.5 must use versionCode 205")
-    if tv == "0.9.5":
-        check(ids[1][2] == "32", "TV preview 0.9.5 must use versionCode 32")
+        check(ids[0][2] == "208", "Android hub 2.0.8 must use versionCode 208")
+    if tv == "0.9.6":
+        check(ids[1][2] == "33", "TV preview 0.9.6 must use versionCode 33")
     if tv == RETAINED_TV[1]:
-        check(ids[1] == RETAINED_TV, "Retained TV 0.9.2 must use versionCode 29")
+        check(ids[1] == RETAINED_TV, "Retained TV 0.9.5 must use versionCode 32")
     check(SIGNER in text("tools/MOBILE-BUILD.md"), "Android signing identity documentation")
     for name in ("README.md", "guide/content.html"):
         body = text(name)
@@ -135,10 +136,10 @@ def checksum(path, entries):
 
 def expected_tv_guide(path, current):
     # TV 0.9.5 shipped before the desktop-only Cast change. Pin both artifacts.
-    if digest(path) == "505cb5d10be24feb833f42b1550bb7a2d90d455373b53a4370c290b259b789f4":
+    if digest(path) == RETAINED_APK_SHA256:
         with zipfile.ZipFile(path) as z:
             original = z.read("assets/Hostia-Guide.html")
-        check(hashlib.sha256(original).hexdigest() == "64fe5bfaa32ec50404ad89d4a9d1a777afeef1e427564d6cd2b66106aef70e8f", "TV guide mismatch")
+        check(hashlib.sha256(original).hexdigest() == RETAINED_TV_GUIDE_SHA256, "TV guide mismatch")
         return original
     return current
 
@@ -147,7 +148,7 @@ def android(path, tools, identity, guide, tv=False):
     if tv:
         check(path.stat().st_size <= 8388608, "TV APK exceeds updater limit")
         if identity == RETAINED_TV:
-            check(digest(path) == RETAINED_APK_SHA256, "TV 0.9.2 must match the original signed APK")
+            check(digest(path) == RETAINED_APK_SHA256, "TV 0.9.5 must match the original signed APK")
     def output(*args):
         return subprocess.check_output(args, encoding="utf-8", errors="replace", timeout=90)
     signer = output("java", "-XX:-UsePerfData", "-jar", tools / "lib/apksigner.jar", "verify", "--print-certs", path)
@@ -159,8 +160,8 @@ def android(path, tools, identity, guide, tv=False):
     with zipfile.ZipFile(path) as z:
         embedded = z.read("assets/Hostia-Guide.html")
         if tv and identity == RETAINED_TV:
-            check(hashlib.sha256(embedded).hexdigest() == RETAINED_GUIDE_SHA256,
-                  f"{path.name} must include the original 2.0.5 guide")
+            check(hashlib.sha256(embedded).hexdigest() == RETAINED_TV_GUIDE_SHA256,
+                  f"{path.name} must include the original TV guide")
         check(embedded == guide, f"{path.name} guide")
         check(z.getinfo("classes.dex").file_size > 0 and z.getinfo("assets/LICENSE").file_size > 0, path.name)
         library = "libconscrypt_jni.so" if tv else "libhostia.so"
@@ -260,7 +261,7 @@ def packages(directory, tools, ids, guide, v, tv, tv_packages=None):
                 check(z.read(prefix + "/Guide.html") == (h / extras[6]).read_bytes(), "Browser Input guide mismatch")
     android(files["android"], tools, ids[0], standalone)
     if separate_tv:
-        android(h / extras[2], tools, RETAINED_TV, standalone, tv=True)
+        android(h / extras[2], tools, RETAINED_TV, expected_tv_guide(h / extras[2], standalone), tv=True)
         if not tv_packages:
             return files, None
         tv_guide = (tv_packages / f"Hostia-TV-Guide-{tv}.html").read_bytes()
@@ -325,10 +326,10 @@ def page_links(directory, v, tv):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--version", default="2.0.8")
-    parser.add_argument("--tv", default="0.9.5")
+    parser.add_argument("--tv", default="0.9.6")
     parser.add_argument("--guide", type=Path, help="Optional build output to check against reviewed source and downloads")
     parser.add_argument("--packages", type=Path, help="Directory containing the downloaded or staged package set")
-    parser.add_argument("--tv-packages", type=Path, help="Standalone TV release alongside the original 2.0.5 --packages")
+    parser.add_argument("--tv-packages", type=Path, help="Standalone TV release alongside the original 2.0.8 --packages")
     parser.add_argument("--pages", type=Path, help="Directory with final Pages files, e.g. docs")
     sdk = os.getenv("ANDROID_HOME") or os.getenv("ANDROID_SDK_ROOT") or Path(os.getenv("LOCALAPPDATA", "")) / "Android/Sdk"
     parser.add_argument("--build-tools", type=Path, default=Path(sdk) / "build-tools/35.0.1")

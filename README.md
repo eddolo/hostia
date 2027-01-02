@@ -9,7 +9,7 @@ Self-host a personal media library, files and backups on Windows, Linux, Docker 
 
 **[Mac preview downloads and setup](https://eddolo.github.io/hostia/#mac)** · macOS 15 or later on Apple silicon or Intel. Move Hostia to Applications and launch it. The menu bar controls the hub and opens the browser dashboard. This preview lacks Apple notarization and database encryption. Use test data. [Illustrated Mac guide](https://eddolo.github.io/hostia/guide.html#mac).
 
-**Personal edition · Hub 2.0.8 · [TV 0.9.5 preview](https://github.com/eddolo/hostia/releases/tag/tv-v0.9.5) · Cast Remote 0.2.1**
+**Personal edition · Hub 2.0.8 · [TV 0.9.6 preview](https://github.com/eddolo/hostia/releases/tag/tv-v0.9.6) · Cast Remote 0.2.1**
 
 **Check your version** — The badge beside Hostia and the dashboard footer show the full version, including the patch number. On a narrow screen, look in the footer. While disconnected, both show the dashboard build.
 
@@ -82,7 +82,7 @@ On Android servers, Import video or song makes an app-private copy outside hub e
 
 An owner may explicitly extend a single paired LAN viewer session until it ends. Revoke it from Guest activity.
 
-**Watch together** with up to six players. In TV 0.9.5, open **More → Watch party**. Choose **Change video** to search by title or folder, then **Start watch party**. Share the ten digits privately. Friends on the same hub enter them under **Join party**. Hub 2.0.8 finds the video if they already have access. Choose **Play together** when ready.
+**Watch together** with up to six players. In TV 0.9.6, open **More → Watch party**. Choose **Change video** to search by title or folder, then **Start watch party**. Share the ten digits privately. Friends on the same hub enter them under **Join party**. Hub 2.0.8 finds the video if they already have access. Choose **Play together** when ready.
 
 Press Down for live **Chat** and reactions, or **Connect phone** for a private 90-second QR. Keep that QR to yourself. It lets the phone act as your TV in the party. See [phone controls, calls and browser setup](https://eddolo.github.io/hostia/guide.html#watch-party).
 
@@ -123,7 +123,9 @@ In the Windows desktop app or a browser on the hub PC, choose Stay signed in on 
 
 Instant access is the default for Viewer invitations in Browser pairing. Opening the QR or private link signs in the first browser as that Viewer. The link expires after five minutes or one use. Choose Password required for manual codes, Members and two-step accounts. Existing manual pairing and TV approval remain separate.
 
-## Hostia TV 0.9.5 preview
+## Hostia TV 0.9.6 preview
+
+Open **More** for Cast, playback switches and device controls. Choose **Cast** on the TV, then select the source on your PC. Install over the previous version via **More → Updates**.
 
 If a remembered TV is trying to reconnect to the hub, it can keep trying when you wake the TV or return from the Fire TV home screen. Editing the hub address stops automatic retries. Expired or revoked sessions require a new sign-in.
 

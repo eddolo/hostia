@@ -5,6 +5,15 @@ two disposable Viewer accounts with different libraries. Use the supplied remote
 Record the APK hash, hub version, device model, OS build, date, network and any
 failures. Remove credentials, addresses, pairing codes and personal data from evidence.
 
+## 0.9.6 preview
+
+TV code 33, SHA-256
+`c86c077625474a95be13bd42338b99bbd1660852d80c82ae1b70b59e59dce489`. Hub 2.0.8.
+
+- The Android 9 emulator accepted an in-place upgrade from signed 0.9.5 to signed 0.9.6 and launched Cinema.
+- A separate emulator build with a synthetic viewer and simulated receiver showed More and Cast. D-pad Down reached Cast and the playback switches. OK changed both switches in place. Up returned to More.
+- Live Cast, audio timing, viewer retention and physical Fire TV remote behavior remain unverified for this build.
+
 ## 0.9.5 preview
 
 TV code 32, SHA-256

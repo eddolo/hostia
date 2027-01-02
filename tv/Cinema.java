@@ -875,12 +875,25 @@ public final class Cinema extends Activity {
         if(hub.tunnel){warn("Cast requires a home network connection.");return;}
         pauseAudio();
         controls=CastControls.LEGACY;nextNotice=0;
-        layout(CAST,"Hostia Cast");
+        layout(CAST,"");
         int id=revision;
         Hub source=hub;
-        line("On the PC open Cinema → More → Hostia Cast. Select Share browser window or Choose tab.",16,TEXT);
-        TextView code=text("Connecting…",30,MINT);panel.addView(code);
-        line("Select this TV within ten minutes. Select Page pointer in Cast Remote for arrows and OK clicks. Menu shows controls.",15,MUTED);
+        gap(panel,18);
+        LinearLayout body=castPanel();
+        TextView code=heading("Connecting…",18);code.setTextColor(MINT);body.addView(code);
+        body.addView(text("On your PC, open Cinema → More → Hostia Cast.",15,TEXT));
+        gap(panel,14);
+        LinearLayout steps=row();steps.setGravity(Gravity.TOP);
+        LinearLayout tab=stack(steps);surface(tab);
+        tab.addView(heading("Browser tab",18));
+        tab.addView(text("Select this TV and choose a tab on your PC. Include tab audio for sound, then confirm Share.",15,MUTED));
+        gap(steps,12);
+        LinearLayout window=stack(steps);surface(window);
+        window.addView(heading("Window",18));
+        window.addView(text("Share a whole browser window. Every tab you switch to in that window appears here.",15,MUTED));
+        gap(panel,10);
+        line("Select this TV within ten minutes. During a cast, press Menu for controls.",15,MUTED);
+        line("For clicks and scrolling, enable Page pointer in Cast Remote on your PC.",15,MUTED);
         button(row(),"Back",this::endCast).requestFocus();
         tasks.execute(()->{
             try{
@@ -2436,34 +2449,130 @@ private Showcase lounge;
         titles.sort(sort==1?byName:sort==2?byName.reversed():Comparator.comparingLong((Film f)->f.size).reversed().thenComparing(byName));
         return titles;
     }
+    private TextView heading(String name,int size){
+        TextView t=text(name,size,TEXT);t.setTypeface(Typeface.DEFAULT_BOLD);return t;
+    }
+    private LinearLayout stack(LinearLayout parent){
+        LinearLayout body=new LinearLayout(this);body.setOrientation(LinearLayout.VERTICAL);
+        parent.addView(body,new LinearLayout.LayoutParams(0,-2,1));return body;
+    }
+    private LinearLayout strip(LinearLayout parent){
+        LinearLayout r=new LinearLayout(this);r.setGravity(Gravity.CENTER_VERTICAL);parent.addView(r);return r;
+    }
+    private void surface(LinearLayout body){
+        GradientDrawable bg=box(0xff101c1e);bg.setStroke(dp(1),0xff293c40);
+        body.setBackground(bg);body.setPadding(dp(16),dp(9),dp(16),dp(9));
+    }
+    private void gap(LinearLayout parent,int size){
+        parent.addView(new View(this),new LinearLayout.LayoutParams(dp(size),dp(size)));
+    }
+    private LinearLayout castPanel(){
+        LinearLayout r=row();surface(r);
+        LinearLayout body=stack(r);
+        TextView title=heading("  Hostia Cast",20);
+        CastArt icon=new CastArt(this,true);
+        LinearLayout name=strip(body);name.addView(icon,dp(22),dp(22));name.addView(title);
+        r.addView(new CastArt(this,false),new LinearLayout.LayoutParams(0,dp(104),0.53f));
+        return body;
+    }
+    private final class PlaybackSwitch extends TextView {
+        final String key,label;
+        PlaybackSwitch(String key,String label){
+            super(Cinema.this);this.key=key;this.label=label;
+            setTextSize(15);setGravity(Gravity.CENTER_VERTICAL);setPadding(dp(9),0,dp(9),0);
+            setFocusable(true);setOnFocusChangeListener((v,on)->render());
+            setOnClickListener(v->{setFlag(key,!enabledFlag());render();});render();
+        }
+        boolean enabledFlag(){return key.equals("auto")?auto():motion();}
+        void render(){
+            boolean on=enabledFlag();
+            setText(label+" · "+(on?"On":"Off"));
+            setTextColor(isFocused()?MINT:TEXT);
+            GradientDrawable bg=box(isFocused()?0xff193c36:Color.TRANSPARENT);
+            if(isFocused())bg.setStroke(dp(2),MINT);
+            setBackground(bg);
+            GradientDrawable track=box(on?MINT:0xff496064);track.setSize(dp(36),dp(18));
+            GradientDrawable knob=box(on?BG:TEXT);knob.setShape(GradientDrawable.OVAL);
+            LayerDrawable toggle=new LayerDrawable(new Drawable[]{track,knob});
+            toggle.setLayerInset(1,dp(on?20:2),dp(2),dp(on?2:20),dp(2));
+            setCompoundDrawablesWithIntrinsicBounds(null,null,toggle,null);
+        }
+        public void onInitializeAccessibilityNodeInfo(android.view.accessibility.AccessibilityNodeInfo info){
+            super.onInitializeAccessibilityNodeInfo(info);info.setClassName("android.widget.Switch");
+            info.setCheckable(true);info.setChecked(enabledFlag());
+        }
+    }
+    private PlaybackSwitch playback(LinearLayout body){
+        surface(body);body.addView(heading("Playback",17));
+        PlaybackSwitch autoplay=new PlaybackSwitch("auto","Autoplay next video");
+        body.addView(autoplay,-1,dp(36));
+        body.addView(new PlaybackSwitch("motion","Motion previews"),-1,dp(36));
+        body.addView(text("Muted previews use extra data.",13,MUTED));
+        return autoplay;
+    }
+    // The shortcuts sit on the right, but Cast is on the left. Geometric
+    // focus search alone jumps over the entire Cast section on a D-pad.
+    private static int focusId(View v){
+        if(v.getId()==View.NO_ID)v.setId(View.generateViewId());
+        return v.getId();
+    }
     private void more(){
         secondaryPage("More");
-        line("Hostia TV "+installedVersion()+"    ·    "+username,14,MINT);
-        if(!libraryStatus(library).isEmpty())line(libraryHelp(),15,TEXT);
         LinearLayout r=row();
+        r.addView(heading("More options",19),new LinearLayout.LayoutParams(0,-2,1));
         contentEntry=button(r,"All videos",()->filter(4));
         if(!openingTab)contentEntry.requestFocus();
         button(r,"Continue watching",()->filter(1));
         button(r,"Watchlist",()->filter(2));
         button(r,"Refresh",this::refresh);
-        r=row();
-        if(!library.all.isEmpty())button(r,"Watch party",()->{
+        LinearLayout shortcuts=r;
+        if(!libraryStatus(library).isEmpty())line(libraryHelp(),15,TEXT);
+        gap(panel,6);
+        LinearLayout castBox=castPanel();
+        castBox.addView(text(hub.tunnel?"Connect on home Wi-Fi to use Cast.":"Share a browser tab or window from your PC.",15,MUTED));
+        LinearLayout actions=strip(castBox);
+        if(!hub.tunnel){
+            TextView start=button(actions,"Cast",this::cast);
+            start.setTypeface(Typeface.DEFAULT_BOLD);
+            start.setOnFocusChangeListener((v,on)->{
+                GradientDrawable bg=box(on?0xff193c36:MINT);
+                if(on)bg.setStroke(dp(2),MINT);
+                start.setBackground(bg);start.setTextColor(on?MINT:BG);
+                start.setScaleX(on?1.1f:1);start.setScaleY(on?1.1f:1);
+            });
+            start.setBackground(box(MINT));start.setTextColor(BG);
+        }
+        if(!library.all.isEmpty())button(actions,"Watch party",()->{
             Film choice=library.all.get(0);
             for(Film f:library.all)if(f.key.equals(homeKey)){choice=f;break;}
             selectPartyFilm(choice);
         });
-        if(!hub.tunnel)button(r,"Cast",this::cast);
-        updates.attach(button(r,"Updates",()->updates.click()),true);
-        button(r,"Help",this::help);button(r,"Sign out",this::logout);
-        if(hub.tunnel)line("Temporary viewer session. Connect on home Wi-Fi to use Cast.",14,MUTED);
-        button(row(),motion()?"Motion previews · On":"Motion previews · Off",()->{
-            setFlag("motion",!motion());more();
-        });
-        line("Motion previews use extra data. Supported videos play a short muted clip when you linger.",14,MUTED);
+        gap(panel,12);r=row();r.setGravity(Gravity.TOP);
+        PlaybackSwitch first=playback(stack(r));gap(r,12);
+        View entry=actions.getChildCount()>0?actions.getChildAt(0):first;
+        for(int i=1;i<shortcuts.getChildCount();i++){
+            View shortcut=shortcuts.getChildAt(i);
+            shortcut.setNextFocusDownId(focusId(entry));
+            shortcut.setNextFocusUpId(focusId(activeTab));
+        }
+        for(int i=0;i<actions.getChildCount();i++){
+            View action=actions.getChildAt(i);
+            action.setNextFocusUpId(focusId(contentEntry));
+            action.setNextFocusDownId(focusId(first));
+        }
+        first.setNextFocusUpId(focusId(entry==first?contentEntry:entry));
+        LinearLayout device=stack(r);surface(device);
+        device.addView(heading("This TV",17));
+        LinearLayout tools=strip(device);
+        button(tools,"Cinema preferences",this::preferences);
+        updates.attach(button(tools,"Updates",()->updates.click()),true);
+        tools=strip(device);
+        button(tools,"Connection check",this::diagnostics);
+        button(tools,"Help",this::help);
         r=row();
-        button(r,"Cinema preferences",this::preferences);
-        button(r,"Connection check",this::diagnostics);
+        r.addView(text("Hostia TV "+installedVersion()+"   ·   "+username,14,MUTED),new LinearLayout.LayoutParams(0,-2,1));
         if(!hub.tunnel)button(r,"Switch profile",this::profiles);
+        button(r,"Sign out",this::logout);
         button(r,"Back to Home",()->filter(0));
     }
     private void chooseFilm(Film f,boolean now){
@@ -3223,9 +3332,7 @@ private Showcase lounge;
     private void settings(){
         showingSettings=true;
         layout(DETAIL,"Playback settings");
-        button(row(),"Autoplay: "+(auto()?"On":"Off"),()->{
-            setFlag("auto",!auto());settings();
-        }).requestFocus();
+        playback(stack(row())).requestFocus();
         line(temporary()?"Play order    /    This session":"Play order    /    Saved on this TV",15,MINT);
         LinearLayout choices=row();
         for(int i=0;i<PlayQueue.MODES.length;i++){

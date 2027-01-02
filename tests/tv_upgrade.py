@@ -610,6 +610,19 @@ def run(args, tmp):
             press(23)
             _,tab=expect("More")
             require(tab.get("focused")=="true","Search to More lost focus")
+            # Geometry alone used to skip the left-hand Cast button.
+            for label in ("All videos", "Cast", "Autoplay next video", "Motion previews"):
+                press(20)
+                focused, = [n.get("text","") for n in ui().iter("node") if n.get("focused")=="true"]
+                require(focused.startswith(label), "Down skipped "+label)
+                if " · " in focused:
+                    for expected in (label+" · "+("Off" if focused.endswith("On") else "On"), focused):
+                        press(23)
+                        _, switch = expect(expected)
+                        require(switch.get("focused")=="true", label+" lost focus after OK")
+            press(19,4)
+            _,tab=expect("More")
+            require(tab.get("focused")=="true","Up did not return to More")
             tap("Connection check")
             tree,_ = expect("Check again")
             require(any(n.get("text","").startswith("2049 videos") for n in tree.iter("node")), "missing videos")
